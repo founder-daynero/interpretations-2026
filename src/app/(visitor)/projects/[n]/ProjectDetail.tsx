@@ -1,12 +1,18 @@
 "use client";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { Mascot } from "@/components/Mascot";
-import { ButtonLink, Chip } from "@/components/ui";
+import { NfcScan } from "@/components/NfcScan";
+import { PosterShare } from "@/components/PosterShare";
+import { Button, ButtonLink, Chip } from "@/components/ui";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useVisitor } from "@/lib/visitor/hooks";
 
 export function ProjectDetail({ id }: { id: string }) {
   const c = useCatalog();
   const s = useVisitor();
+  const params = useSearchParams();
+  const [poster, setPoster] = useState(params.get("share") === "1");
   const p = c.byId.get(id);
   if (!p) return null;
   const got = s.collected.includes(p.id);
@@ -39,10 +45,15 @@ export function ProjectDetail({ id }: { id: string }) {
       </dl>
       <div className="mt-5 flex flex-wrap gap-2">
         <ButtonLink href={`/map?to=${p.id}`}>Show on map</ButtonLink>
+        <Button variant="ghost" onClick={() => setPoster(true)}>
+          Share poster
+        </Button>
+        {!got && <NfcScan />}
         <ButtonLink variant="ghost" href="/projects">
           All projects
         </ButtonLink>
       </div>
+      {poster && <PosterShare project={p} onClose={() => setPoster(false)} />}
     </article>
   );
 }
