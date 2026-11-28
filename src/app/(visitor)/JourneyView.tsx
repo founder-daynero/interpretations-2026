@@ -41,7 +41,7 @@ export function JourneyView() {
           <CampusMap2D onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)} />
         </div>
         <p className="mt-2 text-sm text-muted">
-          The 3D map is on the <Link href="/map">Map</Link> tab.
+          Turn and zoom the 3D campus on the <Link href="/map">Map</Link> tab.
         </p>
       </div>
       <div className="grid gap-4">

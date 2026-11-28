@@ -17,12 +17,15 @@
     "test:db": "tests/db/run.sh"
   },
   "dependencies": {
+    "@react-three/drei": "10.7.7",
+    "@react-three/fiber": "9.4.2",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "0.0.1"
+    "server-only": "0.0.1",
+    "three": "0.181.2"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
@@ -30,6 +33,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "0.181.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "prettier": "3.6.2",

@@ -1,0 +1,24 @@
+import { expect, test } from "@playwright/test";
+
+test("map page shows a map and switches to the flat plan", async ({ page }) => {
+  await page.goto("/map");
+  await expect(page.getByRole("heading", { name: "Campus map" })).toBeVisible();
+  const flat = page.getByRole("img", { name: /Campus plan/ });
+  const toFlat = page.getByRole("button", { name: "Flat map" });
+  if (await toFlat.isVisible()) {
+    await expect(page.getByTestId("map-3d")).toBeVisible();
+    await toFlat.click();
+  }
+  await expect(flat).toBeVisible();
+});
+
+test("360 walk-through opens with a placeholder", async ({ page }) => {
+  await page.goto("/map");
+  await page.getByLabel("Open a 360° walk-through").selectOption("rizq-corridors");
+  const dialog = page.getByRole("dialog", { name: "RIZQ corridors" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Placeholder until the footage arrives")).toBeVisible();
+  await dialog.getByRole("button", { name: "3D scan" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+});
