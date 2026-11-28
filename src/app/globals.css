@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+/* Interpretations 2026 tokens, from the prototype: white ground, ultramarine field, coral for routes. */
+:root {
+  --bg: #ffffff;
+  --ink: #121218;
+  --muted: #5a5a6c;
+  --blue: #2f2bff;
+  --on-blue: #ffffff;
+  --coral: #ff5b3a;
+  --panel: #f2f1ff;
+  --line: #dddbf4;
+  --ok: #138a4b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0f14;
+    --ink: #f1f1f5;
+    --muted: #a9a9bc;
+    --blue: #7d79ff;
+    --on-blue: #0f0f14;
+    --panel: #1a1930;
+    --line: #2d2b4f;
+    --ok: #4ad08a;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-blue: var(--blue);
+  --color-on-blue: var(--on-blue);
+  --color-coral: var(--coral);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-ok: var(--ok);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-syne);
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-syne), var(--font-inter), sans-serif;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
