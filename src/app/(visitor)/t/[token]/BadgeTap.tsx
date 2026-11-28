@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/Mascot";
+import { track } from "@/lib/analytics";
 import { ButtonLink } from "@/components/ui";
 import { SPECIAL_BADGES, earnedSpecials } from "@/lib/domain/badges";
 import { useCatalog } from "@/lib/visitor/catalog-context";
@@ -43,6 +44,7 @@ export function BadgeTap({ token }: { token: string }) {
           setNewSpecials(now.filter((x) => !had.includes(x)));
         }
       }
+      track({ name: "badge_tap", status: r.status, project: r.projectN });
       setResult(r);
     })();
   }, [hydrated, token, c, markCollected]);

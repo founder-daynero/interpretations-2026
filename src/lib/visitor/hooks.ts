@@ -8,6 +8,7 @@ import type { CampusEvent, Preferences } from "@/lib/domain/types";
 import { useCatalog, type ClientCatalog } from "./catalog-context";
 import { eventStartMinutes, eventsOnDay, planDay, useShowClock } from "./clock";
 import { visitorStore, type VisitorState } from "./state";
+import { track } from "@/lib/analytics";
 import { fetchExposure, logGateScan, saveJourney, setAttendance } from "./sync";
 
 export function useVisitor(): VisitorState {
@@ -79,7 +80,10 @@ export function useActions() {
 
   const setGate = useCallback((gate: string, log = true) => {
     visitorStore.set((s) => ({ ...s, gate }));
-    if (log) void logGateScan(gate);
+    if (log) {
+      void logGateScan(gate);
+      track({ name: "gate_scanned", gate });
+    }
   }, []);
 
   const buildJourney = useCallback(
@@ -104,6 +108,13 @@ export function useActions() {
         onboarded: true,
       }));
       void saveJourney(picks.ids, picks.why, prefs);
+      const v = Object.values(prefs);
+      track({
+        name: "journey_built",
+        likes: v.filter((x) => x === "like").length,
+        skips: v.filter((x) => x === "skip").length,
+        favourites: v.filter((x) => x === "love").length,
+      });
     },
     [c],
   );
@@ -154,7 +165,9 @@ export function useActions() {
         }
         return { ...s, attending: [...s.attending, eventId], picks, why, swaps, notes: notes.slice(0, 3) };
       });
-      void setAttendance(eventId, visitorStore.get().attending.includes(eventId));
+      const attending = visitorStore.get().attending.includes(eventId);
+      void setAttendance(eventId, attending);
+      track({ name: "event_attend", attending });
     },
     [c],
   );
