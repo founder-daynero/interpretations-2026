@@ -14,6 +14,16 @@ async function notice(authError: string | undefined): Promise<string | null> {
   const { data } = await db.auth.getUser();
   const email = data.user && !data.user.is_anonymous ? data.user.email : null;
   if (!email || (await getStaff())) return null;
+  // Say exactly why access was refused, so a setup problem is visible without digging in logs.
+  const { data: row, error } = await db
+    .from("team_members")
+    .select("role")
+    .eq("email", email.toLowerCase())
+    .maybeSingle();
+  if (error)
+    return `You're signed in as ${email}, but the team list couldn't be read: ${error.message} (${error.code}).`;
+  if (row)
+    return `You're signed in as ${email} and on the team list with role "${row.role}", which doesn't open the admin.`;
   return `You're signed in as ${email}, but that email isn't on the team list yet. An organiser adds it under Team accounts.`;
 }
 
