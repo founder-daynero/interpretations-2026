@@ -1,0 +1,174 @@
+"use client";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { gatePoint, projectPosition, type Placed } from "@/lib/domain/campus";
+import { clusterWeights, interestScore, pickJourney } from "@/lib/domain/curation";
+import { planRoute, type Plan } from "@/lib/domain/routing";
+import { earnedSpecials, points } from "@/lib/domain/badges";
+import type { CampusEvent, Preferences } from "@/lib/domain/types";
+import { useCatalog, type ClientCatalog } from "./catalog-context";
+import { eventStartMinutes, eventsOnDay, planDay, useShowClock } from "./clock";
+import { visitorStore, type VisitorState } from "./state";
+import { fetchExposure, logGateScan, saveJourney, setAttendance } from "./sync";
+
+export function useVisitor(): VisitorState {
+  useEffect(() => visitorStore.hydrate(), []);
+  return useSyncExternalStore(visitorStore.subscribe, visitorStore.get, visitorStore.getServer);
+}
+
+/** True once the browser state has loaded (avoids flashing the empty state). */
+export function useHydrated(): boolean {
+  useVisitor();
+  return useSyncExternalStore(visitorStore.subscribe, visitorStore.hydrated, () => false);
+}
+
+export function whereNow(c: ClientCatalog, s: VisitorState): Placed {
+  const last = s.collected.at(-1);
+  const p = last ? c.byId.get(last) : undefined;
+  if (p) return projectPosition(p, c);
+  const g = c.gates.find((x) => x.id === s.gate) ?? c.gates.find((x) => x.active) ?? c.gates[0];
+  return g ? gatePoint(g) : { x: 0, z: 0, buildingId: null, floor: 0 };
+}
+
+export function useDayEvents(): CampusEvent[] {
+  const c = useCatalog();
+  return useMemo(() => eventsOnDay(c.events, planDay(c.events, c.settings), c.settings), [c]);
+}
+
+export function usePlan(): { plan: Plan; now: number; live: boolean; from: Placed } {
+  const c = useCatalog();
+  const s = useVisitor();
+  const { now, live } = useShowClock(c.settings);
+  const dayEvents = useDayEvents();
+  return useMemo(() => {
+    const from = whereNow(c, s);
+    const cw = clusterWeights(c.projects, c.clusters);
+    const remaining = s.picks
+      .filter((id) => !s.collected.includes(id))
+      .map((id) => c.byId.get(id))
+      .filter((p) => p !== undefined);
+    const events = dayEvents.filter((e) => s.attending.includes(e.id) && !e.cancelled);
+    const score = Object.fromEntries(remaining.map((p) => [p.id, interestScore(p, s.prefs, cw)]));
+    const plan = planRoute({
+      catalog: c,
+      remaining,
+      events,
+      from,
+      now,
+      eventStart: (e) => eventStartMinutes(e, c.settings),
+      score,
+    });
+    return { plan, now, live, from };
+  }, [c, s, now, live, dayEvents]);
+}
+
+export function useProgress() {
+  const c = useCatalog();
+  const s = useVisitor();
+  return useMemo(() => {
+    const progress = { collected: s.collected, picks: s.picks, attendedEvents: s.attending.length, shared: s.shared };
+    return {
+      points: points(progress, c.projects.length),
+      specials: earnedSpecials(progress, c.projects.length),
+      visitedPicks: s.picks.filter((id) => s.collected.includes(id)).length,
+    };
+  }, [c, s]);
+}
+
+export function useActions() {
+  const c = useCatalog();
+
+  const setGate = useCallback((gate: string, log = true) => {
+    visitorStore.set((s) => ({ ...s, gate }));
+    if (log) void logGateScan(gate);
+  }, []);
+
+  const buildJourney = useCallback(
+    async (prefs: Preferences) => {
+      const exposure = await fetchExposure();
+      const s = visitorStore.get();
+      const seed = s.gate ?? "visitor";
+      const picks = pickJourney(c.projects, prefs, {
+        clusters: c.clusters,
+        exposure,
+        lambda: c.settings.fairnessLambda,
+        seed: seed + JSON.stringify(prefs) + Date.now(),
+        exclude: s.collected,
+      });
+      visitorStore.set((st) => ({
+        ...st,
+        prefs,
+        picks: picks.ids,
+        why: picks.why,
+        swaps: {},
+        notes: [],
+        onboarded: true,
+      }));
+      void saveJourney(picks.ids, picks.why, prefs);
+    },
+    [c],
+  );
+
+  /** Attend or leave an event. Attending may swap the weakest stop for a matching project next to the event. */
+  const toggleAttend = useCallback(
+    (eventId: string) => {
+      const e = c.eventById.get(eventId);
+      if (!e) return;
+      const cw = clusterWeights(c.projects, c.clusters);
+      visitorStore.set((s) => {
+        const on = s.attending.includes(eventId);
+        if (on) {
+          const swap = s.swaps[eventId];
+          const swaps = { ...s.swaps };
+          delete swaps[eventId];
+          let picks = s.picks;
+          const notes = [...s.notes];
+          if (swap && !s.collected.includes(swap.in)) {
+            picks = picks.map((x) => (x === swap.in ? swap.out : x));
+            notes.unshift(`You left ${e.title}, so ${c.byId.get(swap.out)?.title} is back in your journey.`);
+          }
+          return { ...s, attending: s.attending.filter((x) => x !== eventId), swaps, picks, notes: notes.slice(0, 3) };
+        }
+        const notes = [...s.notes];
+        let picks = s.picks;
+        let why = s.why;
+        const swaps = { ...s.swaps };
+        const rel = (id: string) => {
+          const p = c.byId.get(id);
+          return p ? interestScore(p, s.prefs, cw) : 0;
+        };
+        const candidate = c.projects
+          .filter((p) => p.buildingId === e.buildingId && !s.picks.includes(p.id) && !s.collected.includes(p.id))
+          .map((p) => ({
+            p,
+            score: p.clusters.filter((k) => e.clusters.includes(k)).length + interestScore(p, s.prefs, cw),
+          }))
+          .sort((a, b) => b.score - a.score)[0];
+        const worst = s.picks.filter((id) => !s.collected.includes(id)).sort((a, b) => rel(a) - rel(b))[0];
+        if (candidate && worst && candidate.score > rel(worst) && candidate.score > 0) {
+          picks = picks.map((x) => (x === worst ? candidate.p.id : x));
+          why = { ...why, [candidate.p.id]: { kind: "event", eventId } };
+          swaps[eventId] = { out: worst, in: candidate.p.id };
+          notes.unshift(
+            `Swapped ${c.byId.get(worst)?.title} for ${candidate.p.title}: it's in the same building as ${e.title} and shares its topics.`,
+          );
+        }
+        return { ...s, attending: [...s.attending, eventId], picks, why, swaps, notes: notes.slice(0, 3) };
+      });
+      void setAttendance(eventId, visitorStore.get().attending.includes(eventId));
+    },
+    [c],
+  );
+
+  const markCollected = useCallback((projectId: string) => {
+    visitorStore.set((s) => (s.collected.includes(projectId) ? s : { ...s, collected: [...s.collected, projectId] }));
+  }, []);
+
+  const markShared = useCallback(() => visitorStore.set((s) => ({ ...s, shared: true })), []);
+
+  const reset = useCallback(
+    () => visitorStore.set((s) => ({ ...s, picks: [], why: {}, swaps: {}, notes: [], onboarded: false })),
+    [],
+  );
+
+  return { setGate, buildJourney, toggleAttend, markCollected, markShared, reset };
+}
