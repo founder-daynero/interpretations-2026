@@ -7,7 +7,8 @@ export const metadata: Metadata = { title: "Team login", robots: { index: false 
 
 /** Why the person is back on this page: a failed email link, or signed in with an email not on the team list. */
 async function notice(authError: string | undefined): Promise<string | null> {
-  if (authError) return `That sign-in link didn't work (${authError}). Links expire after an hour and work once, in the browser you asked from. Ask for a new one below.`;
+  if (authError)
+    return `That sign-in link didn't work (${authError}). Links expire after an hour and work once, in the browser you asked from. Ask for a new one below.`;
   const db = await supabaseServer();
   if (!db) return null;
   const { data } = await db.auth.getUser();
