@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
+import { track } from "@/lib/analytics";
 import { mascotSvg } from "@/lib/mascot";
 import type { Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
@@ -74,6 +75,7 @@ export function PosterShare({ project: p, onClose }: { project: Project; onClose
   const done = (channel: string) => {
     markShared();
     void recordShare(p.n, channel);
+    track({ name: "poster_shared", project: p.n, channel });
   };
 
   const share = async () => {
