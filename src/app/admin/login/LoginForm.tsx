@@ -2,8 +2,11 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui";
-import { AUTH_NEXT_COOKIE } from "@/lib/env";
+import { AUTH_NEXT_COOKIE, SUPABASE_URL } from "@/lib/env";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+
+/** The Supabase project ref (the public subdomain), shown with sign-in errors. */
+const SUPABASE_PROJECT = SUPABASE_URL.replace(/^https?:\/\//, "").split(".")[0] || "none";
 
 const input = "min-h-11 rounded-xl border-[1.5px] border-line bg-bg px-3";
 
@@ -25,13 +28,14 @@ export function LoginForm() {
     if (db && (await db.auth.getUser()).data.user?.is_anonymous) await db.auth.signOut();
     if (password) {
       const { error } = await db.auth.signInWithPassword({ email, password });
-      if (error)
-        setMsg(
+      if (error) {
+        const plain =
           error.message === "Invalid login credentials"
             ? "That email and password don't match an account. Check both, or leave the password empty to get a link by email."
-            : error.message,
-        );
-      else router.push("/admin");
+            : error.message;
+        // The raw code, status and project make a failed sign-in diagnosable from a screenshot.
+        setMsg(`${plain} (${error.code ?? "no code"}, ${error.status ?? "?"}, project ${SUPABASE_PROJECT})`);
+      } else router.push("/admin");
     } else {
       document.cookie = `${AUTH_NEXT_COOKIE}=/admin; path=/; max-age=3600; samesite=lax`;
       const { error } = await db.auth.signInWithOtp({
