@@ -117,7 +117,7 @@ export interface Settings {
   minMinutesGateToBadge: number;
   /** Minimum seconds between two badge collections by one visitor. */
   minSecondsBetweenBadges: number;
-  /** Strength of the footfall balance in curation (0 = interests only). 1.5 keeps all 35 within ~20% in simulation. */
+  /** Strength of the footfall balance in curation (0 = interests only). 1.5 keeps all 35 within ~22% in simulation. */
   fairnessLambda: number;
 }
 
