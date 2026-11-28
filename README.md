@@ -62,5 +62,5 @@ tests/e2e/        Playwright
 ## Contributing
 
 Work lands through small pull requests. CI runs format, lint, types, unit tests and Playwright on
-every PR, and CodeRabbit reviews it. Never commit secrets: `.env*` files are ignored except
+every PR, and the team reviews it. Never commit secrets: `.env*` files are ignored except
 `.env.example`.
