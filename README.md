@@ -50,7 +50,7 @@ tests/e2e/        Playwright
 - **campus.ts**: walking times via building doors on the courtyard. `settings.metresPerUnit` rescales
   every time once one real site measurement is known; upper floors add `minutesPerFloor`.
 - **fairness.ts**: simulates visitors to check every project lands within 30% of the average.
-  With the default balance strength (1.5) the 1,000-visitor simulation keeps all 35 within about 20%.
+  With the default balance strength (1.5) the 1,000-visitor simulation keeps all 35 within about 22%.
 
 ## Open inputs (kept as editable data)
 

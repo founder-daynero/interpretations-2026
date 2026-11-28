@@ -1,0 +1,213 @@
+"use server";
+/**
+ * Team dashboard writes. Every write runs as the signed-in user, so the database's row level
+ * security decides what is allowed (organisers: everything; class teams: their own project and
+ * events). The checks here only give friendlier messages.
+ */
+import { updateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { getStaff, type Staff } from "@/lib/admin/auth";
+import { CATALOG_TAG } from "@/lib/catalog";
+import { CLUSTER_IDS } from "@/lib/domain/types";
+import { supabaseServer } from "@/lib/supabase/server";
+
+type Db = NonNullable<Awaited<ReturnType<typeof supabaseServer>>>;
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const num = (f: FormData, k: string) => Number(f.get(k));
+const bool = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "true";
+const back = (f: FormData) => {
+  const b = str(f, "back");
+  return b.startsWith("/admin") ? b : "/admin";
+};
+
+function done(path: string, msg: string): never {
+  const sep = path.includes("?") ? "&" : "?";
+  redirect(`${path}${sep}msg=${encodeURIComponent(msg)}`);
+}
+
+async function run(
+  f: FormData,
+  opts: { admin?: boolean },
+  fn: (db: Db, staff: Staff) => Promise<string | { error: { message: string } | null }>,
+) {
+  const path = back(f);
+  const staff = await getStaff();
+  if (!staff) redirect("/admin/login");
+  if (staff.demo) done(path, "Demo mode: connect Supabase to save changes.");
+  if (opts.admin && staff.role !== "admin") done(path, "Only organisers can do that.");
+  const db = await supabaseServer();
+  if (!db) done(path, "Database unavailable.");
+  const r = await fn(db, staff);
+  if (typeof r !== "string" && r.error) done(path, `Not saved: ${r.error.message}`);
+  updateTag(CATALOG_TAG);
+  done(path, typeof r === "string" ? r : "Saved. Visitors see it within a minute.");
+}
+
+/** "2026-12-18" + "14:30" in the show's time zone (IST, UTC+05:30) to an ISO timestamp. */
+const toIso = (date: string, time: string) => `${date}T${time}:00+05:30`;
+
+export async function saveEvent(f: FormData) {
+  await run(f, {}, async (db, staff) => {
+    const projectN = staff.role === "team" ? staff.projectN : str(f, "projectN") ? num(f, "projectN") : null;
+    if (staff.role === "team" && !projectN) return "Your account isn't linked to a project yet. Ask an organiser.";
+    const clusters = f
+      .getAll("clusters")
+      .map(String)
+      .filter((c) => (CLUSTER_IDS as readonly string[]).includes(c));
+    const row = {
+      title: str(f, "title").slice(0, 80),
+      description: str(f, "description").slice(0, 280),
+      starts_at: toIso(str(f, "date"), str(f, "time")),
+      duration_min: Math.max(5, Math.min(480, num(f, "duration") || 30)),
+      building_id: str(f, "building"),
+      room: str(f, "room").slice(0, 40),
+      clusters,
+      project_n: projectN,
+      cancelled: bool(f, "cancelled"),
+    };
+    if (!row.title) return "Give the event a title.";
+    const id = str(f, "id");
+    return id ? db.from("events").update(row).eq("id", id) : db.from("events").insert(row);
+  });
+}
+
+export async function setEventCancelled(f: FormData) {
+  await run(f, {}, async (db) =>
+    db
+      .from("events")
+      .update({ cancelled: bool(f, "cancelled") })
+      .eq("id", str(f, "id")),
+  );
+}
+
+export async function deleteEvent(f: FormData) {
+  await run(f, { admin: true }, async (db) => db.from("events").delete().eq("id", str(f, "id")));
+}
+
+export async function saveProject(f: FormData) {
+  await run(f, {}, async (db, staff) => {
+    const n = num(f, "n");
+    if (staff.role === "team" && n !== staff.projectN) return "You can only edit your own project.";
+    const row: Record<string, unknown> = {
+      building_id: str(f, "building"),
+      room: str(f, "room").slice(0, 40),
+      floor: Math.max(0, num(f, "floor") || 0),
+      step_free: bool(f, "stepFree"),
+      one_liner: str(f, "oneLiner").slice(0, 200),
+    };
+    if (staff.role === "admin") {
+      row.room_confirmed = bool(f, "roomConfirmed");
+      if (str(f, "title")) row.title = str(f, "title").slice(0, 60);
+      row.mascot_url = str(f, "mascotUrl") || null;
+      row.poster_url = str(f, "posterUrl") || null;
+    }
+    return db.from("projects").update(row).eq("n", n);
+  });
+}
+
+export async function saveGate(f: FormData) {
+  await run(f, { admin: true }, async (db) =>
+    db
+      .from("gates")
+      .update({ name: str(f, "name"), confirmed: bool(f, "confirmed"), active: bool(f, "active") })
+      .eq("id", str(f, "id")),
+  );
+}
+
+export async function saveBuilding(f: FormData) {
+  await run(f, { admin: true }, async (db) =>
+    db
+      .from("buildings")
+      .update({
+        name: str(f, "name"),
+        upper_floors: Math.max(0, num(f, "upperFloors") || 0),
+        has_lift: bool(f, "hasLift"),
+      })
+      .eq("id", str(f, "id")),
+  );
+}
+
+export async function saveZone(f: FormData) {
+  await run(f, { admin: true }, async (db) => {
+    const kind = str(f, "panoKind");
+    return db
+      .from("media_zones")
+      .update({
+        pano_url: str(f, "panoUrl") || null,
+        pano_kind: kind === "image" || kind === "video" ? kind : null,
+        splat_url: str(f, "splatUrl") || null,
+      })
+      .eq("id", str(f, "id"));
+  });
+}
+
+const SETTING_KEYS = [
+  "metresPerUnit",
+  "walkMetresPerMinute",
+  "minutesPerFloor",
+  "visitMinutes",
+  "minMinutesGateToBadge",
+  "minSecondsBetweenBadges",
+  "fairnessLambda",
+] as const;
+
+export async function saveSettings(f: FormData) {
+  await run(f, { admin: true }, async (db) => {
+    const { data } = await db.from("settings").select("data").maybeSingle();
+    const next: Record<string, unknown> = { ...(data?.data ?? {}) };
+    for (const k of SETTING_KEYS) {
+      const v = Number(f.get(k));
+      if (Number.isFinite(v) && v >= 0) next[k] = v;
+    }
+    for (const k of ["opensAt", "closesAt"] as const) if (/^\d{2}:\d{2}$/.test(str(f, k))) next[k] = str(f, k);
+    return db.from("settings").update({ data: next, updated_at: new Date().toISOString() }).eq("id", true);
+  });
+}
+
+export async function addTag(f: FormData) {
+  await run(f, { admin: true }, async (db) =>
+    db.from("badge_tags").insert({ project_n: num(f, "projectN"), label: str(f, "label") || "Spare" }),
+  );
+}
+
+export async function rotateTag(f: FormData) {
+  await run(f, { admin: true }, async (db) => {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    const r = await db.from("badge_tags").update({ token }).eq("id", str(f, "id"));
+    return r.error ? r : "New token made. Rewrite that tag and reprint its QR code.";
+  });
+}
+
+export async function setTagActive(f: FormData) {
+  await run(f, { admin: true }, async (db) =>
+    db
+      .from("badge_tags")
+      .update({ active: bool(f, "active") })
+      .eq("id", str(f, "id")),
+  );
+}
+
+export async function saveTeamMember(f: FormData) {
+  await run(f, { admin: true }, async (db) => {
+    const email = str(f, "email").toLowerCase();
+    const role = str(f, "role") === "admin" ? "admin" : "team";
+    const projectN = role === "team" && str(f, "projectN") ? num(f, "projectN") : null;
+    if (!email.includes("@")) return "Enter an email address.";
+    return db.from("team_members").upsert({ email, role, project_n: projectN, display_name: str(f, "name") || null });
+  });
+}
+
+export async function removeTeamMember(f: FormData) {
+  await run(f, { admin: true }, async (db, staff) => {
+    if (str(f, "email") === staff.email) return "You can't remove yourself.";
+    return db.from("team_members").delete().eq("email", str(f, "email"));
+  });
+}
+
+export async function signOut() {
+  const db = await supabaseServer();
+  await db?.auth.signOut();
+  redirect("/admin/login");
+}
