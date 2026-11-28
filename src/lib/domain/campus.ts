@@ -1,0 +1,88 @@
+/**
+ * Campus geometry: where projects sit inside their building, building doors, and walking times.
+ *
+ * Walking model: inside one building you walk straight; between buildings you walk to your
+ * building's courtyard door, across to the other door, then in. Floors add a fixed time each.
+ * Distances are converted with `metresPerUnit` so a single real measurement fixes every time.
+ */
+import type { Building, Catalog, Gate, Point, Project, Settings } from "./types";
+
+export interface Placed extends Point {
+  buildingId: string | null;
+  floor: number;
+}
+
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Unit vectors of a building's local x and z axes in plan coordinates. */
+function axes(b: Building) {
+  const ux = { x: Math.cos(b.rotation), z: -Math.sin(b.rotation) };
+  const uz = { x: Math.sin(b.rotation), z: Math.cos(b.rotation) };
+  return { ux, uz };
+}
+
+/** The door on the face of the building that looks towards the courtyard centre (0, 0). */
+export function door(b: Building): Point {
+  const { ux, uz } = axes(b);
+  const len = Math.hypot(b.x, b.z) || 1;
+  const toCentre = { x: -b.x / len, z: -b.z / len };
+  const faces = [
+    { n: ux, half: b.w / 2 },
+    { n: { x: -ux.x, z: -ux.z }, half: b.w / 2 },
+    { n: uz, half: b.d / 2 },
+    { n: { x: -uz.x, z: -uz.z }, half: b.d / 2 },
+  ];
+  const best = faces.reduce((m, f) =>
+    f.n.x * toCentre.x + f.n.z * toCentre.z > m.n.x * toCentre.x + m.n.z * toCentre.z ? f : m,
+  );
+  return { x: b.x + best.n.x * best.half, z: b.z + best.n.z * best.half };
+}
+
+/**
+ * Position of a project inside its building: projects in the same building are laid out on a
+ * grid so their map pins don't overlap. Real room coordinates can replace this later.
+ */
+export function projectPosition(p: Project, catalog: Pick<Catalog, "projects" | "buildings">): Placed {
+  const b = catalog.buildings.find((x) => x.id === p.buildingId);
+  if (!b) return { x: 0, z: 0, buildingId: null, floor: p.floor };
+  const same = catalog.projects.filter((q) => q.buildingId === p.buildingId).sort((a, c) => a.n - c.n);
+  const i = Math.max(
+    0,
+    same.findIndex((q) => q.id === p.id),
+  );
+  const k = same.length;
+  const cols = Math.max(1, Math.round(Math.sqrt((k * b.w) / b.d)));
+  const rows = Math.ceil(k / cols);
+  const c = i % cols;
+  const r = Math.floor(i / cols);
+  const lx = (cols < 2 ? 0 : c / (cols - 1) - 0.5) * b.w * 0.66;
+  const lz = (rows < 2 ? 0 : r / (rows - 1) - 0.5) * b.d * 0.62;
+  const { ux, uz } = axes(b);
+  return { x: b.x + ux.x * lx + uz.x * lz, z: b.z + ux.z * lx + uz.z * lz, buildingId: b.id, floor: p.floor };
+}
+
+export function buildingPoint(buildingId: string, buildings: Building[], floor = 0): Placed {
+  const b = buildings.find((x) => x.id === buildingId);
+  return b ? { x: b.x, z: b.z, buildingId, floor } : { x: 0, z: 0, buildingId: null, floor };
+}
+
+export function gatePoint(g: Gate): Placed {
+  return { ...g.path[0], buildingId: null, floor: 0 };
+}
+
+/** Walking distance in plan units, via building doors when changing buildings. */
+export function walkUnits(a: Placed, b: Placed, buildings: Building[]): number {
+  if (a.buildingId && a.buildingId === b.buildingId) return dist(a, b);
+  const da = a.buildingId ? buildings.find((x) => x.id === a.buildingId) : undefined;
+  const db = b.buildingId ? buildings.find((x) => x.id === b.buildingId) : undefined;
+  const pa = da ? door(da) : a;
+  const pb = db ? door(db) : b;
+  return dist(a, pa) + dist(pa, pb) + dist(pb, b);
+}
+
+/** Whole minutes to walk from a to b, never less than 1. */
+export function walkMinutes(a: Placed, b: Placed, buildings: Building[], s: Settings): number {
+  const metres = walkUnits(a, b, buildings) * s.metresPerUnit;
+  const floors = a.buildingId === b.buildingId ? Math.abs(a.floor - b.floor) : a.floor + b.floor;
+  return Math.max(1, Math.ceil(metres / s.walkMetresPerMinute + floors * s.minutesPerFloor));
+}
