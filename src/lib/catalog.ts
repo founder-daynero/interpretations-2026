@@ -1,0 +1,122 @@
+import "server-only";
+import { unstable_cache } from "next/cache";
+import { CLUSTER_IDS, type Catalog, type ClusterId, type Settings } from "@/lib/domain/types";
+import { SEED_CATALOG } from "@/lib/domain/seed";
+import { supabasePublic } from "@/lib/supabase/server";
+import type {
+  BuildingRow,
+  ClusterRow,
+  EventRow,
+  GateRow,
+  MediaZoneRow,
+  ProjectRow,
+} from "@/lib/supabase/database.types";
+
+export const CATALOG_TAG = "catalog";
+
+const asClusters = (ids: string[]): ClusterId[] =>
+  ids.filter((c): c is ClusterId => (CLUSTER_IDS as readonly string[]).includes(c));
+
+export interface LoadedCatalog extends Catalog {
+  /** "db" when read from Supabase, "seed" in demo mode or if the database is unreachable. */
+  source: "db" | "seed";
+}
+
+async function loadFromDb(): Promise<LoadedCatalog> {
+  const db = supabasePublic();
+  if (!db) return { ...SEED_CATALOG, source: "seed" };
+  const [clusters, buildings, gates, projects, events, zones, settings] = await Promise.all([
+    db.from("clusters").select("*").order("sort"),
+    db.from("buildings").select("*").order("id"),
+    db.from("gates").select("*").order("id"),
+    db.from("projects").select("*, project_clusters(cluster_id)").order("n"),
+    db.from("events").select("*").order("starts_at"),
+    db.from("media_zones").select("*").order("id"),
+    db.from("settings").select("data").maybeSingle(),
+  ]);
+  const err = [clusters, buildings, gates, projects, events, zones, settings].find((r) => r.error)?.error;
+  if (err) throw new Error(`catalog load failed: ${err.message}`);
+
+  return {
+    source: "db",
+    clusters: (clusters.data as ClusterRow[]).map((c) => ({
+      id: c.id as ClusterId,
+      name: c.name,
+      official: c.official,
+      blurb: c.blurb,
+      color: c.color,
+    })),
+    buildings: (buildings.data as BuildingRow[]).map((b) => ({
+      id: b.id,
+      name: b.name,
+      x: b.x,
+      z: b.z,
+      w: b.w,
+      d: b.d,
+      rotation: b.rotation,
+      height: b.height,
+      upperFloors: b.upper_floors,
+      hasLift: b.has_lift,
+    })),
+    gates: (gates.data as GateRow[]).map((g) => ({
+      id: g.id,
+      name: g.name,
+      path: g.path,
+      confirmed: g.confirmed,
+      active: g.active,
+    })),
+    projects: (projects.data as ProjectRow[]).map((p) => ({
+      n: p.n,
+      id: p.id,
+      title: p.title,
+      fullTitle: p.full_title,
+      oneLiner: p.one_liner,
+      clusters: asClusters((p.project_clusters ?? []).map((x) => x.cluster_id)),
+      buildingId: p.building_id,
+      room: p.room,
+      floor: p.floor,
+      roomConfirmed: p.room_confirmed,
+      stepFree: p.step_free,
+      mascotUrl: p.mascot_url,
+      posterUrl: p.poster_url,
+    })),
+    events: (events.data as EventRow[]).map((e) => ({
+      id: e.id,
+      title: e.title,
+      description: e.description,
+      startsAt: e.starts_at,
+      durationMin: e.duration_min,
+      buildingId: e.building_id,
+      room: e.room,
+      clusters: asClusters(e.clusters),
+      projectN: e.project_n,
+      cancelled: e.cancelled,
+    })),
+    zones: (zones.data as MediaZoneRow[]).map((z) => ({
+      id: z.id,
+      name: z.name,
+      buildingId: z.building_id,
+      why: z.why,
+      panoUrl: z.pano_url,
+      panoKind: z.pano_kind,
+      splatUrl: z.splat_url,
+    })),
+    settings: { ...SEED_CATALOG.settings, ...((settings.data?.data as Partial<Settings>) ?? {}) },
+  };
+}
+
+const cached = unstable_cache(loadFromDb, ["catalog-v1"], { revalidate: 30, tags: [CATALOG_TAG] });
+
+/**
+ * The show's catalogue: clusters, buildings, gates, projects, events, media zones and settings.
+ * Cached for 30 seconds (admin edits refresh it immediately). Falls back to the seed data if
+ * Supabase isn't configured or can't be reached, so the visitor app never shows an empty page.
+ */
+export async function getCatalog(): Promise<LoadedCatalog> {
+  try {
+    return await cached();
+  } catch (e) {
+    console.error(e);
+    return { ...SEED_CATALOG, source: "seed" };
+  }
+}

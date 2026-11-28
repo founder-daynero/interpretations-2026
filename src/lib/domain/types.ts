@@ -67,6 +67,10 @@ export interface Project {
   /** False until organisers confirm the room. Visitors then see the building only. */
   roomConfirmed: boolean;
   stepFree: boolean;
+  /** Mascot artwork from the branding class; null shows a generated placeholder. */
+  mascotUrl?: string | null;
+  /** Instagram poster; null until the branding class delivers templates. */
+  posterUrl?: string | null;
 }
 
 export interface CampusEvent {
