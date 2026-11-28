@@ -3,6 +3,10 @@
  * Low-poly 3D model of the campus, built from the same plan coordinates as the routing model:
  * buildings around the courtyard, gates, the visitor's route, numbered stops and a you-are-here ring.
  * Media zones (confusing areas) show a 360° marker that opens the walk-through.
+ *
+ * The look follows the courtyard photo: terracotta-tiled ground floors with white upper floors and
+ * balcony bands (drawn see-through so ground-floor pins stay visible, and hideable), green lawns,
+ * stone paving, black lamp posts and young round-canopy trees.
  */
 import { Html, Line, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -10,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { projectPosition, type Placed } from "@/lib/domain/campus";
 import { COURTYARD, LANDMARKS } from "@/lib/domain/seed";
+import { GROUND_HEIGHT, LAMPS, LAWNS, STOREY_HEIGHT, UPPER_STOREYS, plantTrees } from "./scenery";
 import type { Building, Point } from "@/lib/domain/types";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import type { RouteStopPoint } from "@/lib/visitor/route-geometry";
@@ -20,15 +25,30 @@ export interface Focus {
   distance: number;
   /** Changes on every request so the same target can be re-focused. */
   key: number;
+  /** Stand at eye level, `distance` east of the target, looking west down the courtyard. */
+  eyeLevel?: boolean;
 }
+
+const UPPER_HEIGHT = UPPER_STOREYS * STOREY_HEIGHT;
+/** Eye level on the raised walkway the courtyard photo is taken from, looking slightly down. */
+const EYE = 1.2;
+const EYE_CAMERA = 6.5;
 
 interface Palette {
   bg: string;
   ground: string;
   court: string;
-  building: string;
-  edge: string;
-  roof: string;
+  paving: string;
+  lawn: string;
+  terra: string;
+  floor: string;
+  upper: string;
+  upperEdge: string;
+  tree: string;
+  trunk: string;
+  lamp: string;
+  glow: string;
+  dark: boolean;
   ink: string;
   muted: string;
   coral: string;
@@ -42,11 +62,19 @@ function readPalette(): Palette {
   const dark = matchMedia("(prefers-color-scheme: dark)").matches;
   return {
     bg: v("--bg", "#ffffff"),
-    ground: dark ? "#1c1b36" : "#edecff",
-    court: dark ? "#2a2858" : "#d9d6ff",
-    building: dark ? "#2c2b55" : "#ffffff",
-    edge: v("--blue", "#2f2bff"),
-    roof: v("--blue", "#2f2bff"),
+    ground: dark ? "#2a2622" : "#d2c6b2",
+    court: dark ? "#4a4238" : "#c4ad88",
+    paving: dark ? "#4a4238" : "#d6c4a6",
+    lawn: dark ? "#2f5a2a" : "#6a9f3f",
+    terra: dark ? "#8a4a30" : "#c4673f",
+    floor: dark ? "#2c2925" : "#f1e9dc",
+    upper: dark ? "#5a5a6e" : "#ffffff",
+    upperEdge: dark ? "#8c8ba6" : "#a39d92",
+    tree: dark ? "#2e6b2a" : "#4f9a3a",
+    trunk: dark ? "#5a4a3c" : "#7a5c44",
+    lamp: dark ? "#9a9aa8" : "#2a2a30",
+    glow: dark ? "#ffd37a" : "#fff2c8",
+    dark,
     ink: v("--ink", "#121218"),
     muted: v("--muted", "#5a5a6c"),
     coral: v("--coral", "#ff5b3a"),
@@ -59,20 +87,41 @@ function BuildingBlock({
   b,
   pal,
   selected,
+  showFloors,
   onSelect,
 }: {
   b: Building;
   pal: Palette;
   selected: boolean;
+  showFloors: boolean;
   onSelect: () => void;
 }) {
   const [hover, setHover] = useState(false);
-  const geo = useMemo(() => new THREE.BoxGeometry(b.w, b.height, b.d), [b.w, b.height, b.d]);
-  const edges = useMemo(() => new THREE.EdgesGeometry(geo), [geo]);
+  const wall = 0.35;
+  const walls: [number, number, number, number][] = [
+    [b.w, wall, 0, b.d / 2],
+    [b.w, wall, 0, -b.d / 2],
+    [wall, b.d, b.w / 2, 0],
+    [wall, b.d, -b.w / 2, 0],
+  ];
+  const bands = useMemo(
+    () =>
+      Array.from({ length: UPPER_STOREYS + 1 }, (_, k) => {
+        // Balconies stick out a little on the middle floors.
+        const o = k > 0 && k < UPPER_STOREYS ? 0.7 : 0;
+        return {
+          y: GROUND_HEIGHT + k * STOREY_HEIGHT,
+          geo: new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w + o, 0.01, b.d + o)),
+        };
+      }),
+    [b.w, b.d],
+  );
+  const top = showFloors ? GROUND_HEIGHT + UPPER_HEIGHT : GROUND_HEIGHT;
+  const lit = selected || hover;
   return (
-    <group position={[b.x, b.height / 2, b.z]} rotation={[0, b.rotation, 0]}>
+    <group position={[b.x, 0, b.z]} rotation={[0, b.rotation, 0]}>
       <mesh
-        geometry={geo}
+        position={[0, 0.15, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelect();
@@ -83,26 +132,111 @@ function BuildingBlock({
         }}
         onPointerOut={() => setHover(false)}
       >
-        <meshStandardMaterial
-          color={pal.building}
-          roughness={0.85}
-          transparent
-          opacity={selected || hover ? 0.55 : 0.92}
-        />
+        <boxGeometry args={[b.w, 0.3, b.d]} />
+        <meshStandardMaterial color={lit ? pal.blue : pal.floor} roughness={0.9} transparent opacity={lit ? 0.35 : 1} />
       </mesh>
-      <lineSegments geometry={edges}>
-        <lineBasicMaterial color={pal.edge} />
-      </lineSegments>
-      <mesh position={[0, b.height / 2 + 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[b.w * 0.98, b.d * 0.98]} />
-        <meshStandardMaterial color={pal.roof} opacity={selected ? 0.9 : 0.75} transparent />
-      </mesh>
-      <Html position={[0, b.height / 2 + 1.5, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-        <span className="rounded-md bg-bg/90 px-1.5 py-0.5 font-display text-sm font-extrabold whitespace-nowrap text-blue">
+      {walls.map(([w, d, x, z], i) => (
+        <mesh key={i} position={[x, GROUND_HEIGHT / 2, z]} raycast={() => null}>
+          <boxGeometry args={[w, GROUND_HEIGHT, d]} />
+          <meshStandardMaterial color={pal.terra} roughness={0.8} />
+        </mesh>
+      ))}
+      {showFloors && (
+        <group>
+          <mesh position={[0, GROUND_HEIGHT + UPPER_HEIGHT / 2, 0]} raycast={() => null}>
+            <boxGeometry args={[b.w, UPPER_HEIGHT, b.d]} />
+            <meshStandardMaterial
+              color={pal.upper}
+              transparent
+              opacity={pal.dark ? 0.3 : lit ? 0.35 : 0.55}
+              depthWrite={false}
+              roughness={0.9}
+            />
+          </mesh>
+          {bands.map((band) => (
+            <lineSegments key={band.y} geometry={band.geo} position={[0, band.y, 0]}>
+              <lineBasicMaterial color={pal.upperEdge} transparent opacity={0.75} />
+            </lineSegments>
+          ))}
+          {(
+            [
+              [b.w / 2, b.d / 2],
+              [-b.w / 2, b.d / 2],
+              [b.w / 2, -b.d / 2],
+              [-b.w / 2, -b.d / 2],
+            ] as const
+          ).map(([x, z]) => (
+            <mesh key={`${x},${z}`} position={[x, GROUND_HEIGHT + UPPER_HEIGHT / 2, z]} raycast={() => null}>
+              <boxGeometry args={[0.3, UPPER_HEIGHT, 0.3]} />
+              <meshStandardMaterial color={pal.upper} />
+            </mesh>
+          ))}
+        </group>
+      )}
+      <Html position={[0, top + 2.2, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+        <span className="rounded-md bg-blue px-1.5 py-0.5 font-display text-sm font-extrabold whitespace-nowrap text-white">
           {b.name}
         </span>
       </Html>
     </group>
+  );
+}
+
+function Scenery({ pal, trees }: { pal: Palette; trees: { x: number; z: number; scale: number }[] }) {
+  return (
+    <group>
+      {LAWNS.map((l, i) => (
+        <mesh key={i} position={[l.x, 0.06, l.z]} rotation={[-Math.PI / 2, 0, l.tilt]} scale={[l.rx, l.rz, 1]}>
+          <circleGeometry args={[1, 40]} />
+          <meshStandardMaterial color={pal.lawn} />
+        </mesh>
+      ))}
+      {LAMPS.map((p, i) => (
+        <group key={i} position={[p.x, 0, p.z]}>
+          <mesh position={[0, 1.8, 0]} raycast={() => null}>
+            <cylinderGeometry args={[0.07, 0.09, 3.6, 6]} />
+            <meshStandardMaterial color={pal.lamp} />
+          </mesh>
+          <mesh position={[0, 3.7, 0]} raycast={() => null}>
+            <sphereGeometry args={[0.28, 10, 8]} />
+            <meshBasicMaterial color={pal.glow} />
+          </mesh>
+        </group>
+      ))}
+      {trees.map((t, i) => (
+        <group key={i} position={[t.x, 0, t.z]}>
+          <mesh position={[0, 1, 0]} raycast={() => null}>
+            <cylinderGeometry args={[0.16, 0.22, 2, 6]} />
+            <meshStandardMaterial color={pal.trunk} />
+          </mesh>
+          <mesh position={[0, 2 + 1.1 * t.scale, 0]} scale={t.scale} raycast={() => null}>
+            <icosahedronGeometry args={[1.3, 0]} />
+            <meshStandardMaterial color={pal.tree} flatShading />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function PavedPath({ path, color }: { path: Point[]; color: string }) {
+  return (
+    <>
+      {path.slice(1).map((b, j) => {
+        const a = path[j];
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        return (
+          <mesh
+            key={j}
+            position={[(a.x + b.x) / 2, 0.04, (a.z + b.z) / 2]}
+            rotation={[0, -Math.atan2(b.z - a.z, b.x - a.x), 0]}
+          >
+            <boxGeometry args={[len + 2.2, 0.06, 2.2]} />
+            <meshStandardMaterial color={color} />
+          </mesh>
+        );
+      })}
+    </>
   );
 }
 
@@ -133,14 +267,19 @@ function CameraRig({ focus }: { focus: Focus | null }) {
   } | null>(null);
   useEffect(() => {
     if (!focus || !controls) return;
-    const toT = new THREE.Vector3(focus.x, 0, focus.z);
+    const toT = new THREE.Vector3(focus.x, focus.eyeLevel ? EYE : 0, focus.z);
     const dir = camera.position.clone().sub(controls.target).normalize();
+    // Coming down from eye level, swing back to the default bird's-eye angle.
+    if (dir.y < 0.5) dir.set(-30, 55, 60).normalize();
+    const toP = focus.eyeLevel
+      ? new THREE.Vector3(focus.x + focus.distance, EYE_CAMERA, focus.z)
+      : toT.clone().add(dir.multiplyScalar(focus.distance));
     anim.current = {
       t0: performance.now(),
       fromT: controls.target.clone(),
       toT,
       fromP: camera.position.clone(),
-      toP: toT.clone().add(dir.multiplyScalar(focus.distance)),
+      toP,
     };
   }, [focus, controls, camera]);
   useFrame(() => {
@@ -164,6 +303,8 @@ export interface CampusSceneProps {
   from: Placed;
   collected: string[];
   showAll: boolean;
+  /** Draw the see-through upper floors. */
+  showFloors: boolean;
   focus: Focus | null;
   selectedBuilding: string | null;
   onSelectBuilding: (id: string) => void;
@@ -172,7 +313,8 @@ export interface CampusSceneProps {
 }
 
 export default function CampusScene(props: CampusSceneProps) {
-  const { catalog: c, stops, legs, from, collected, showAll, focus } = props;
+  const { catalog: c, stops, legs, from, collected, showAll, showFloors, focus } = props;
+  const trees = useMemo(() => plantTrees(c.buildings), [c.buildings]);
   const [pal, setPal] = useState<Palette | null>(null);
   useEffect(() => {
     const update = () => setPal(readPalette());
@@ -192,25 +334,32 @@ export default function CampusScene(props: CampusSceneProps) {
       onPointerMissed={() => props.onSelectBuilding("")}
     >
       <color attach="background" args={[pal.bg]} />
+      <fog attach="fog" args={[pal.bg, 110, 240]} />
       <hemisphereLight args={["#ffffff", pal.ground, 1.1]} />
       <directionalLight position={[30, 60, 20]} intensity={1.2} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -1]}>
         <planeGeometry args={[140, 110]} />
         <meshStandardMaterial color={pal.ground} />
       </mesh>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[COURTYARD.x, 0.01, COURTYARD.z]}
-        scale={[COURTYARD.rx, COURTYARD.rz, 1]}
+        position={[COURTYARD.x, 0.03, COURTYARD.z]}
+        scale={[COURTYARD.rx + 2.5, COURTYARD.rz + 2.2, 1]}
       >
         <circleGeometry args={[1, 64]} />
         <meshStandardMaterial color={pal.court} />
       </mesh>
+      <Scenery pal={pal} trees={trees} />
       {LANDMARKS.map((l) => (
-        <mesh key={l.id} position={[l.x, l.height / 2, l.z]} rotation={[0, l.rotation, 0]}>
-          <boxGeometry args={[l.w, l.height, l.d]} />
-          <meshStandardMaterial color={pal.court} />
-        </mesh>
+        <group key={l.id}>
+          <mesh position={[l.x, l.height / 2, l.z]} rotation={[0, l.rotation, 0]}>
+            <boxGeometry args={[l.w, l.height, l.d]} />
+            <meshStandardMaterial color={pal.terra} />
+          </mesh>
+          <Html position={[l.x, l.height + 1.2, l.z]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+            <span className="rounded-md bg-bg/90 px-1.5 py-0.5 text-xs whitespace-nowrap text-ink">{l.name}</span>
+          </Html>
+        </group>
       ))}
       {c.buildings.map((b) => (
         <BuildingBlock
@@ -218,6 +367,7 @@ export default function CampusScene(props: CampusSceneProps) {
           b={b}
           pal={pal}
           selected={props.selectedBuilding === b.id}
+          showFloors={showFloors}
           onSelect={() => props.onSelectBuilding(b.id)}
         />
       ))}
@@ -225,8 +375,9 @@ export default function CampusScene(props: CampusSceneProps) {
         .filter((g) => g.active)
         .map((g) => (
           <group key={g.id}>
+            <PavedPath path={g.path} color={pal.paving} />
             <Line
-              points={g.path.map((p) => [p.x, 0.08, p.z] as [number, number, number])}
+              points={g.path.map((p) => [p.x, 0.1, p.z] as [number, number, number])}
               color={pal.muted}
               lineWidth={2}
               dashed={!g.confirmed}
@@ -251,11 +402,10 @@ export default function CampusScene(props: CampusSceneProps) {
           .filter((p) => !pinned.has(p.id))
           .map((p) => {
             const q = projectPosition(p, c);
-            const b = c.buildings.find((x) => x.id === p.buildingId);
             return (
               <mesh
                 key={p.id}
-                position={[q.x, (b?.height ?? 7) + 0.5, q.z]}
+                position={[q.x, GROUND_HEIGHT + 0.6, q.z]}
                 onClick={(e) => {
                   e.stopPropagation();
                   props.onSelectProject(p.id);
@@ -279,8 +429,7 @@ export default function CampusScene(props: CampusSceneProps) {
         />
       ))}
       {stops.map((s) => {
-        const b = c.buildings.find((x) => x.id === s.buildingId);
-        const y = (b?.height ?? 7) + 1;
+        const y = GROUND_HEIGHT + 1.5;
         return (
           <group key={s.id} position={[s.x, 0, s.z]}>
             <Line
@@ -311,7 +460,11 @@ export default function CampusScene(props: CampusSceneProps) {
         return (
           <Html
             key={z.id}
-            position={[b.x + b.w / 2 - 1, b.height + 2.5, b.z - b.d / 2 + 1]}
+            position={[
+              b.x + b.w / 2 - 1,
+              (showFloors ? GROUND_HEIGHT + UPPER_HEIGHT : GROUND_HEIGHT) + 2.5,
+              b.z - b.d / 2 + 1,
+            ]}
             center
             zIndexRange={[20, 10]}
           >
@@ -338,8 +491,8 @@ export default function CampusScene(props: CampusSceneProps) {
       <OrbitControls
         makeDefault
         enableDamping
-        maxPolarAngle={Math.PI / 2.2}
-        minDistance={12}
+        maxPolarAngle={Math.PI / 2 - 0.02}
+        minDistance={8}
         maxDistance={150}
         target={[0, 0, 0]}
       />

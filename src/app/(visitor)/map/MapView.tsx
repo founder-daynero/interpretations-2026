@@ -50,6 +50,7 @@ function MapInner() {
   const [modeChoice, setMode] = useState<"3d" | "2d" | null>(null);
   const mode = modeChoice ?? (hasWebgl === null ? null : hasWebgl ? "3d" : "2d");
   const [showAll, setShowAll] = useState(true);
+  const [showFloors, setShowFloors] = useState(true);
   const [zone, setZone] = useState<string | null>(null);
 
   // ?to=p12 focuses a project, e.g. from "Walk me there".
@@ -83,6 +84,13 @@ function MapInner() {
           <>
             <Button className="min-h-10" onClick={() => flyTo(0, 0, 90)}>
               Overview
+            </Button>
+            <Button
+              variant="ghost"
+              className="min-h-10"
+              onClick={() => setFocus({ x: -4, z: 0, distance: 16, eyeLevel: true, key: Date.now() })}
+            >
+              Stand in the courtyard
             </Button>
             {next && (
               <Button variant="coral" className="min-h-10" onClick={() => flyTo(next.x, next.z, 24)}>
@@ -132,6 +140,17 @@ function MapInner() {
           />
           All {c.projects.length} projects
         </label>
+        {mode === "3d" && (
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5 accent-[var(--blue)]"
+              checked={showFloors}
+              onChange={(e) => setShowFloors(e.target.checked)}
+            />
+            Upper floors
+          </label>
+        )}
         <Button
           variant="ghost"
           className="min-h-10"
@@ -151,6 +170,7 @@ function MapInner() {
               from={from}
               collected={s.collected}
               showAll={showAll}
+              showFloors={showFloors}
               focus={focus}
               selectedBuilding={building}
               onSelectBuilding={(id) => setBuilding(id || null)}
