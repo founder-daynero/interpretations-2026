@@ -7,8 +7,8 @@ const base =
 const variants: Record<Variant, string> = {
   solid: "border-blue bg-blue text-on-blue",
   ghost: "border-blue bg-transparent text-blue",
-  coral: "border-coral bg-coral text-[#121218]",
-  dark: "border-[#121218] bg-[#121218] text-white",
+  coral: "border-coral bg-coral text-fixed-ink",
+  dark: "border-fixed-ink bg-fixed-ink text-white",
 };
 
 export function Button({
@@ -30,7 +30,7 @@ export function ButtonLink({
 export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "event" | "discovery" }) {
   const t =
     tone === "event"
-      ? "border-coral bg-coral text-[#121218]"
+      ? "border-coral bg-coral text-fixed-ink"
       : tone === "discovery"
         ? "border-dashed border-line bg-bg"
         : "border-line bg-bg";
@@ -42,5 +42,5 @@ export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?:
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-[20px] bg-panel p-5 ${className}`}>{children}</div>;
+  return <div className={`rounded-card bg-panel p-5 ${className}`}>{children}</div>;
 }

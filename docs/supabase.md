@@ -13,6 +13,34 @@ apply to the project automatically when a PR merges to `main`.
 | Authentication → URL Configuration            | Site URL = production URL; add `https://*-<vercel-team>.vercel.app/**` | Magic links and Google sign-in must return to the site and to preview deployments         |
 | Authentication → Sign In / Providers → Google | Client ID and secret from Google Cloud (OAuth client, type Web)        | Optional Google sign-in. Email magic links work without this                              |
 
+## Google and Apple sign-in (optional)
+
+Email sign-in always works. The Google and Apple buttons only appear when the provider is listed in
+`NEXT_PUBLIC_AUTH_PROVIDERS` on Vercel (for example `google,apple`), followed by a redeploy. Both use
+the same callback URL: `https://<project-ref>.supabase.co/auth/v1/callback` (shown on each provider's
+page in Supabase).
+
+**Google** (free)
+
+1. Google Cloud Console → APIs & Services → OAuth consent screen: app name, support email, the site's
+   domain. Publish it (status "In production").
+2. Credentials → Create credentials → OAuth client ID → type **Web application**. Authorised redirect
+   URI: the callback URL above.
+3. Copy the client ID and secret into Supabase → Authentication → Sign In / Providers → Google, and
+   turn it on.
+
+**Apple** (needs the paid Apple Developer Program)
+
+1. developer.apple.com → Certificates, IDs & Profiles → Identifiers: an **App ID** with Sign in with
+   Apple ticked, then a **Services ID** (this is the client ID) with Sign in with Apple configured:
+   domain = the Supabase project domain, return URL = the callback URL above.
+2. Keys → a new key with Sign in with Apple; download the `.p8` file (it downloads once).
+3. Supabase → Sign In / Providers → Apple: the Services ID, plus the secret generated from the Team
+   ID, Key ID and `.p8` (Supabase's page links a generator). The secret expires every 6 months.
+
+Apple can hide a person's email behind a relay address, so team members who need admin access should
+sign in with email or Google; the team list matches on email.
+
 ## Making the first admin
 
 Team members sign in with email. Admin rights come from the `team_members` table. In the SQL editor:

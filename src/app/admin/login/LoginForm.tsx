@@ -8,7 +8,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 /** The Supabase project ref (the public subdomain), shown with sign-in errors. */
 const SUPABASE_PROJECT = SUPABASE_URL.replace(/^https?:\/\//, "").split(".")[0] || "none";
 
-const input = "min-h-11 rounded-xl border-[1.5px] border-line bg-bg px-3";
+const input = "min-h-11 rounded-control border-[1.5px] border-line bg-bg px-3";
 
 export function LoginForm() {
   const router = useRouter();
@@ -48,7 +48,7 @@ export function LoginForm() {
   };
 
   return (
-    <form onSubmit={signIn} className="grid gap-3 rounded-[20px] bg-panel p-5">
+    <form onSubmit={signIn} className="grid gap-3 rounded-card bg-panel p-5">
       <label className="grid gap-1 font-medium">
         Team email
         <input

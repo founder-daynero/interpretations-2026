@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getStaff } from "@/lib/admin/auth";
 import { supabaseServer } from "@/lib/supabase/server";
+import { OAuthButtons } from "@/components/OAuthButtons";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Team login", robots: { index: false } };
@@ -37,11 +38,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
         For class teams and organisers: add live events and keep rooms up to date.
       </p>
       {msg && (
-        <p role="status" className="mb-4 rounded-xl border-[1.5px] border-line bg-panel p-3 text-sm">
+        <p role="status" className="mb-4 rounded-control border-[1.5px] border-line bg-panel p-3 text-sm">
           {msg}
         </p>
       )}
-      <LoginForm />
+      <div className="grid gap-3">
+        <OAuthButtons next="/admin" />
+        <LoginForm />
+      </div>
     </main>
   );
 }

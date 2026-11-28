@@ -1,12 +1,12 @@
 import type { ComponentProps, ReactNode } from "react";
 
-export const field = "min-h-11 rounded-xl border-[1.5px] border-line bg-bg px-3 py-2";
+export const field = "min-h-11 rounded-control border-[1.5px] border-line bg-bg px-3 py-2";
 
 export function Flash({ msg }: { msg?: string | string[] }) {
   const m = Array.isArray(msg) ? msg[0] : msg;
   if (!m) return null;
   return (
-    <p className="mb-4 rounded-xl border-l-4 border-coral bg-panel px-4 py-2" role="status">
+    <p className="mb-4 rounded-control border-l-4 border-coral bg-panel px-4 py-2" role="status">
       {m}
     </p>
   );
@@ -44,7 +44,7 @@ export function Check({ label, ...props }: ComponentProps<"input"> & { label: Re
 
 export function Section({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mb-6 rounded-[20px] bg-panel p-5">
+    <section className="mb-6 rounded-card bg-panel p-5">
       <h2 className="text-2xl font-extrabold">{title}</h2>
       {intro && <p className="mt-1.5 mb-3 text-sm text-muted">{intro}</p>}
       {children}

@@ -444,7 +444,7 @@ export default function CampusScene(props: CampusSceneProps) {
             />
             <Html position={[0, y + 0.8, 0]} center zIndexRange={[20, 10]}>
               <button
-                className={`grid size-8 place-items-center rounded-full border-2 border-coral font-display text-sm font-extrabold ${s.index === 1 ? "bg-coral text-[#121218]" : "bg-bg text-ink"}`}
+                className={`grid size-8 place-items-center rounded-full border-2 border-coral font-display text-sm font-extrabold ${s.index === 1 ? "bg-coral text-fixed-ink" : "bg-bg text-ink"}`}
                 onClick={() => (s.kind === "project" ? props.onSelectProject(s.id) : undefined)}
                 aria-label={`Stop ${s.index}: ${s.label}`}
               >
@@ -469,7 +469,7 @@ export default function CampusScene(props: CampusSceneProps) {
             zIndexRange={[20, 10]}
           >
             <button
-              className="rounded-full bg-[#121218] px-2 py-1 text-xs font-semibold whitespace-nowrap text-white"
+              className="rounded-full bg-fixed-ink px-2 py-1 text-xs font-semibold whitespace-nowrap text-white"
               onClick={() => props.onSelectZone(z.id)}
               aria-label={`360° walk-through: ${z.name}`}
             >

@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-xs font-medium no-underline md:min-h-11 md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:text-base ${on ? "bg-blue text-on-blue" : "text-ink"}`}
+                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-control px-2 text-xs font-medium no-underline md:min-h-11 md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:text-base ${on ? "bg-blue text-on-blue" : "text-ink"}`}
               >
                 <svg
                   viewBox="0 0 24 24"

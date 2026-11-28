@@ -65,7 +65,7 @@ export default async function TeamAdmin({ searchParams }: PageProps<"/admin/team
               <form action={removeTeamMember}>
                 {back}
                 <input type="hidden" name="email" value={m.email} />
-                <button className="min-h-10 rounded-full border-[1.5px] border-[#c0262d] px-3.5 text-sm font-semibold text-[#c0262d]">
+                <button className="min-h-10 rounded-full border-[1.5px] border-danger px-3.5 text-sm font-semibold text-danger">
                   Remove
                 </button>
               </form>

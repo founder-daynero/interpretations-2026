@@ -7,6 +7,7 @@ import type { Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions } from "@/lib/visitor/hooks";
 import { recordShare } from "@/lib/visitor/sync";
+import { BRAND } from "@/lib/theme";
 
 const W = 1080;
 const H = 1350;
@@ -22,13 +23,13 @@ async function drawPoster(canvas: HTMLCanvasElement, p: Project, color: string, 
   }
   const display = getComputedStyle(document.documentElement).getPropertyValue("--font-syne") || "sans-serif";
   const text = getComputedStyle(document.documentElement).getPropertyValue("--font-inter") || "sans-serif";
-  g.fillStyle = "#2f2bff";
+  g.fillStyle = BRAND.blue;
   g.fillRect(0, 0, W, H);
   g.fillStyle = color;
   g.beginPath();
   g.arc(540, 700, 380, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = "#fff";
+  g.fillStyle = BRAND.paper;
   g.font = `800 112px ${display}`;
   g.fillText("Interpretations", 60, 170);
   g.font = `600 40px ${text}`;
@@ -42,14 +43,14 @@ async function drawPoster(canvas: HTMLCanvasElement, p: Project, color: string, 
     img.onerror = () => resolve();
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });
-  g.fillStyle = "#fff";
+  g.fillStyle = BRAND.paper;
   g.fillRect(0, 1060, W, 290);
-  g.fillStyle = "#121218";
+  g.fillStyle = BRAND.ink;
   g.font = `800 72px ${display}`;
   g.fillText(p.title.length > 22 ? p.title.slice(0, 21) + "…" : p.title, 60, 1150);
   g.font = `500 38px ${text}`;
   g.fillText(`Project ${p.n}`, 60, 1210);
-  g.fillStyle = "#2f2bff";
+  g.fillStyle = BRAND.blue;
   g.fillText(`Find it in ${where}`, 60, 1270);
 }
 
@@ -63,7 +64,7 @@ export function PosterShare({ project: p, onClose }: { project: Project; onClose
 
   useEffect(() => {
     if (p.posterUrl || !ref.current) return;
-    const color = c.clusters.find((k) => k.id === p.clusters[0])?.color ?? "#c9c7ff";
+    const color = c.clusters.find((k) => k.id === p.clusters[0])?.color ?? BRAND.tint;
     void drawPoster(ref.current, p, color, mascotSvg(p, c.clusters, 580), where);
   }, [p, c, where]);
 
@@ -124,7 +125,7 @@ export function PosterShare({ project: p, onClose }: { project: Project; onClose
           <img
             src={p.posterUrl}
             alt={`Poster for ${p.title}`}
-            className="mx-auto my-3 w-full max-w-[360px] rounded-xl"
+            className="mx-auto my-3 w-full max-w-[360px] rounded-control"
           />
         ) : (
           <canvas
@@ -132,7 +133,7 @@ export function PosterShare({ project: p, onClose }: { project: Project; onClose
             width={W}
             height={H}
             aria-label={`Poster for ${p.title}`}
-            className="mx-auto my-3 block w-full max-w-[360px] rounded-xl"
+            className="mx-auto my-3 block w-full max-w-[360px] rounded-control"
           />
         )}
         <div className="flex flex-wrap gap-2">

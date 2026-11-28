@@ -90,7 +90,7 @@ export function SwipeDeck({ onDone }: { onDone: (prefs: Preferences) => void }) 
             return (
               <div
                 key={t.id}
-                className="absolute inset-0 touch-none overflow-hidden rounded-3xl bg-white text-[#121218] shadow-[0_10px_30px_rgba(0,0,30,.25)] select-none"
+                className="absolute inset-0 touch-none overflow-hidden rounded-3xl bg-white text-fixed-ink shadow-[0_10px_30px_rgba(0,0,30,.25)] select-none"
                 style={{ ...style, zIndex: 10 - k }}
                 aria-hidden={!top}
                 onPointerDown={
@@ -119,18 +119,18 @@ export function SwipeDeck({ onDone }: { onDone: (prefs: Preferences) => void }) 
               >
                 <div className="relative flex h-[58%] items-end overflow-hidden p-5" style={{ background: t.color }}>
                   <CardArt id={t.id} />
-                  <h3 className="relative font-display text-[34px] font-extrabold text-[#121218]">{t.name}</h3>
+                  <h3 className="relative font-display text-[34px] font-extrabold text-fixed-ink">{t.name}</h3>
                 </div>
                 {top && (
                   <>
                     <span
-                      className="absolute top-4 left-4 rounded-lg border-[3px] bg-white px-3 py-1 font-display text-xl font-extrabold text-[#127a4a]"
+                      className="absolute top-4 left-4 rounded-lg border-[3px] bg-white px-3 py-1 font-display text-xl font-extrabold text-fixed-ok"
                       style={{ opacity: Math.max(0, dx / 100) }}
                     >
                       Like
                     </span>
                     <span
-                      className="absolute top-4 right-4 rounded-lg border-[3px] bg-white px-3 py-1 font-display text-xl font-extrabold text-[#c0262d]"
+                      className="absolute top-4 right-4 rounded-lg border-[3px] bg-white px-3 py-1 font-display text-xl font-extrabold text-fixed-danger"
                       style={{ opacity: Math.max(0, -dx / 100) }}
                     >
                       Skip
@@ -139,7 +139,7 @@ export function SwipeDeck({ onDone }: { onDone: (prefs: Preferences) => void }) 
                 )}
                 <div className="p-4 px-5">
                   <p>{t.blurb}</p>
-                  <p className="mt-2 text-sm text-[#55556a]">
+                  <p className="mt-2 text-sm text-fixed-muted">
                     {t.official}: {n.length} projects, like{" "}
                     {n
                       .slice(0, 2)
@@ -195,7 +195,7 @@ function DeckButton({
     <button
       aria-label={label}
       onClick={onClick}
-      className={`grid size-16 place-items-center rounded-full border-2 ${love ? "border-coral bg-coral text-[#121218]" : "border-on-blue text-on-blue"}`}
+      className={`grid size-16 place-items-center rounded-full border-2 ${love ? "border-coral bg-coral text-fixed-ink" : "border-on-blue text-on-blue"}`}
     >
       <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
         {children}
