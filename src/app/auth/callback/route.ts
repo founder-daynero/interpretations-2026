@@ -19,7 +19,8 @@ export async function GET(request: NextRequest) {
       ? await db.auth.verifyOtp({ token_hash: tokenHash, type })
       : { error: new Error("missing code") };
 
-  const dest = new URL(next, origin);
+  // A failed team sign-in goes back to the login page, which shows the reason.
+  const dest = new URL(error && next.startsWith("/admin") ? "/admin/login" : next, origin);
   if (error) dest.searchParams.set("auth_error", error.message);
   return NextResponse.redirect(dest);
 }
