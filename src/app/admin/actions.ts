@@ -10,6 +10,7 @@ import { getStaff, type Staff } from "@/lib/admin/auth";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { CLUSTER_IDS } from "@/lib/domain/types";
 import { supabaseServer } from "@/lib/supabase/server";
+import { sendPendingPostcards } from "@/lib/postcard/send";
 
 type Db = NonNullable<Awaited<ReturnType<typeof supabaseServer>>>;
 
@@ -210,4 +211,19 @@ export async function signOut() {
   const db = await supabaseServer();
   await db?.auth.signOut();
   redirect("/admin/login");
+}
+
+/** Sends queued journey postcards now (organisers only), instead of waiting for the evening run. */
+export async function sendPostcardsNow(f: FormData) {
+  const path = back(f);
+  const staff = await getStaff();
+  if (!staff) redirect("/admin/login");
+  if (staff.role !== "admin") done(path, "Only organisers can do that.");
+  const r = await sendPendingPostcards(100);
+  if (!r.ready) done(path, `Postcards can't be sent yet. Missing on Vercel: ${r.missing.join(", ")}.`);
+  if (r.error) done(path, `Sending failed: ${r.error}`);
+  done(
+    path,
+    `Sent ${r.sent} postcard${r.sent === 1 ? "" : "s"}. ${r.waiting} waiting for a first badge, ${r.duplicates} duplicate address${r.duplicates === 1 ? "" : "es"} skipped.`,
+  );
 }

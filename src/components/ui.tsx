@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
-type Variant = "solid" | "ghost" | "coral" | "dark";
+export type Variant = "solid" | "ghost" | "coral" | "dark" | "onBlue";
 const base =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border-[1.5px] px-[18px] font-semibold no-underline disabled:cursor-default disabled:opacity-45";
 const variants: Record<Variant, string> = {
@@ -9,6 +9,8 @@ const variants: Record<Variant, string> = {
   ghost: "border-blue bg-transparent text-blue",
   coral: "border-coral bg-coral text-fixed-ink",
   dark: "border-fixed-ink bg-fixed-ink text-white",
+  /** For buttons on a blue panel, such as the welcome screens. */
+  onBlue: "border-on-blue bg-on-blue text-blue",
 };
 
 export function Button({

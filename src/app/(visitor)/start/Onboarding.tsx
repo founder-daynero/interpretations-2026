@@ -1,11 +1,14 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { SwipeDeck } from "@/components/SwipeDeck";
 import { formatHHMM } from "@/lib/domain/time";
 import type { Preferences } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
+import { visitorStore } from "@/lib/visitor/state";
+import { setPostcard } from "@/lib/visitor/sync";
+import { SignInStep } from "./SignInStep";
 
 const onBlueBtn =
   "inline-flex min-h-11 items-center justify-center rounded-full border-[1.5px] px-[18px] font-semibold";
@@ -14,11 +17,23 @@ export function Onboarding() {
   const c = useCatalog();
   const s = useVisitor();
   const router = useRouter();
+  const params = useSearchParams();
   const { setGate, buildJourney } = useActions();
-  const [step, setStep] = useState<"welcome" | "swipe" | "result">("welcome");
+  const [step, setStep] = useState<"welcome" | "signin" | "swipe" | "result">(
+    params.get("step") === "swipe" ? "swipe" : "welcome",
+  );
   const [busy, setBusy] = useState(false);
   const gates = c.gates.filter((g) => g.active);
   const gate = s.gate ?? gates[0]?.id ?? "";
+
+  // Back from Google or Apple: save the account's email for the postcard, then carry on swiping.
+  const signedIn = params.get("signedin") === "1";
+  useEffect(() => {
+    if (!signedIn) return;
+    void setPostcard().then((email) =>
+      visitorStore.set((st) => ({ ...st, signinDone: true, postcardEmail: email ?? st.postcardEmail })),
+    );
+  }, [signedIn]);
 
   const finish = async (prefs: Preferences) => {
     setBusy(true);
@@ -62,7 +77,7 @@ export function Onboarding() {
               <button
                 autoFocus
                 className={`${onBlueBtn} border-on-blue bg-on-blue text-blue`}
-                onClick={() => setStep("swipe")}
+                onClick={() => setStep(s.signinDone ? "swipe" : "signin")}
               >
                 Pick your interests
               </button>
@@ -74,6 +89,7 @@ export function Onboarding() {
             </div>
           </>
         )}
+        {step === "signin" && <SignInStep onDone={() => setStep("swipe")} />}
         {step === "swipe" && (busy ? <p className="text-xl">Planning your stops…</p> : <SwipeDeck onDone={finish} />)}
         {step === "result" && <Result onStart={() => router.push("/")} onAgain={() => setStep("swipe")} />}
       </div>

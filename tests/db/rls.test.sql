@@ -100,6 +100,36 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'ok - team cannot add events for others';
 end $$;
 
+-- Postcards
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check(public.set_postcard(' Visitor@Example.com ') = 'visitor@example.com', 'visitor saves a postcard email');
+select pg_temp.check((select count(*) from public.postcards) = 1, 'visitor reads own postcard');
+do $$ begin
+  update public.postcards set sent_at = now();
+  raise exception 'FAIL: visitor marked own postcard sent';
+exception when insufficient_privilege then raise notice 'ok - visitor cannot mark a postcard sent';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'google.user@example.com');
+select pg_temp.check(public.set_postcard() = 'google.user@example.com', 'signed-in email used when none typed');
+select pg_temp.check((select count(*) from public.postcards) = 1, 'visitor cannot read other postcards');
+select pg_temp.check(public.set_postcard('') is null, 'visitor opts out');
+select pg_temp.check((select count(*) from public.postcards) = 0, 'opting out removes the postcard');
+do $$ begin
+  perform public.set_postcard('not-an-email');
+  raise exception 'FAIL: invalid email accepted';
+exception when check_violation then raise notice 'ok - invalid postcard email rejected';
+end $$;
+reset role;
+set role anon;
+select pg_temp.check(not has_function_privilege('public.set_postcard(text)', 'execute'), 'anon cannot save postcards');
+reset role;
+set role service_role;
+update public.postcards set sent_at = now(), send_error = null;
+select pg_temp.check((select count(*) from public.postcards where sent_at is not null) = 1, 'sender marks postcards sent');
+reset role;
+set role authenticated;
+
 -- Admin
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad', 'admin@example.com');
 update public.gates set confirmed = true where id = 'north';

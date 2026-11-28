@@ -7,7 +7,9 @@ import { OAuthButtons } from "@/components/OAuthButtons";
 import { rememberReturn } from "@/lib/env";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useVisitor } from "@/lib/visitor/hooks";
-import { ensureSession } from "@/lib/visitor/sync";
+import { ensureSession, setPostcard } from "@/lib/visitor/sync";
+import { visitorStore } from "@/lib/visitor/state";
+import { SIGNIN_COPY } from "@/lib/copy";
 
 /**
  * Optional sign-in. Every visitor already has an anonymous account; linking Google or Apple, or confirming an
@@ -101,11 +103,64 @@ export function AccountView() {
           </Button>
         </Card>
       )}
+      <PostcardCard accountEmail={anonymous ? null : (user?.email ?? null)} />
       {msg && (
         <p className="mt-3 text-sm" role="status">
           {msg}
         </p>
       )}
     </div>
+  );
+}
+
+/** Where the after-show postcard goes, with a way to change or cancel it. */
+function PostcardCard({ accountEmail }: { accountEmail: string | null }) {
+  const s = useVisitor();
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async (value: string | undefined) => {
+    setBusy(true);
+    const saved = await setPostcard(value);
+    visitorStore.set((st) => ({ ...st, postcardEmail: value === "" ? null : (saved ?? value ?? st.postcardEmail) }));
+    setBusy(false);
+  };
+  return (
+    <Card className="mt-5 grid gap-3">
+      <h2 className="text-xl font-extrabold">Your postcard</h2>
+      {s.postcardEmail ? (
+        <>
+          <p>{SIGNIN_COPY.savedAs(s.postcardEmail)}</p>
+          <Button variant="ghost" disabled={busy} onClick={() => save("")}>
+            Don&apos;t send it
+          </Button>
+        </>
+      ) : accountEmail ? (
+        <Button disabled={busy} onClick={() => save(undefined)}>
+          Send it to {accountEmail}
+        </Button>
+      ) : (
+        <form
+          className="grid gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(email.trim().toLowerCase());
+          }}
+        >
+          <label className="grid gap-1 font-medium">
+            Get a postcard of your journey by email after the show
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="min-h-11 rounded-control border-[1.5px] border-line bg-bg px-3"
+            />
+          </label>
+          <Button disabled={busy}>Send me my postcard</Button>
+        </form>
+      )}
+      <p className="text-sm text-muted">{SIGNIN_COPY.fineprint}</p>
+    </Card>
   );
 }
