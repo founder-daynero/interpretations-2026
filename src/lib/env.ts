@@ -11,3 +11,6 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ??
   (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "")
 ).replace(/\/$/, "");
+
+/** Cookie remembering where an emailed sign-in link should return to, if the link loses its ?next=. */
+export const AUTH_NEXT_COOKIE = "auth_next";

@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Card } from "@/components/ui";
+import { AUTH_NEXT_COOKIE } from "@/lib/env";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useVisitor } from "@/lib/visitor/hooks";
 import { ensureSession } from "@/lib/visitor/sync";
@@ -39,7 +40,10 @@ export function AccountView() {
     );
   }
 
-  const back = () => `${location.origin}/auth/callback?next=/account`;
+  const back = () => {
+    document.cookie = `${AUTH_NEXT_COOKIE}=/account; path=/; max-age=3600; samesite=lax`;
+    return `${location.origin}/auth/callback?next=/account`;
+  };
   const anonymous = !user || user.is_anonymous;
 
   const google = async () => {

@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui";
+import { AUTH_NEXT_COOKIE } from "@/lib/env";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 const input = "min-h-11 rounded-xl border-[1.5px] border-line bg-bg px-3";
@@ -25,6 +26,7 @@ export function LoginForm() {
       if (error) setMsg(error.message);
       else router.push("/admin");
     } else {
+      document.cookie = `${AUTH_NEXT_COOKIE}=/admin; path=/; max-age=3600; samesite=lax`;
       const { error } = await db.auth.signInWithOtp({
         email,
         options: { emailRedirectTo: `${location.origin}/auth/callback?next=/admin` },
