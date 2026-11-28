@@ -163,7 +163,7 @@ export function MediaViewer({ zone, onClose }: { zone: MediaZone; onClose: () =>
         </div>
         <div className="relative h-[min(52vh,440px)] overflow-hidden rounded-[14px] bg-[#15151c]">
           {!real && (
-            <span className="absolute top-2.5 left-2.5 z-10 rounded-[10px] bg-coral px-2.5 py-1 text-[13px] font-semibold text-[#121218]">
+            <span className="absolute top-2.5 left-2.5 z-10 rounded-[10px] bg-coral px-2.5 py-1 text-[13px] font-semibold text-fixed-ink">
               Placeholder until the footage arrives
             </span>
           )}

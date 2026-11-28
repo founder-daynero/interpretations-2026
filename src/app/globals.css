@@ -1,7 +1,16 @@
 @import "tailwindcss";
 
-/* Interpretations 2026 tokens, from the prototype: white ground, ultramarine field, coral for routes. */
+/*
+ * Interpretations 2026 design tokens: THE place to restyle the app (see docs/design.md).
+ * Colours are CSS variables so light and dark mode can differ; Tailwind classes such as bg-blue,
+ * text-ink or border-danger read them through @theme below. Canvas, 3D and image code reads the
+ * same values from src/lib/theme.ts, so change a brand colour in both places.
+ */
 :root {
+  /* Shape and spacing */
+  --r-card: 20px; /* cards and panels: rounded-card */
+  --r-control: 12px; /* inputs and small boxes: rounded-control */
+
   --bg: #ffffff;
   --ink: #121218;
   --muted: #5a5a6c;
@@ -11,6 +20,13 @@
   --panel: #f2f1ff;
   --line: #dddbf4;
   --ok: #138a4b;
+  --danger: #c0262d;
+  /* Fixed colours that don't flip in dark mode: text on coral or white cards, and their muted grey. */
+  --fixed-ink: #121218;
+  --fixed-muted: #55556a;
+  --fixed-paper: #ffffff;
+  --fixed-ok: #127a4a;
+  --fixed-danger: #c0262d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,6 +39,7 @@
     --panel: #1a1930;
     --line: #2d2b4f;
     --ok: #4ad08a;
+    --danger: #ff6b6b;
   }
 }
 
@@ -36,6 +53,14 @@
   --color-panel: var(--panel);
   --color-line: var(--line);
   --color-ok: var(--ok);
+  --color-danger: var(--danger);
+  --color-fixed-ink: var(--fixed-ink);
+  --color-fixed-muted: var(--fixed-muted);
+  --color-fixed-paper: var(--fixed-paper);
+  --color-fixed-ok: var(--fixed-ok);
+  --color-fixed-danger: var(--fixed-danger);
+  --radius-card: var(--r-card);
+  --radius-control: var(--r-control);
   --font-sans: var(--font-inter);
   --font-display: var(--font-syne);
 }

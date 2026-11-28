@@ -47,7 +47,7 @@ export function Onboarding() {
             <label className="flex flex-wrap items-center gap-2.5 font-semibold">
               You came in through
               <select
-                className="min-h-11 rounded-xl border-0 bg-on-blue px-3 font-semibold text-blue"
+                className="min-h-11 rounded-control border-0 bg-on-blue px-3 font-semibold text-blue"
                 value={gate}
                 onChange={(e) => setGate(e.target.value, false)}
               >

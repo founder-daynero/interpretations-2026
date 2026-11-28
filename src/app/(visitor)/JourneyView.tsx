@@ -37,7 +37,7 @@ export function JourneyView() {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-[84px]">
-        <div className="overflow-hidden rounded-[20px]">
+        <div className="overflow-hidden rounded-card">
           <CampusMap2D onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)} />
         </div>
         <p className="mt-2 text-sm text-muted">
@@ -46,7 +46,7 @@ export function JourneyView() {
       </div>
       <div className="grid gap-4">
         {!next && (
-          <div className="rounded-[20px] bg-coral p-[22px] text-[#121218]">
+          <div className="rounded-card bg-coral p-[22px] text-fixed-ink">
             <p className="text-sm font-semibold">Journey complete</p>
             <h2 className="my-1.5 text-3xl font-extrabold">You saw all seven</h2>
             <p>
@@ -61,7 +61,7 @@ export function JourneyView() {
           </div>
         )}
         {next?.kind === "event" && (
-          <div className="rounded-[20px] bg-coral p-[22px] text-[#121218]">
+          <div className="rounded-card bg-coral p-[22px] text-fixed-ink">
             <p className="text-sm font-semibold">Next up, live at {formatHHMM(next.arrive)}</p>
             <h2 className="my-1.5 text-3xl font-extrabold">{next.event.title}</h2>
             <p>{next.event.description}</p>
@@ -77,7 +77,7 @@ export function JourneyView() {
           </div>
         )}
         {next?.kind === "project" && (
-          <div className="rounded-[20px] bg-coral p-[22px] text-[#121218]" data-testid="next-stop">
+          <div className="rounded-card bg-coral p-[22px] text-fixed-ink" data-testid="next-stop">
             <p className="text-sm font-semibold">
               Next up, stop {visitedPicks + 1} of {s.picks.length}
             </p>
@@ -96,7 +96,7 @@ export function JourneyView() {
               </ButtonLink>
               <ButtonLink
                 variant="dark"
-                className="!bg-transparent !text-[#121218]"
+                className="!bg-transparent !text-fixed-ink"
                 href={`/projects/${next.project.n}`}
               >
                 About this project

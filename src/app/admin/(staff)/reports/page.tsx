@@ -25,7 +25,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
           </Field>
           <Save>Show</Save>
         </form>
-        {r.error && <p className="mt-2 text-[#c0262d]">{r.error}</p>}
+        {r.error && <p className="mt-2 text-danger">{r.error}</p>}
       </Section>
       <Section title="Gate entries">
         <a className="text-sm font-semibold" href={`/admin/reports/csv?kind=gates&${qs}`}>

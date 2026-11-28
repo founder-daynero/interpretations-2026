@@ -3,13 +3,14 @@ import type { User } from "@supabase/supabase-js";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Card } from "@/components/ui";
-import { AUTH_NEXT_COOKIE } from "@/lib/env";
+import { OAuthButtons } from "@/components/OAuthButtons";
+import { rememberReturn } from "@/lib/env";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useVisitor } from "@/lib/visitor/hooks";
 import { ensureSession } from "@/lib/visitor/sync";
 
 /**
- * Optional sign-in. Every visitor already has an anonymous account; linking Google or confirming an
+ * Optional sign-in. Every visitor already has an anonymous account; linking Google or Apple, or confirming an
  * email turns it into a permanent one with the same id, so badges carry over. Signing in on a new
  * phone loads the badges saved to that account.
  */
@@ -41,21 +42,10 @@ export function AccountView() {
   }
 
   const back = () => {
-    document.cookie = `${AUTH_NEXT_COOKIE}=/account; path=/; max-age=3600; samesite=lax`;
+    rememberReturn("/account");
     return `${location.origin}/auth/callback?next=/account`;
   };
   const anonymous = !user || user.is_anonymous;
-
-  const google = async () => {
-    setBusy(true);
-    const { error } = await db.auth.linkIdentity({ provider: "google", options: { redirectTo: back() } });
-    if (error) {
-      // The Google account already belongs to another visitor: sign in to it instead.
-      const r = await db.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back() } });
-      if (r.error) setMsg(r.error.message);
-    }
-    setBusy(false);
-  };
 
   const emailLink = async (e: FormEvent) => {
     e.preventDefault();
@@ -78,13 +68,11 @@ export function AccountView() {
         <>
           <p className="mt-2">
             You have {s.collected.length} badge{s.collected.length === 1 ? "" : "s"}, saved on this phone without an
-            account. Sign in to keep them if you switch phones or clear your browser. We only store your email or Google
-            id, nothing else.
+            account. Sign in to keep them if you switch phones or clear your browser. We only store your email or
+            sign-in id, nothing else.
           </p>
           <Card className="mt-5 grid gap-4">
-            <Button onClick={google} disabled={busy}>
-              Continue with Google
-            </Button>
+            <OAuthButtons next="/account" link />
             <form onSubmit={emailLink} className="grid gap-2">
               <label className="grid gap-1 font-medium">
                 Or get a link by email
@@ -94,7 +82,7 @@ export function AccountView() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="min-h-11 rounded-xl border-[1.5px] border-line bg-bg px-3"
+                  className="min-h-11 rounded-control border-[1.5px] border-line bg-bg px-3"
                 />
               </label>
               <Button variant="ghost" disabled={busy}>
@@ -106,7 +94,7 @@ export function AccountView() {
       ) : (
         <Card className="mt-5">
           <p>
-            Signed in as <b>{user?.email ?? "Google account"}</b>. Your badges are saved to your account.
+            Signed in as <b>{user?.email ?? "your account"}</b>. Your badges are saved to your account.
           </p>
           <Button variant="ghost" className="mt-3" onClick={() => db.auth.signOut()}>
             Sign out

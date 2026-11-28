@@ -14,3 +14,17 @@ export const SITE_URL = (
 
 /** Cookie remembering where an emailed sign-in link should return to, if the link loses its ?next=. */
 export const AUTH_NEXT_COOKIE = "auth_next";
+
+/**
+ * Social sign-in providers switched on in Supabase, as a comma-separated list ("google,apple").
+ * Buttons only appear for providers listed here, so nothing breaks before they're set up.
+ */
+export const AUTH_PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "")
+  .split(",")
+  .map((p) => p.trim().toLowerCase())
+  .filter((p): p is "google" | "apple" => p === "google" || p === "apple");
+
+/** Remember where a sign-in that leaves the site (email link, Google, Apple) should return to. */
+export function rememberReturn(path: string) {
+  document.cookie = `${AUTH_NEXT_COOKIE}=${path}; path=/; max-age=3600; samesite=lax`;
+}

@@ -4,6 +4,7 @@ import { Mascot } from "@/components/Mascot";
 import { SPECIAL_BADGES } from "@/lib/domain/badges";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useProgress, useVisitor } from "@/lib/visitor/hooks";
+import { BRAND, SHEEN } from "@/lib/theme";
 
 export function ScrapbookView() {
   const c = useCatalog();
@@ -23,14 +24,14 @@ export function ScrapbookView() {
           return (
             <div
               key={b.id}
-              className={`flex items-center gap-3.5 rounded-[20px] p-[18px] ${got ? "bg-blue text-on-blue" : "bg-panel"}`}
+              className={`flex items-center gap-3.5 rounded-card p-[18px] ${got ? "bg-blue text-on-blue" : "bg-panel"}`}
             >
               <svg viewBox="0 0 64 64" className="size-16 flex-none" aria-hidden>
                 <circle
                   cx="32"
                   cy="32"
                   r="29"
-                  fill={got ? "#ff5b3a" : "none"}
+                  fill={got ? BRAND.coral : "none"}
                   stroke="currentColor"
                   strokeWidth={3}
                   strokeDasharray={got ? undefined : "5 5"}
@@ -57,9 +58,7 @@ export function ScrapbookView() {
                 <div
                   className="mx-auto mb-2 size-28 rounded-full p-[5px]"
                   style={{
-                    background: got
-                      ? "conic-gradient(from 30deg,#ff5b3a,#ffd23f,#3ee6c1,#2f2bff,#d14bff,#ff5b3a)"
-                      : "var(--line)",
+                    background: got ? SHEEN : "var(--line)",
                   }}
                 >
                   <div

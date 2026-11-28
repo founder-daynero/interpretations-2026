@@ -8,6 +8,7 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { resolveBadge, type BadgeResult } from "@/lib/visitor/badge";
 import { useActions, useHydrated, usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { visitorStore } from "@/lib/visitor/state";
+import { SHEEN } from "@/lib/theme";
 
 const MESSAGES: Record<BadgeResult["status"], string> = {
   collected: "Badge collected",
@@ -60,9 +61,7 @@ export function BadgeTap({ token }: { token: string }) {
         <div
           className="mx-auto mb-3 size-44 rounded-full p-[6px]"
           style={{
-            background: ok
-              ? "conic-gradient(from 30deg,#ff5b3a,#ffd23f,#3ee6c1,#2f2bff,#d14bff,#ff5b3a)"
-              : "var(--line)",
+            background: ok ? SHEEN : "var(--line)",
           }}
         >
           <div className="grid size-full place-items-center rounded-full bg-bg">

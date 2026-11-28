@@ -59,6 +59,11 @@ tests/e2e/        Playwright
 - Whether the North and West entrances exist (seeded as unconfirmed gates)
 - Final rooms for all 35 projects
 
+## Design and sign-in
+
+- Restyling and Figma handover: [docs/design.md](docs/design.md)
+- Google and Apple sign-in setup: [docs/supabase.md](docs/supabase.md#google-and-apple-sign-in-optional)
+
 ## Contributing
 
 Work lands through small pull requests. CI runs format, lint, types, unit tests and Playwright on

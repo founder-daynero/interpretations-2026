@@ -160,7 +160,7 @@ function MapInner() {
           {mode === "3d" ? "Flat map" : "3D map"}
         </Button>
       </div>
-      <div className="relative overflow-hidden rounded-[20px] bg-panel">
+      <div className="relative overflow-hidden rounded-card bg-panel">
         {mode === "3d" ? (
           <div className="h-[calc(100dvh-300px)] min-h-[380px] md:h-[calc(100dvh-240px)]" data-testid="map-3d">
             <CampusScene

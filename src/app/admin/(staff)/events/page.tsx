@@ -127,7 +127,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/admin/eve
                       <form action={deleteEvent}>
                         <input type="hidden" name="back" value="/admin/events" />
                         <input type="hidden" name="id" value={e.id} />
-                        <button className="min-h-10 rounded-full border-[1.5px] border-[#c0262d] px-3.5 text-sm font-semibold text-[#c0262d]">
+                        <button className="min-h-10 rounded-full border-[1.5px] border-danger px-3.5 text-sm font-semibold text-danger">
                           Delete
                         </button>
                       </form>

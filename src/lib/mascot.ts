@@ -5,13 +5,14 @@
  */
 import { hash, rng } from "@/lib/domain/random";
 import type { Cluster, Project } from "@/lib/domain/types";
+import { BRAND } from "@/lib/theme";
 
 const SAFE_COLOR = /^#[0-9a-fA-F]{3,8}$/;
 
 export function mascotSvg(p: Project, clusters: Cluster[], size = 120): string {
   const color = (i: number) => {
-    const c = clusters.find((x) => x.id === (p.clusters[i] ?? p.clusters[0]))?.color ?? "#c9c7ff";
-    return SAFE_COLOR.test(c) ? c : "#c9c7ff";
+    const c = clusters.find((x) => x.id === (p.clusters[i] ?? p.clusters[0]))?.color ?? BRAND.tint;
+    return SAFE_COLOR.test(c) ? c : BRAND.tint;
   };
   const r = rng(hash(p.id + "Project " + p.n));
   const c = color(0);

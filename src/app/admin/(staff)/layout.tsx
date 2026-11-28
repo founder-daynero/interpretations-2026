@@ -34,7 +34,7 @@ export default async function StaffLayout({ children }: LayoutProps<"/admin">) {
         </span>
       </header>
       {staff.demo && (
-        <p className="mt-3 rounded-xl bg-coral px-4 py-2 font-semibold text-[#121218]">
+        <p className="mt-3 rounded-control bg-coral px-4 py-2 font-semibold text-fixed-ink">
           Demo mode: Supabase isn&apos;t connected, so this shows the seed data and nothing is saved.
         </p>
       )}
