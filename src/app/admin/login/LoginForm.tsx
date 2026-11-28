@@ -9,7 +9,7 @@ const input = "min-h-11 rounded-xl border-[1.5px] border-line bg-bg px-3";
 
 export function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [typed, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,10 +20,16 @@ export function LoginForm() {
     if (!db) return router.push("/admin");
     setBusy(true);
     setMsg(null);
+    const email = typed.trim().toLowerCase();
     if (db && (await db.auth.getUser()).data.user?.is_anonymous) await db.auth.signOut();
     if (password) {
       const { error } = await db.auth.signInWithPassword({ email, password });
-      if (error) setMsg(error.message);
+      if (error)
+        setMsg(
+          error.message === "Invalid login credentials"
+            ? "That email and password don't match an account. Check both, or leave the password empty to get a link by email."
+            : error.message,
+        );
       else router.push("/admin");
     } else {
       document.cookie = `${AUTH_NEXT_COOKIE}=/admin; path=/; max-age=3600; samesite=lax`;
@@ -45,7 +51,7 @@ export function LoginForm() {
           type="email"
           required
           autoComplete="username"
-          value={email}
+          value={typed}
           onChange={(e) => setEmail(e.target.value)}
         />
       </label>
