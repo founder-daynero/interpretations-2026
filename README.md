@@ -62,6 +62,7 @@ tests/e2e/        Playwright
 ## Design and sign-in
 
 - Restyling and Figma handover: [docs/design.md](docs/design.md)
+- Journey postcards (email after the show): [docs/postcards.md](docs/postcards.md)
 - Google and Apple sign-in setup: [docs/supabase.md](docs/supabase.md#google-and-apple-sign-in-optional)
 
 ## Contributing

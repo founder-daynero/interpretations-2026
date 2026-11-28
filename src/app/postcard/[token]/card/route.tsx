@@ -1,0 +1,136 @@
+import { ImageResponse } from "next/og";
+import { POSTCARD_COPY as T } from "@/lib/copy";
+import { loadPostcard } from "@/lib/postcard/data";
+import { postcardFonts } from "@/lib/postcard/fonts";
+import { BRAND } from "@/lib/theme";
+
+export const dynamic = "force-dynamic";
+
+const W = 1200;
+const H = 1500;
+
+/**
+ * The postcard as a PNG (used in the email and for saving or sharing): a header, the badge sash
+ * across the middle, and the journey's stops. Layout uses only what the image renderer supports
+ * (flexbox, inline styles).
+ */
+export async function GET(_req: Request, ctx: RouteContext<"/postcard/[token]/card">) {
+  const { token } = await ctx.params;
+  const [d, fonts] = await Promise.all([loadPostcard(token), postcardFonts()]);
+  if (!d) return new Response("Not found", { status: 404 });
+
+  const perRow = Math.min(Math.max(d.badges.length, 1), 9);
+  const size = Math.min(150, Math.floor(1300 / perRow) - 24);
+  const rows: (typeof d.badges)[] = [];
+  for (let i = 0; i < d.badges.length; i += perRow) rows.push(d.badges.slice(i, i + perRow));
+
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: W,
+          height: H,
+          display: "flex",
+          flexDirection: "column",
+          background: BRAND.blue,
+          color: "#fff",
+          fontFamily: "Inter, sans-serif",
+          position: "relative",
+          overflow: "hidden",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", padding: "72px 72px 0" }}>
+          <div style={{ fontSize: 30, opacity: 0.85 }}>Greetings from</div>
+          <div style={{ fontSize: 94, fontFamily: "Syne", fontWeight: 800, lineHeight: 1, marginTop: 8 }}>
+            Interpretations
+          </div>
+          <div style={{ fontSize: 30, marginTop: 18, opacity: 0.85 }}>
+            {`SMI Interim Exhibition · ${d.date}${d.gate ? ` · in through the ${d.gate}` : ""}`}
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 18,
+            marginTop: 70,
+            marginLeft: -100,
+            width: W + 200,
+            padding: "34px 0",
+            background: BRAND.coral,
+            transform: "rotate(-7deg)",
+            boxShadow: "0 18px 0 rgba(0,0,0,0.18)",
+          }}
+        >
+          <div style={{ fontSize: 26, fontWeight: 700, color: BRAND.ink, letterSpacing: 4 }}>
+            {`${T.sashLabel.toUpperCase()} · ${d.badges.length} BADGE${d.badges.length === 1 ? "" : "S"}`}
+          </div>
+          {rows.length === 0 ? (
+            <div style={{ fontSize: 30, color: BRAND.ink }}>Room for badges next time</div>
+          ) : (
+            rows.map((row, i) => (
+              <div key={i} style={{ display: "flex", gap: 24 }}>
+                {row.map((b) => (
+                  <div
+                    key={b.n}
+                    style={{
+                      width: size,
+                      height: size,
+                      borderRadius: size,
+                      background: "#fff",
+                      border: `6px solid ${BRAND.ink}`,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      overflow: "hidden",
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={b.image} width={size - 16} height={size - 16} alt="" />
+                  </div>
+                ))}
+              </div>
+            ))
+          )}
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", padding: "90px 72px 0", gap: 14 }}>
+          <div style={{ fontSize: 40, fontFamily: "Syne", fontWeight: 800 }}>{T.journeyHeading}</div>
+          {d.stops.slice(0, 9).map((s, i) => (
+            <div key={s.n} style={{ display: "flex", alignItems: "center", gap: 20, fontSize: 30 }}>
+              <div
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 52,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: s.collected ? "#fff" : "transparent",
+                  color: s.collected ? BRAND.blue : "#fff",
+                  border: "3px solid #fff",
+                  fontWeight: 700,
+                }}
+              >
+                {i + 1}
+              </div>
+              <div style={{ display: "flex", flexDirection: "column" }}>
+                <div style={{ fontWeight: 700 }}>{s.title}</div>
+                <div style={{ fontSize: 22, opacity: 0.8 }}>
+                  {`${s.building}${s.collected ? " · badge collected" : ""}`}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ position: "absolute", left: 72, bottom: 56, fontSize: 24, opacity: 0.75 }}>
+          Thanks for coming. See you at the next one.
+        </div>
+      </div>
+    ),
+    { width: W, height: H, fonts, headers: { "Cache-Control": "public, max-age=3600" } },
+  );
+}

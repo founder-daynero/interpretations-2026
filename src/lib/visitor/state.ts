@@ -22,6 +22,10 @@ export interface VisitorState {
   notes: string[];
   shared: boolean;
   onboarded: boolean;
+  /** Where the journey postcard goes after the show, or null for guests. */
+  postcardEmail: string | null;
+  /** True once the visitor chose email, Google or guest on the welcome screen. */
+  signinDone: boolean;
 }
 
 export const EMPTY_STATE: VisitorState = {
@@ -36,6 +40,8 @@ export const EMPTY_STATE: VisitorState = {
   notes: [],
   shared: false,
   onboarded: false,
+  postcardEmail: null,
+  signinDone: false,
 };
 
 const KEY = "interp26-visitor";

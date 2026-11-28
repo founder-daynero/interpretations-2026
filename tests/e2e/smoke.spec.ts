@@ -6,6 +6,10 @@ test("a gate link starts onboarding and builds a 7-stop journey", async ({ page 
   await expect(page.getByLabel("You came in through")).toHaveValue("rizq");
   await page.getByRole("button", { name: "Pick your interests" }).click();
 
+  await expect(page.getByText("something special lands in your inbox")).toBeVisible();
+  await page.getByLabel("Your email").fill("Visitor@Example.com ");
+  await page.getByRole("button", { name: "Continue with email" }).click();
+
   await expect(page.getByRole("heading", { name: "What are you into?" })).toBeVisible();
   for (const label of ["Favourite", "Like", "Skip", "Like", "Skip", "Like", "Skip", "Like"]) {
     await page.getByRole("button", { name: label, exact: true }).click();
@@ -23,6 +27,7 @@ test("a gate link starts onboarding and builds a 7-stop journey", async ({ page 
 test("keyboard swiping works", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Pick your interests" }).click();
+  await page.getByRole("button", { name: "Continue as a guest" }).click();
   for (const key of [
     "ArrowUp",
     "ArrowRight",
@@ -42,6 +47,7 @@ test("keyboard swiping works", async ({ page }) => {
 test("attending an event adds it to the journey", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Pick your interests" }).click();
+  await page.getByRole("button", { name: "Continue as a guest" }).click();
   await page.getByRole("button", { name: "Build my journey anyway" }).isDisabled();
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press("ArrowRight");
@@ -66,4 +72,13 @@ test("project list and detail pages", async ({ page }) => {
     .first()
     .click();
   await expect(page.getByRole("link", { name: "Show on map" })).toBeVisible();
+});
+
+test("the postcard preview renders in demo mode", async ({ page, request }) => {
+  const token = "0".repeat(24);
+  await page.goto(`/postcard/${token}`);
+  await expect(page.getByRole("heading", { name: "Greetings from Interpretations 2026" })).toBeVisible();
+  const img = await request.get(`/postcard/${token}/card`);
+  expect(img.headers()["content-type"]).toBe("image/png");
+  expect((await request.get(`/postcard/${"1".repeat(24)}/card`)).status()).toBe(404);
 });
