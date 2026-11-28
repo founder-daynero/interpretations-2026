@@ -19,7 +19,9 @@ insert into public.team_members (email, role, project_n) values ('team12@example
 set role anon;
 select pg_temp.check((select count(*) from public.projects) = 35, 'anon reads 35 projects');
 select pg_temp.check((select count(*) from public.clusters) = 8, 'anon reads 8 clusters');
-select pg_temp.check((select count(*) from public.badge_tags) = 0, 'anon cannot read badge tokens');
+select pg_temp.check(not has_table_privilege('badge_tags', 'select'), 'anon cannot read badge tokens');
+select pg_temp.check(not has_table_privilege('team_members', 'select'), 'anon cannot read the team list');
+select pg_temp.check(not has_function_privilege('public.collect_badge(text)', 'execute'), 'anon cannot collect badges');
 reset role;
 
 -- Visitor A
