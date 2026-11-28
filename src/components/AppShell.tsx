@@ -3,6 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useHydrated, useProgress } from "@/lib/visitor/hooks";
+import { VisitorSync } from "./VisitorSync";
+import { EventReminders } from "./EventReminders";
 
 const TABS = [
   {
@@ -60,10 +62,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <span className="rounded-full bg-panel px-3 py-1.5 text-sm font-bold whitespace-nowrap" aria-label="Points">
+        <Link
+          href="/account"
+          className="rounded-full bg-panel px-3 py-1.5 text-sm font-bold whitespace-nowrap text-ink no-underline"
+          aria-label={`${hydrated ? points : 0} points. Save your badges`}
+        >
           {hydrated ? points : 0} pts
-        </span>
+        </Link>
       </header>
+      <VisitorSync />
+      <EventReminders />
       <main className="mx-auto max-w-[1440px] px-[max(3vw,16px)] pt-5 pb-28 md:pb-10">{children}</main>
     </>
   );

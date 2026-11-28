@@ -1,5 +1,6 @@
 "use client";
 import { Button, Chip } from "@/components/ui";
+import { eventIcs } from "@/lib/ics";
 import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { eventStartMinutes, useShowClock } from "@/lib/visitor/clock";
@@ -54,15 +55,35 @@ export function LiveView() {
                   <Chip key={k}>{c.clusters.find((x) => x.id === k)?.name ?? k}</Chip>
                 ))}
               </div>
-              <Button
-                variant={on ? "solid" : "ghost"}
-                className="col-start-2 justify-self-start sm:col-start-auto"
-                disabled={past || e.cancelled}
-                aria-pressed={on}
-                onClick={() => toggleAttend(e.id)}
-              >
-                {e.cancelled ? "Cancelled" : past ? "Finished" : on ? "Attending" : "Attend"}
-              </Button>
+              <div className="col-start-2 flex flex-wrap gap-2 sm:col-start-auto sm:flex-col">
+                <Button
+                  variant={on ? "solid" : "ghost"}
+                  disabled={past || e.cancelled}
+                  aria-pressed={on}
+                  onClick={() => {
+                    if (!on) {
+                      try {
+                        if ("Notification" in window && Notification.permission === "default")
+                          void Notification.requestPermission();
+                      } catch {
+                        /* not supported */
+                      }
+                    }
+                    toggleAttend(e.id);
+                  }}
+                >
+                  {e.cancelled ? "Cancelled" : past ? "Finished" : on ? "Attending" : "Attend"}
+                </Button>
+                {on && !past && !e.cancelled && (
+                  <a
+                    className="inline-flex min-h-11 items-center justify-center text-sm font-semibold"
+                    download={`interpretations-${e.id}.ics`}
+                    href={`data:text/calendar;charset=utf-8,${encodeURIComponent(eventIcs(e, `${c.buildingName(e.buildingId)}, ${e.room}`, location.origin + "/live"))}`}
+                  >
+                    Add to calendar
+                  </a>
+                )}
+              </div>
             </li>
           );
         })}

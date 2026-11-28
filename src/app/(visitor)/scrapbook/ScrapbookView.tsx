@@ -14,7 +14,7 @@ export function ScrapbookView() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-[clamp(32px,4.4vw,48px)] font-extrabold">Scrapbook</h1>
         <p className="text-sm text-muted">
-          {s.collected.length} of {c.projects.length} badges
+          {s.collected.length} of {c.projects.length} badges · <Link href="/account">Save them to an account</Link>
         </p>
       </div>
       <div className="mt-4 mb-7 grid gap-3.5 md:grid-cols-3">
