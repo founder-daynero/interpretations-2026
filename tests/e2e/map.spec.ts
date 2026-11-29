@@ -22,3 +22,13 @@ test("360 walk-through opens with a placeholder", async ({ page }) => {
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("the map shows where you are, following your last badge", async ({ page }) => {
+  await page.goto("/map");
+  await expect(page.getByTestId("here-status")).toContainText("You are here:");
+  await page.goto("/t/demo-12");
+  await expect(page.getByTestId("badge-result")).toHaveAttribute("data-status", "collected");
+  await page.goto("/map");
+  await expect(page.getByTestId("here-status")).toContainText("at Project 12");
+  await expect(page.getByTestId("you-are-here").first()).toBeVisible();
+});

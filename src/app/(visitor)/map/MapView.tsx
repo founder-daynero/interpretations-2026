@@ -9,7 +9,7 @@ import type { Focus } from "@/components/map3d/CampusScene";
 import { Button } from "@/components/ui";
 import { projectPosition } from "@/lib/domain/campus";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { usePlan, useVisitor } from "@/lib/visitor/hooks";
+import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
 
 const CampusScene = dynamic(() => import("@/components/map3d/CampusScene"), {
@@ -45,6 +45,7 @@ function MapInner() {
   const router = useRouter();
   const params = useSearchParams();
   const { plan, from } = usePlan();
+  const { setHere } = useActions();
   const { stops, legs } = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
   const hasWebgl = useSyncExternalStore(noSubscribe, webglAvailable, () => null);
   const [modeChoice, setMode] = useState<"3d" | "2d" | null>(null);
@@ -79,11 +80,27 @@ function MapInner() {
         <h1 className="text-[clamp(32px,4.4vw,48px)] font-extrabold">Campus map</h1>
         <p className="text-sm text-muted">{stops.length} stops to go. Coral is your route.</p>
       </div>
+      <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm" data-testid="here-status">
+        <span className="inline-block size-3 rounded-full bg-blue" aria-hidden />
+        <span>
+          <strong>You are here:</strong> {from.label}
+          {from.source === "unknown" && " (scan the gate QR code or tap a badge so we know where you are)"}
+          {from.source === "chosen" && " (you set this)"}
+        </span>
+        {from.source === "chosen" && (
+          <button className="font-semibold text-blue underline" onClick={() => setHere(null)}>
+            Undo
+          </button>
+        )}
+      </p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {mode === "3d" && (
           <>
             <Button className="min-h-10" onClick={() => flyTo(0, 0, 90)}>
               Overview
+            </Button>
+            <Button variant="ghost" className="min-h-10" onClick={() => flyTo(from.x, from.z, 45)}>
+              Where am I?
             </Button>
             <Button
               variant="ghost"
@@ -201,6 +218,20 @@ function MapInner() {
               {inside.length} projects{selected.upperFloors > 0 ? `, ${selected.upperFloors + 1} floors` : ""}
               {selected.hasLift ? ", lift" : ""}
             </p>
+            {from.source === "chosen" && from.buildingId === selected.id ? (
+              <p className="mt-2 text-sm font-semibold text-blue">You are here</p>
+            ) : (
+              <Button
+                variant="ghost"
+                className="mt-2 min-h-10"
+                onClick={() => {
+                  setHere(selected.id);
+                  setBuilding(null);
+                }}
+              >
+                I&apos;m in this building
+              </Button>
+            )}
             <ul className="mt-2 max-h-48 overflow-auto">
               {inside.map((p) => (
                 <li key={p.id}>

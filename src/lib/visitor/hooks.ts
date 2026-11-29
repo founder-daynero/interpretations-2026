@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { gatePoint, projectPosition, type Placed } from "@/lib/domain/campus";
+import { buildingPoint, door, gatePoint, projectPosition, type Placed } from "@/lib/domain/campus";
 import { clusterWeights, interestScore, pickJourney } from "@/lib/domain/curation";
 import { planRoute, type Plan } from "@/lib/domain/routing";
 import { earnedSpecials, points } from "@/lib/domain/badges";
@@ -22,12 +22,28 @@ export function useHydrated(): boolean {
   return useSyncExternalStore(visitorStore.subscribe, visitorStore.hydrated, () => false);
 }
 
-export function whereNow(c: ClientCatalog, s: VisitorState): Placed {
+/** Where the visitor is now, and how we know: shown as the "You are here" marker on the maps. */
+export interface Here extends Placed {
+  /** Short description, e.g. "at Project 12: Soft Machines" or "at the North gate". */
+  label: string;
+  source: "chosen" | "badge" | "gate" | "unknown";
+}
+
+export function whereNow(c: ClientCatalog, s: VisitorState): Here {
+  const chosen = s.here ? c.buildings.find((b) => b.id === s.here) : undefined;
+  if (chosen) {
+    // Stand at the building's courtyard door, where a route in or out starts anyway.
+    return { ...buildingPoint(chosen.id, c.buildings), ...door(chosen), label: `in ${chosen.name}`, source: "chosen" };
+  }
   const last = s.collected.at(-1);
   const p = last ? c.byId.get(last) : undefined;
-  if (p) return projectPosition(p, c);
-  const g = c.gates.find((x) => x.id === s.gate) ?? c.gates.find((x) => x.active) ?? c.gates[0];
-  return g ? gatePoint(g) : { x: 0, z: 0, buildingId: null, floor: 0 };
+  if (p) return { ...projectPosition(p, c), label: `at Project ${p.n}: ${p.title}`, source: "badge" };
+  const g = c.gates.find((x) => x.id === s.gate);
+  if (g) return { ...gatePoint(g), label: `at the ${g.name}`, source: "gate" };
+  const guess = c.gates.find((x) => x.active) ?? c.gates[0];
+  return guess
+    ? { ...gatePoint(guess), label: `near the ${guess.name}`, source: "unknown" }
+    : { x: 0, z: 0, buildingId: null, floor: 0, label: "in the courtyard", source: "unknown" };
 }
 
 export function useDayEvents(): CampusEvent[] {
@@ -35,10 +51,10 @@ export function useDayEvents(): CampusEvent[] {
   return useMemo(() => eventsOnDay(c.events, planDay(c.events, c.settings), c.settings), [c]);
 }
 
-export function usePlan(): { plan: Plan; now: number; live: boolean; from: Placed } {
+export function usePlan(): { plan: Plan; now: number; live: boolean; from: Here } {
   const c = useCatalog();
   const s = useVisitor();
-  const { now, live } = useShowClock(c.settings);
+  const { now, live } = useShowClock(c.settings, c.events);
   const dayEvents = useDayEvents();
   return useMemo(() => {
     const from = whereNow(c, s);
@@ -79,7 +95,7 @@ export function useActions() {
   const c = useCatalog();
 
   const setGate = useCallback((gate: string, log = true) => {
-    visitorStore.set((s) => ({ ...s, gate }));
+    visitorStore.set((s) => ({ ...s, gate, here: null }));
     if (log) {
       void logGateScan(gate);
       track({ name: "gate_scanned", gate });
@@ -173,8 +189,15 @@ export function useActions() {
   );
 
   const markCollected = useCallback((projectId: string) => {
-    visitorStore.set((s) => (s.collected.includes(projectId) ? s : { ...s, collected: [...s.collected, projectId] }));
+    visitorStore.set((s) =>
+      s.collected.includes(projectId)
+        ? { ...s, here: null }
+        : { ...s, collected: [...s.collected, projectId], here: null },
+    );
   }, []);
+
+  /** "I'm here": the visitor says which building they are in, or null to go back to the last badge. */
+  const setHere = useCallback((buildingId: string | null) => visitorStore.set((s) => ({ ...s, here: buildingId })), []);
 
   const markShared = useCallback(() => visitorStore.set((s) => ({ ...s, shared: true })), []);
 
@@ -183,5 +206,5 @@ export function useActions() {
     [],
   );
 
-  return { setGate, buildJourney, toggleAttend, markCollected, markShared, reset };
+  return { setGate, buildJourney, toggleAttend, markCollected, markShared, setHere, reset };
 }

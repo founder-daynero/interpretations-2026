@@ -90,7 +90,28 @@ h3 {
   outline-offset: 2px;
 }
 
+/* The "You are here" marker's ripple, on the flat map and the 3D map. */
+@keyframes here-pulse {
+  from {
+    transform: scale(0.6);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+.here-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: here-pulse 1.8s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .here-pulse {
+    animation: none;
+    opacity: 0.35;
+  }
   *,
   *::before,
   *::after {
