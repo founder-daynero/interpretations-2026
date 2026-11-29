@@ -26,6 +26,11 @@ export interface VisitorState {
   postcardEmail: string | null;
   /** True once the visitor chose email, Google or guest on the welcome screen. */
   signinDone: boolean;
+  /**
+   * A building the visitor said they are in ("I'm here" on the map). Overrides the last badge
+   * until the next badge tap or gate scan, which clear it.
+   */
+  here: string | null;
 }
 
 export const EMPTY_STATE: VisitorState = {
@@ -42,6 +47,7 @@ export const EMPTY_STATE: VisitorState = {
   onboarded: false,
   postcardEmail: null,
   signinDone: false,
+  here: null,
 };
 
 const KEY = "interp26-visitor";

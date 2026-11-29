@@ -33,3 +33,12 @@ test("poster dialog opens from a project", async ({ page }) => {
   await dialog.getByRole("button", { name: "I've posted it" }).click();
   await expect(dialog.getByRole("status")).toContainText("Hype crew");
 });
+
+test("the poster downloads as a PNG", async ({ page }) => {
+  await page.goto("/projects/12?share=1");
+  const dialog = page.getByRole("dialog", { name: "Your poster" });
+  const save = dialog.getByRole("button", { name: "Download" });
+  await expect(save).toBeEnabled();
+  const [file] = await Promise.all([page.waitForEvent("download"), save.click()]);
+  expect(file.suggestedFilename()).toBe("interpretations-12.png");
+});

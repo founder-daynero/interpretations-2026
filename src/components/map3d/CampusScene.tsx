@@ -12,11 +12,12 @@ import { Html, Line, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { projectPosition, type Placed } from "@/lib/domain/campus";
+import { projectPosition } from "@/lib/domain/campus";
 import { COURTYARD, LANDMARKS } from "@/lib/domain/seed";
 import { GROUND_HEIGHT, LAMPS, LAWNS, STOREY_HEIGHT, UPPER_STOREYS, plantTrees } from "./scenery";
 import type { Building, Point } from "@/lib/domain/types";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
+import type { Here } from "@/lib/visitor/hooks";
 import type { RouteStopPoint } from "@/lib/visitor/route-geometry";
 
 export interface Focus {
@@ -296,11 +297,58 @@ function CameraRig({ focus }: { focus: Focus | null }) {
   return null;
 }
 
+/** The "You are here" marker: a rippling ring on the ground, a pin, and a label that always faces the camera. */
+function YouAreHere({ at, color }: { at: Here; color: string }) {
+  const ripple = useRef<THREE.Mesh>(null);
+  const still = useMemo(
+    () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
+  useFrame(({ clock }) => {
+    const m = ripple.current;
+    if (!m || still) return;
+    const k = (clock.elapsedTime % 1.8) / 1.8;
+    m.scale.setScalar(1 + k * 1.6);
+    (m.material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k);
+  });
+  const y = GROUND_HEIGHT + 2.4;
+  return (
+    <group position={[at.x, 0.1, at.z]}>
+      <mesh ref={ripple} rotation={[-Math.PI / 2, 0, 0]} renderOrder={11}>
+        <ringGeometry args={[1.4, 2.1, 40]} />
+        <meshBasicMaterial color={color} transparent opacity={0.35} depthTest={false} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} renderOrder={11}>
+        <circleGeometry args={[1.1, 32]} />
+        <meshBasicMaterial color={color} depthTest={false} />
+      </mesh>
+      <Line
+        points={[
+          [0, 0.1, 0],
+          [0, y, 0],
+        ]}
+        color={color}
+        lineWidth={2.5}
+        depthTest={false}
+        renderOrder={11}
+      />
+      <Html position={[0, y + 0.9, 0]} center zIndexRange={[30, 20]} style={{ pointerEvents: "none" }}>
+        <span
+          className="block rounded-full bg-blue px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-on-blue shadow"
+          data-testid="you-are-here"
+        >
+          You are here
+        </span>
+      </Html>
+    </group>
+  );
+}
+
 export interface CampusSceneProps {
   catalog: ClientCatalog;
   stops: RouteStopPoint[];
   legs: Point[][];
-  from: Placed;
+  from: Here;
   collected: string[];
   showAll: boolean;
   /** Draw the see-through upper floors. */
@@ -478,16 +526,7 @@ export default function CampusScene(props: CampusSceneProps) {
           </Html>
         );
       })}
-      <group position={[from.x, 0.1, from.z]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.6, 2.2, 40]} />
-          <meshBasicMaterial color={pal.blue} />
-        </mesh>
-        <mesh position={[0, 0.6, 0]}>
-          <sphereGeometry args={[0.7, 16, 16]} />
-          <meshStandardMaterial color={pal.blue} />
-        </mesh>
-      </group>
+      <YouAreHere at={from} color={pal.blue} />
       <OrbitControls
         makeDefault
         enableDamping

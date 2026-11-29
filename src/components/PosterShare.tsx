@@ -7,6 +7,7 @@ import type { Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions } from "@/lib/visitor/hooks";
 import { recordShare } from "@/lib/visitor/sync";
+import { canShareFile, copyText, downloadBlob, fetchBlob, shareNative } from "@/lib/share";
 import { BRAND } from "@/lib/theme";
 
 const W = 1080;
@@ -30,7 +31,12 @@ async function drawPoster(canvas: HTMLCanvasElement, p: Project, color: string, 
   g.arc(540, 700, 380, 0, Math.PI * 2);
   g.fill();
   g.fillStyle = BRAND.paper;
-  g.font = `800 112px ${display}`;
+  // Shrink the headline until it fits: the display font is wide and was cut off at the right edge.
+  let size = 112;
+  do {
+    g.font = `800 ${size}px ${display}`;
+    size -= 4;
+  } while (size > 40 && g.measureText("Interpretations").width > W - 120);
   g.fillText("Interpretations", 60, 170);
   g.font = `600 40px ${text}`;
   g.fillText("SMI Interim show 2026", 64, 236);
@@ -59,19 +65,35 @@ export function PosterShare({ project: p, onClose }: { project: Project; onClose
   const { markShared } = useActions();
   const ref = useRef<HTMLCanvasElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  /** The finished poster, made as soon as it is drawn so Share works on the first tap. */
+  const [file, setFile] = useState<File | null>(null);
+  const [ready, setReady] = useState(false);
   const where = c.buildingName(p.buildingId) + (p.roomConfirmed ? `, ${p.room}` : "");
   const caption = `Just saw "${p.title}" at Interpretations, the SMI Interim show. Come find it in ${where}. #SMIInterpretations`;
+  const filename = `interpretations-${p.n}.png`;
 
   useEffect(() => {
-    if (p.posterUrl || !ref.current) return;
-    const color = c.clusters.find((k) => k.id === p.clusters[0])?.color ?? BRAND.tint;
-    void drawPoster(ref.current, p, color, mascotSvg(p, c.clusters, 580), where);
-  }, [p, c, where]);
+    let live = true;
+    const keep = (b: Blob | null) => {
+      if (!live) return;
+      setFile(b ? new File([b], filename, { type: b.type || "image/png" }) : null);
+      setReady(true);
+    };
+    if (p.posterUrl) {
+      void fetchBlob(p.posterUrl).then(keep);
+    } else if (ref.current) {
+      const canvas = ref.current;
+      const color = c.clusters.find((k) => k.id === p.clusters[0])?.color ?? BRAND.tint;
+      void drawPoster(canvas, p, color, mascotSvg(p, c.clusters, 580), where).then(() =>
+        canvas.toBlob((b) => keep(b), "image/png"),
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [p, c, where, filename]);
 
-  const blob = async (): Promise<Blob | null> => {
-    if (p.posterUrl) return (await fetch(p.posterUrl)).blob();
-    return new Promise((r) => ref.current?.toBlob(r, "image/png") ?? r(null));
-  };
+  const link = () => `${location.origin}/projects/${p.n}`;
 
   const done = (channel: string) => {
     markShared();
@@ -79,27 +101,32 @@ export function PosterShare({ project: p, onClose }: { project: Project; onClose
     track({ name: "poster_shared", project: p.n, channel });
   };
 
-  const share = async () => {
-    const b = await blob();
-    const file = b ? new File([b], `interpretations-${p.n}.png`, { type: b.type }) : null;
-    if (file && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], text: caption });
-        done("share-sheet");
-        setMsg("Shared. Hype crew badge unlocked.");
-      } catch {
-        /* cancelled */
-      }
-      return;
-    }
-    if (b) {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(b);
-      a.download = `interpretations-${p.n}.png`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+  const download = () => {
+    if (file) {
+      downloadBlob(file, filename);
       setMsg("Poster saved. Post it on Instagram, then tap “I've posted it”.");
+    } else if (p.posterUrl) {
+      // The artwork lives on another site that won't hand it over: open it so it can be saved from there.
+      window.open(p.posterUrl, "_blank", "noopener");
+    } else {
+      setMsg("The poster is still being made. Try again in a moment.");
     }
+  };
+
+  const share = async () => {
+    const r = await shareNative({ file, text: caption, url: link(), title: p.title });
+    if (r === "shared") {
+      done(canShareFile(file) ? "share-sheet" : "share-link");
+      setMsg("Shared. Hype crew badge unlocked.");
+    } else if (r === "unsupported") {
+      // Desktop browsers mostly can't share: save the poster and copy the caption instead.
+      download();
+      if (await copyText(`${caption} ${link()}`)) setMsg("Poster saved and caption copied, ready to post.");
+    }
+  };
+
+  const copyLink = async () => {
+    setMsg((await copyText(link())) ? "Link copied" : link());
   };
 
   return (
@@ -137,18 +164,16 @@ export function PosterShare({ project: p, onClose }: { project: Project; onClose
           />
         )}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={share}>Share</Button>
-          <Button
-            variant="ghost"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(caption);
-                setMsg("Caption copied");
-              } catch {
-                setMsg(caption);
-              }
-            }}
-          >
+          <Button onClick={share} disabled={!ready}>
+            Share
+          </Button>
+          <Button variant="ghost" onClick={download} disabled={!ready}>
+            Download
+          </Button>
+          <Button variant="ghost" onClick={copyLink}>
+            Copy link
+          </Button>
+          <Button variant="ghost" onClick={async () => setMsg((await copyText(caption)) ? "Caption copied" : caption)}>
             Copy caption
           </Button>
           <Button

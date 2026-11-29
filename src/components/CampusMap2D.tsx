@@ -40,7 +40,7 @@ export function CampusMap2D({
       viewBox={`${minX} ${minZ} ${w} ${h}`}
       className={`h-auto w-full ${className}`}
       role="img"
-      aria-label={`Campus plan. ${stops.length} stops on your route.`}
+      aria-label={`Campus plan. You are ${from.label}. ${stops.length} stops on your route.`}
     >
       <rect x={minX} y={minZ} width={w} height={h} fill="var(--panel)" />
       <ellipse cx={COURTYARD.x} cy={COURTYARD.z} rx={COURTYARD.rx} ry={COURTYARD.rz} fill="var(--line)" />
@@ -153,8 +153,18 @@ export function CampusMap2D({
           <title>{st.label}</title>
         </g>
       ))}
-      <circle cx={from.x} cy={from.z} r={2.6} fill="none" stroke="var(--blue)" strokeWidth={0.6} />
-      <circle cx={from.x} cy={from.z} r={1} fill="var(--blue)" />
+      <g data-testid="you-are-here">
+        <title>{`You are here, ${from.label}`}</title>
+        <circle className="here-pulse" cx={from.x} cy={from.z} r={2.6} fill="var(--blue)" />
+        <circle cx={from.x} cy={from.z} r={1.5} fill="var(--blue)" stroke="var(--bg)" strokeWidth={0.5} />
+        <g transform={`translate(${from.x} ${from.z + 3.6})`}>
+          <rect x={-6.4} y={-1.7} width={12.8} height={3.2} rx={1.6} fill="var(--blue)" />
+          <path d="M-0.8 -1.4 L0 -2.4 L0.8 -1.4 Z" fill="var(--blue)" />
+          <text y={0.65} textAnchor="middle" fontSize={1.8} fontWeight={800} fill="var(--on-blue)">
+            You are here
+          </text>
+        </g>
+      </g>
     </svg>
   );
 }

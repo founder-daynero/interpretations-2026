@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { POSTCARD_COPY as T } from "@/lib/copy";
 import { loadPostcard } from "@/lib/postcard/data";
+import { PostcardActions } from "./PostcardActions";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: PageProps<"/postcard/[token]"
   };
 }
 
-/** The online version of the emailed postcard, with a download button. */
+/** The online version of the emailed postcard, with download and share buttons. */
 export default async function PostcardPage({ params }: PageProps<"/postcard/[token]">) {
   const { token } = await params;
   const d = await loadPostcard(token);
@@ -31,13 +32,7 @@ export default async function PostcardPage({ params }: PageProps<"/postcard/[tok
         alt={`Postcard with ${d.badges.length} badges and ${d.stops.length} stops`}
         className="h-auto w-full rounded-card"
       />
-      <a
-        href={`/postcard/${token}/card`}
-        download="interpretations-2026-postcard.png"
-        className="inline-flex min-h-11 items-center justify-center justify-self-start rounded-full bg-blue px-[18px] font-semibold text-on-blue no-underline"
-      >
-        Download the postcard
-      </a>
+      <PostcardActions token={token} />
     </main>
   );
 }
