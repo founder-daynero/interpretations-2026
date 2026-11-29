@@ -54,7 +54,7 @@ export function useDayEvents(): CampusEvent[] {
 export function usePlan(): { plan: Plan; now: number; live: boolean; from: Here } {
   const c = useCatalog();
   const s = useVisitor();
-  const { now, live } = useShowClock(c.settings);
+  const { now, live } = useShowClock(c.settings, c.events);
   const dayEvents = useDayEvents();
   return useMemo(() => {
     const from = whereNow(c, s);

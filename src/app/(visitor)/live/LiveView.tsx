@@ -10,7 +10,7 @@ export function LiveView() {
   const c = useCatalog();
   const s = useVisitor();
   const events = useDayEvents();
-  const { now, live } = useShowClock(c.settings);
+  const { now, live } = useShowClock(c.settings, c.events);
   const { toggleAttend } = useActions();
   const day = events[0]
     ? new Date(events[0].startsAt).toLocaleDateString("en-IN", {
