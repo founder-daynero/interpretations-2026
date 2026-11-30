@@ -569,6 +569,10 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
         {failed && (
           <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm">
             This footage couldn&apos;t load. Check your connection and try again.
+            <br />
+            <span className="text-[12px] text-white/70">
+              If it keeps happening, the video {stop.walk.file} may not be uploaded yet.
+            </span>
           </p>
         )}
 

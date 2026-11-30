@@ -51,7 +51,7 @@ export interface Link {
   label: string;
 }
 
-/** The building id of walks filmed outdoors. They join the buildings through CONNECTIONS. */
+/** The building id of walks filmed outdoors. They join the buildings through DOORS. */
 export const OUTDOORS = "COURTYARD";
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -117,16 +117,23 @@ export function buildStops(walks: Walk[]): Stop[] {
 export const CONNECTIONS: { a: string; b: string }[] = [
   // RAS and RAQS are joined on the 4th floor.
   { a: "ras-4", b: "raqs-4" },
-  // The ground floors open onto the courtyard.
-  { a: "ras-g", b: "court" },
-  { a: "raqs-g", b: "court" },
 ];
 
 /**
- * Straight across the courtyard, where no footage runs (the walk goes round its edge): the Rooh
- * reception (2:58 into the courtyard walk) to the RAS-RAQS common area (0:08). The view fades across.
+ * Doorways matched by eye in the footage: a moment in one walk where you can step into another.
+ * Each works both ways and the view fades across. Without a label it reads "Out to the courtyard"
+ * or "Into <building>".
  */
-export const SHORTCUTS: { a: { walk: string; t: number }; b: { walk: string; t: number }; label: string }[] = [
+export const DOORS: { a: { walk: string; t: number }; b: { walk: string; t: number }; label?: string }[] = [
+  // The RAS-RAQS ground-floor common area (staircase mural, rainbow mural): RAQS ground starts in
+  // it, RAS ground passes through it at 1:30, and the courtyard walk starts by walking out of it.
+  { a: { walk: "raqs-g", t: 3 }, b: { walk: "court-1", t: 4 } },
+  { a: { walk: "ras-g", t: 90 }, b: { walk: "court-1", t: 4 } },
+  { a: { walk: "ras-g", t: 90 }, b: { walk: "raqs-g", t: 3 } },
+  // RAS's courtyard entrance by the RAS board and the vending machines (courtyard 0:40).
+  { a: { walk: "ras-g", t: 46 }, b: { walk: "court-1", t: 40 } },
+  // Straight across the courtyard, where the footage goes round its edge: the Rooh reception
+  // (2:58 into the courtyard walk) to the RAS-RAQS common area (0:08).
   { a: { walk: "court-2", t: 178 - 99.099 }, b: { walk: "court-1", t: 8 }, label: "Across the courtyard" },
 ];
 const stopAt = (stops: Stop[], walk: string, t: number) => {
@@ -201,13 +208,18 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
     add(s, kind, kind === "stairs" ? `Stairs to ${floorName(s.walk.floorTo ?? 0)}` : s.walk.label);
   }
 
-  for (const sc of SHORTCUTS)
+  for (const door of DOORS)
     for (const [mine, other] of [
-      [sc.a, sc.b],
-      [sc.b, sc.a],
-    ])
-      if (stop.walk.id === mine.walk && stopAt(stops, mine.walk, mine.t) === stop)
-        add(stopAt(stops, other.walk, other.t), "across", sc.label);
+      [door.a, door.b],
+      [door.b, door.a],
+    ]) {
+      if (stop.walk.id !== mine.walk || stopAt(stops, mine.walk, mine.t) !== stop) continue;
+      const to = stopAt(stops, other.walk, other.t);
+      if (!to) continue;
+      const label =
+        door.label ?? (to.walk.buildingId === OUTDOORS ? "Out to the courtyard" : `Into ${to.walk.buildingId}`);
+      add(to, "across", label);
+    }
 
   // Hops into a connected building.
   for (const c of CONNECTIONS) {
