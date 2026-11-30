@@ -29,7 +29,7 @@ export function Onboarding() {
   const router = useRouter();
   const params = useSearchParams();
   const { setGate, buildJourney } = useActions();
-  const [step, setStep] = useState<"welcome" | "entrance" | "signin" | "interests" | "result">(
+  const [step, setStep] = useState<"welcome" | "intro" | "entrance" | "signin" | "interests" | "result">(
     // "swipe" is the old name, still used by sign-in links that are already out there.
     params.get("step") === "interests" || params.get("step") === "swipe" ? "interests" : "welcome",
   );
@@ -74,8 +74,34 @@ export function Onboarding() {
       />
       <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col gap-5 px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
         {step === "welcome" && (
-          <Intro onStart={() => setStep("entrance")} onBack={s.onboarded ? () => router.push("/") : undefined} />
+          <>
+            <SmiLogo className="w-[min(280px,70vw)] self-start" />
+            <Logo tone="dark" className="mt-4 w-[min(420px,82vw)]" priority />
+            <p className="eyebrow text-yellow">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
+            <h1 className="text-[clamp(44px,9vw,96px)]">
+              Welcome to <span className="mt-1 inline-block bg-yellow px-2 pt-1 text-fixed-ink">Interpretations</span>
+            </h1>
+            <p className="max-w-[44ch] text-[19px]">
+              {c.projects.length} projects are showing work across the campus. Seeing them all takes a whole day, so
+              tell us what you&apos;re into and we&apos;ll plan seven stops for you.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                autoFocus
+                className={`${onBlueBtn} border-yellow bg-yellow text-fixed-ink`}
+                onClick={() => setStep("intro")}
+              >
+                Get started
+              </button>
+              {s.onboarded && (
+                <button className={`${onBlueBtn} border-white text-white`} onClick={() => router.push("/")}>
+                  Back to my journey
+                </button>
+              )}
+            </div>
+          </>
         )}
+        {step === "intro" && <Intro onStart={() => setStep("entrance")} />}
         {step === "entrance" && (
           <Entrance
             gates={gates}
@@ -180,8 +206,8 @@ const arrow = (
 const bigBtn =
   "flex min-h-14 w-full items-center justify-between border-2 border-yellow bg-yellow px-5 font-condensed text-[19px] font-semibold tracking-[0.05em] text-fixed-ink uppercase disabled:opacity-40";
 
-/** First screen: what the day is about, in three steps. */
-function Intro({ onStart, onBack }: { onStart: () => void; onBack?: () => void }) {
+/** After the welcome: what the day is about, in three steps. */
+function Intro({ onStart }: { onStart: () => void }) {
   const c = useCatalog();
   const n = c.projects.length;
   const shown = [c.projects[6], c.projects[n - 1], c.projects[18]].filter((p) => p !== undefined);
@@ -224,11 +250,6 @@ function Intro({ onStart, onBack }: { onStart: () => void; onBack?: () => void }
       <button className={bigBtn} onClick={onStart}>
         Start my journey {arrow}
       </button>
-      {onBack && (
-        <button className="self-center text-sm text-white/80 underline" onClick={onBack}>
-          Back to my journey
-        </button>
-      )}
     </>
   );
 }

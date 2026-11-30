@@ -13,6 +13,8 @@ async function pickInterests(page: Page, names: string[]) {
 
 test("a gate link starts onboarding and builds a 7-stop journey", async ({ page }) => {
   await page.goto("/g/rizq");
+  await expect(page.getByRole("heading", { name: "Welcome to Interpretations" })).toBeVisible();
+  await page.getByRole("button", { name: "Get started" }).click();
   await expect(page.getByRole("heading", { name: /Collect 35 mascots/ })).toBeVisible();
   await page.getByRole("button", { name: "Start my journey" }).click();
 
@@ -48,6 +50,7 @@ test("a gate link starts onboarding and builds a 7-stop journey", async ({ page 
 
 test("interests can be picked with the keyboard", async ({ page }) => {
   await page.goto("/start");
+  await page.getByRole("button", { name: "Get started" }).click();
   await page.getByRole("button", { name: "Start my journey" }).click();
   await page.getByRole("button", { name: /Not sure\? Start from/ }).click();
   await page.getByRole("button", { name: "Continue as a guest" }).click();
@@ -62,6 +65,7 @@ test("interests can be picked with the keyboard", async ({ page }) => {
 
 test("attending an event adds it to the journey", async ({ page }) => {
   await page.goto("/start");
+  await page.getByRole("button", { name: "Get started" }).click();
   await page.getByRole("button", { name: "Start my journey" }).click();
   await page.getByRole("button", { name: /Not sure\? Start from/ }).click();
   await page.getByRole("button", { name: "Continue as a guest" }).click();
