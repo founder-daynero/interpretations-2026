@@ -26,7 +26,7 @@ export default async function ProjectsAdmin({ searchParams }: PageProps<"/admin/
         {list.length === 0 && <p>Your account isn&apos;t linked to a project yet. Ask an organiser.</p>}
         <div className="grid gap-3">
           {list.map((p) => (
-            <details key={p.n} open={!admin} className="rounded-2xl bg-bg p-3">
+            <details key={p.n} open={!admin} className="rounded-card bg-bg p-3">
               <summary className="min-h-11 cursor-pointer font-semibold">
                 {p.n}. {p.title}{" "}
                 <span className="font-normal text-muted">

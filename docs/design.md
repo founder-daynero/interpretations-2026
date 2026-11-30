@@ -1,7 +1,26 @@
 # Restyling the site
 
-The current look is a placeholder until the brand identity is set. Every screen can be restyled
-without touching the logic, because all colours, fonts and corner sizes come from one place.
+The site follows the **Interpretations 2026 Visual Identity Guidelines**: the Interpretations palette
+(yellow `#FBED21`, black, white), condensed uppercase headlines, the offset-block logo, the SMI logo,
+and the vector-line pattern. Every screen can be restyled without touching the logic, because all
+colours, fonts and corner sizes come from one place.
+
+## Brand decisions
+
+| Guideline                                    | On the site                                                                                                                                                                             |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Palette: yellow `#FBED21`, black, white      | Tokens in `globals.css`. Light mode is white with black actions; dark mode is black with yellow                                                                                         |
+| Headings in Abolition                        | **Anton** (free, Google Fonts) as a stand-in. Abolition is a commercial font (Fontry)                                                                                                   |
+| Acumin Variable Concept (Condensed, Regular) | **Barlow Condensed** for subheads, buttons and labels, **Barlow** for body text. Acumin is Adobe Fonts only, which can't be self-hosted on a public site without a web project licence  |
+| Logo: don't retype, stretch, fade or shadow  | The supplied artwork, cut from the guidelines PDF into `public/brand/` (`Logo` in `components/Brand.tsx`). Black 2026 block on light pages, white on dark, as the constraints page asks |
+| SMI logo stays on every piece                | Site footer, welcome screen, posters and the postcard, always on white                                                                                                                  |
+| Vector-line pattern                          | `public/brand/pattern-lines.png`, used as a tintable mask (`.brand-lines`) on the welcome screens, the next-stop card, swipe cards and posters                                          |
+| Srishti map (black plate, white buildings)   | Both maps use a fixed black plate: white buildings with pink outlines, route in yellow, "You are here" in pink                                                                          |
+| Cluster colours                              | Taken from the sister-show palettes (Interim pink, Intersections teal, gold and cyan, plus violet, orange and light pink)                                                               |
+
+If the class gets licences for Abolition or Acumin, add the font files with `next/font/local` in
+`src/app/layout.tsx` under the same CSS variables (`--font-heading`, `--font-sub`, `--font-body`)
+and nothing else needs to change.
 
 ## Where the look lives
 
@@ -9,16 +28,18 @@ without touching the logic, because all colours, fonts and corner sizes come fro
 | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `src/app/globals.css` (`:root`) | Colour tokens (light and dark), corner radii. Change a value here and every screen follows              |
 | `src/lib/theme.ts`              | The same brand colours for canvas drawing (badges, posters, mascots) and the phone's browser bar colour |
-| `src/app/layout.tsx`            | Fonts (`next/font/google`: Syne for headings, Inter for text). Swap the import to change them           |
+| `src/app/layout.tsx`            | Fonts (`next/font/google`: Anton for headlines, Barlow Condensed for subheads, Barlow for text)         |
 | `src/components/ui.tsx`         | Shared buttons, cards, chips. Restyle these and most screens change with them                           |
-| `src/components/map3d/`         | The 3D campus map (scenery colours are in `CampusScene.tsx`)                                            |
+| `src/components/Brand.tsx`      | The Interpretations logo and the SMI logo                                                               |
+| `public/brand/`                 | Logo, SMI logo and line-pattern artwork from the guidelines                                             |
+| `src/components/map3d/`         | The 3D campus map (scenery colours are in `readPalette` in `CampusScene.tsx`)                           |
 
 Keep `globals.css` and `theme.ts` in step: a colour changed in one should change in the other.
 
 ## Working from Figma or Figma Make
 
 1. Design the key screens in Figma at phone width (390 × 844) first, then desktop. Use Figma
-   variables (or styles) for colours, type and radii, named like the tokens here (`blue`, `coral`,
+   variables (or styles) for colours, type and radii, named like the tokens here (`blue` = primary, black/yellow; `coral` = highlight, yellow;
    `ink`, `paper`, `bg`, `card`, `line`, `muted`): that turns most of the restyle into a token swap.
 2. Share with whoever applies it (Claude or a developer): a Figma link with view access, or exported
    frames (PNG at 2×) plus the variables (Figma → Variables → export, or a screenshot of the table). A

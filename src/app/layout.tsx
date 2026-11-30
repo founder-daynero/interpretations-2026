@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Syne } from "next/font/google";
+import { Anton, Barlow, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
 import { THEME_COLOR } from "@/lib/theme";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const syne = Syne({ variable: "--font-syne", subsets: ["latin"], weight: ["600", "800"] });
+// Stand-ins for the brand fonts (see docs/design.md): Anton for Abolition (headlines), Barlow Condensed
+// for Acumin Condensed (subheads, labels) and Barlow for Acumin Regular (body text).
+const heading = Anton({ variable: "--font-heading", subsets: ["latin"], weight: "400" });
+const sub = Barlow_Condensed({ variable: "--font-sub", subsets: ["latin"], weight: ["500", "600", "700"] });
+const body = Barlow({ variable: "--font-body", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
 export const metadata: Metadata = {
   title: { default: "Interpretations 2026", template: "%s · Interpretations 2026" },
@@ -20,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${syne.variable} h-full antialiased`}>
+    <html lang="en" className={`${heading.variable} ${sub.variable} ${body.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

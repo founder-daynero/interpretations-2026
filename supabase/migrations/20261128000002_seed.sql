@@ -2,14 +2,14 @@
 -- Buildings, rooms and events are sample data until organisers confirm them in the admin.
 
 insert into public.clusters (id, name, official, blurb, color, sort) values
-  ('eco', 'Nature and climate', 'Ecology, Climate & Multispecies Worlds', 'El Niño, landscapes, trees, colour from plants and the creatures we share the city with.', '#9be36b', 0),
-  ('mem', 'Memory and care', 'Memory, Identity & Care', 'Who we are, what we keep, and looking after each other in uncertain times.', '#ff9ccf', 1),
-  ('perf', 'Performance and taking part', 'Performance & Participation', 'Theatre, live art, talk shows and work you can step into.', '#ff8fa3', 2),
-  ('comm', 'Community and the city', 'Community & Critical Place-making', 'Neighbourhoods, public space, food and the people who make Bengaluru.', '#ffc94a', 3),
-  ('sound', 'Sound and machines', 'Sound & Machine', 'Sensors, code, kinetic sculpture, AI and listening.', '#8fd3ff', 4),
-  ('hist', 'Stories, history and language', 'Histories, Language & Speculative Worlds', 'Archives, writing, puns, folklore and imagined futures.', '#c9a7ff', 5),
-  ('make', 'Making, space and materials', 'Space, Communication & Material Practice', 'Print, fabrication, miniatures, publications and how a show is built.', '#e8b48a', 6),
-  ('image', 'Image and visual art', 'Manipulated Image Art', 'Drawing, film, animation, printmaking and images that bend reality.', '#6be0e0', 7)
+  ('eco', 'Nature and climate', 'Ecology, Climate & Multispecies Worlds', 'El Niño, landscapes, trees, colour from plants and the creatures we share the city with.', '#278d73', 0),
+  ('mem', 'Memory and care', 'Memory, Identity & Care', 'Who we are, what we keep, and looking after each other in uncertain times.', '#e52e82', 1),
+  ('perf', 'Performance and taking part', 'Performance & Participation', 'Theatre, live art, talk shows and work you can step into.', '#fbed21', 2),
+  ('comm', 'Community and the city', 'Community & Critical Place-making', 'Neighbourhoods, public space, food and the people who make Bengaluru.', '#ff8a3d', 3),
+  ('sound', 'Sound and machines', 'Sound & Machine', 'Sensors, code, kinetic sculpture, AI and listening.', '#3bc0ce', 4),
+  ('hist', 'Stories, history and language', 'Histories, Language & Speculative Worlds', 'Archives, writing, puns, folklore and imagined futures.', '#9b7bff', 5),
+  ('make', 'Making, space and materials', 'Space, Communication & Material Practice', 'Print, fabrication, miniatures, publications and how a show is built.', '#f7a8cb', 6),
+  ('image', 'Image and visual art', 'Manipulated Image Art', 'Drawing, film, animation, printmaking and images that bend reality.', '#e6c328', 7)
 on conflict (id) do nothing;
 
 insert into public.buildings (id, name, x, z, w, d, rotation, height, upper_floors, has_lift) values

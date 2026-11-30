@@ -23,7 +23,7 @@ export function ProjectDetail({ id }: { id: string }) {
         <Mascot project={p} size={170} />
       </div>
       <p className="mt-2 text-sm font-semibold text-muted">Project {p.n}</p>
-      <h1 className="text-[clamp(32px,4.4vw,48px)] font-extrabold">{p.title}</h1>
+      <h1 className="text-[clamp(42px,7vw,68px)]">{p.title}</h1>
       {p.fullTitle !== p.title && <p className="mt-1 text-muted">{p.fullTitle}</p>}
       <p className="mt-3 text-lg">{p.oneLiner}</p>
       <div className="mt-2">

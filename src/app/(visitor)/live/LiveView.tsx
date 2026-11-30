@@ -23,7 +23,7 @@ export function LiveView() {
 
   return (
     <div className="max-w-[900px]">
-      <h1 className="text-[clamp(32px,4.4vw,48px)] font-extrabold">Live</h1>
+      <h1 className="text-[clamp(42px,7vw,68px)]">Live</h1>
       <p className="mt-2 max-w-[62ch] text-sm text-muted">
         Tap attend and the event joins your journey and the map. Your route re-plans around it.
         {day ? ` Showing ${day}.` : ""} {live ? `Show clock ${formatHHMM(now)}.` : ""}
@@ -43,7 +43,7 @@ export function LiveView() {
                 {formatHHMM(start)}
               </span>
               <div>
-                <h3 className="text-lg font-semibold">
+                <h3 className="text-[21px] font-semibold uppercase">
                   {e.cancelled ? <s>{e.title}</s> : e.title}
                   {e.cancelled ? " (cancelled)" : ""}
                 </h3>

@@ -35,7 +35,7 @@ export function AccountView() {
   if (!db) {
     return (
       <Card className="max-w-[560px]">
-        <h1 className="text-3xl font-extrabold">Save your badges</h1>
+        <h1 className="text-[40px]">Save your badges</h1>
         <p className="mt-2">
           Sign-in turns on once the live database is connected. Your badges are saved on this phone for now.
         </p>
@@ -65,7 +65,7 @@ export function AccountView() {
 
   return (
     <div className="max-w-[560px]">
-      <h1 className="text-[clamp(32px,4.4vw,48px)] font-extrabold">Save your badges</h1>
+      <h1 className="text-[clamp(42px,7vw,68px)]">Save your badges</h1>
       {anonymous ? (
         <>
           <p className="mt-2">
@@ -84,7 +84,7 @@ export function AccountView() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="min-h-11 rounded-control border-[1.5px] border-line bg-bg px-3"
+                  className="min-h-11 rounded-control border-2 border-ink bg-bg px-3"
                 />
               </label>
               <Button variant="ghost" disabled={busy}>
@@ -126,7 +126,7 @@ function PostcardCard({ accountEmail }: { accountEmail: string | null }) {
   };
   return (
     <Card className="mt-5 grid gap-3">
-      <h2 className="text-xl font-extrabold">Your postcard</h2>
+      <h2 className="text-3xl">Your postcard</h2>
       {s.postcardEmail ? (
         <>
           <p>{SIGNIN_COPY.savedAs(s.postcardEmail)}</p>
@@ -154,7 +154,7 @@ function PostcardCard({ accountEmail }: { accountEmail: string | null }) {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="min-h-11 rounded-control border-[1.5px] border-line bg-bg px-3"
+              className="min-h-11 rounded-control border-2 border-ink bg-bg px-3"
             />
           </label>
           <Button disabled={busy}>Send me my postcard</Button>

@@ -42,10 +42,10 @@ export function SignInStep({ onDone }: { onDone: () => void }) {
 
   return (
     <>
-      <h1 className="text-[clamp(40px,8vw,84px)] font-extrabold">{T.heading}</h1>
+      <h1 className="text-[clamp(44px,9vw,96px)]">{T.heading}</h1>
       <p className="max-w-[44ch] text-[19px]">{T.intro}</p>
       <div className="grid max-w-[420px] gap-3">
-        <p className="rounded-card border-[1.5px] border-dashed border-on-blue p-3.5 font-semibold">{T.surprise}</p>
+        <p className="rounded-card border-2 border-dashed border-yellow p-3.5 font-semibold">{T.surprise}</p>
         <OAuthButtons
           next="/start?step=swipe&signedin=1"
           link
@@ -62,7 +62,7 @@ export function SignInStep({ onDone }: { onDone: () => void }) {
               inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="min-h-11 rounded-control border-0 bg-on-blue px-3 text-blue"
+              className="min-h-11 rounded-control border-2 border-yellow bg-white px-3 text-fixed-ink"
             />
           </label>
           <Button variant="onBlue" disabled={busy}>

@@ -77,11 +77,11 @@ function MapInner() {
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-[clamp(32px,4.4vw,48px)] font-extrabold">Campus map</h1>
-        <p className="text-sm text-muted">{stops.length} stops to go. Coral is your route.</p>
+        <h1 className="text-[clamp(42px,7vw,68px)]">Campus map</h1>
+        <p className="text-sm text-muted">{stops.length} stops to go. Yellow is your route.</p>
       </div>
       <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm" data-testid="here-status">
-        <span className="inline-block size-3 rounded-full bg-blue" aria-hidden />
+        <span className="inline-block size-3 rounded-full bg-[#e52e82]" aria-hidden />
         <span>
           <strong>You are here:</strong> {from.label}
           {from.source === "unknown" && " (scan the gate QR code or tap a badge so we know where you are)"}
@@ -116,7 +116,7 @@ function MapInner() {
             )}
             <select
               aria-label="Go to building"
-              className="min-h-10 rounded-full border-[1.5px] border-blue bg-bg px-3 font-semibold text-blue"
+              className="min-h-10 rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue bg-bg px-3 font-semibold text-blue"
               value=""
               onChange={(e) => {
                 const b = c.buildings.find((x) => x.id === e.target.value);
@@ -137,7 +137,7 @@ function MapInner() {
         )}
         <select
           aria-label="Open a 360° walk-through"
-          className="min-h-10 rounded-full border-[1.5px] border-blue bg-bg px-3 font-semibold text-blue"
+          className="min-h-10 rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue bg-bg px-3 font-semibold text-blue"
           value=""
           onChange={(e) => e.target.value && setZone(e.target.value)}
         >
@@ -177,7 +177,7 @@ function MapInner() {
           {mode === "3d" ? "Flat map" : "3D map"}
         </Button>
       </div>
-      <div className="relative overflow-hidden rounded-card bg-panel">
+      <div className="relative overflow-hidden rounded-card border-2 border-ink bg-[#0b0b0b]">
         {mode === "3d" ? (
           <div className="h-[calc(100dvh-300px)] min-h-[380px] md:h-[calc(100dvh-240px)]" data-testid="map-3d">
             <CampusScene
@@ -205,7 +205,7 @@ function MapInner() {
           <div className="h-[420px]" />
         )}
         {selected && (
-          <div className="absolute bottom-3 left-3 w-[min(360px,calc(100%-24px))] rounded-2xl border border-line bg-bg p-4 shadow-[0_6px_20px_rgba(20,18,80,.12)]">
+          <div className="absolute bottom-3 left-3 w-[min(360px,calc(100%-24px))] rounded-card border-2 border-ink bg-bg p-4 shadow-[6px_6px_0_#fbed21]">
             <button
               className="absolute top-1.5 right-1.5 size-10 text-2xl text-muted"
               aria-label="Close"
@@ -213,7 +213,7 @@ function MapInner() {
             >
               ×
             </button>
-            <h3 className="text-lg font-semibold">{selected.name}</h3>
+            <h3 className="text-[21px] font-semibold uppercase">{selected.name}</h3>
             <p className="text-sm text-muted">
               {inside.length} projects{selected.upperFloors > 0 ? `, ${selected.upperFloors + 1} floors` : ""}
               {selected.hasLift ? ", lift" : ""}
