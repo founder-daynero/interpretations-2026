@@ -13,13 +13,14 @@ test("map page shows the flat plan first and can switch to 3D", async ({ page })
   await expect(flat).toBeVisible();
 });
 
-test("street view opens where you are, with floors and a guide to a project", async ({ page }) => {
+test("street view opens where you are, with a guide to a project", async ({ page }) => {
   await page.goto("/map");
   await page.getByRole("button", { name: "Street view", exact: true }).click();
   const sv = page.getByRole("dialog", { name: "Street view" });
   await expect(sv).toBeVisible();
-  await expect(sv.getByTestId("sv-here")).toContainText("You are here:");
-  await expect(sv.getByRole("group", { name: "Floor" })).toBeVisible();
+  // You start at the main gate, the Rooh reception, which is on the courtyard walk: one level, so no floor switch.
+  await expect(sv.getByTestId("sv-here")).toContainText("You are here: Courtyard");
+  await expect(sv.getByRole("group", { name: "Floor" })).toHaveCount(0);
   await sv.getByLabel("Find a project").selectOption("p10");
   await expect(sv.getByTestId("sv-guide")).toContainText("Ghost of a Garden");
   await sv.getByRole("button", { name: "Back to the map" }).click();
