@@ -3,6 +3,7 @@ import { POSTCARD_COPY as T } from "@/lib/copy";
 import { loadPostcard } from "@/lib/postcard/data";
 import { postcardFonts } from "@/lib/postcard/fonts";
 import { BRAND } from "@/lib/theme";
+import { LOGO_ON_DARK, SMI_LOGO } from "@/lib/postcard/brand-images";
 
 export const dynamic = "force-dynamic";
 
@@ -32,21 +33,28 @@ export async function GET(_req: Request, ctx: RouteContext<"/postcard/[token]/ca
           height: H,
           display: "flex",
           flexDirection: "column",
-          background: BRAND.blue,
+          background: BRAND.black,
           color: "#fff",
-          fontFamily: "Inter, sans-serif",
+          fontFamily: "Barlow, sans-serif",
           position: "relative",
           overflow: "hidden",
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", padding: "72px 72px 0" }}>
-          <div style={{ fontSize: 30, opacity: 0.85 }}>Greetings from</div>
-          <div style={{ fontSize: 94, fontFamily: "Syne", fontWeight: 800, lineHeight: 1, marginTop: 8 }}>
-            Interpretations
+        <div style={{ display: "flex", background: "#fff", padding: "22px 72px", height: 124 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={SMI_LOGO.src} width={428} height={80} alt="" />
+        </div>
+        <div
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "48px 72px 0" }}
+        >
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            <div style={{ fontSize: 30, letterSpacing: 6, color: BRAND.yellow, fontWeight: 700 }}>GREETINGS FROM</div>
+            <div style={{ fontSize: 26, marginTop: 14, opacity: 0.85, maxWidth: 560 }}>
+              {`SMI Interim Exhibition · ${d.date}${d.gate ? ` · in through the ${d.gate}` : ""}`}
+            </div>
           </div>
-          <div style={{ fontSize: 30, marginTop: 18, opacity: 0.85 }}>
-            {`SMI Interim Exhibition · ${d.date}${d.gate ? ` · in through the ${d.gate}` : ""}`}
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={LOGO_ON_DARK.src} width={420} height={192} alt="Interpretations 2026" />
         </div>
 
         <div
@@ -56,13 +64,12 @@ export async function GET(_req: Request, ctx: RouteContext<"/postcard/[token]/ca
             alignItems: "center",
             justifyContent: "center",
             gap: 18,
-            marginTop: 70,
+            marginTop: 40,
             marginLeft: -100,
             width: W + 200,
             padding: "34px 0",
             background: BRAND.coral,
             transform: "rotate(-7deg)",
-            boxShadow: "0 18px 0 rgba(0,0,0,0.18)",
           }}
         >
           <div style={{ fontSize: 26, fontWeight: 700, color: BRAND.ink, letterSpacing: 4 }}>
@@ -98,27 +105,26 @@ export async function GET(_req: Request, ctx: RouteContext<"/postcard/[token]/ca
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", padding: "90px 72px 0", gap: 14 }}>
-          <div style={{ fontSize: 40, fontFamily: "Syne", fontWeight: 800 }}>{T.journeyHeading}</div>
+          <div style={{ fontSize: 56, fontFamily: "Anton", textTransform: "uppercase" }}>{T.journeyHeading}</div>
           {d.stops.slice(0, 9).map((s, i) => (
             <div key={s.n} style={{ display: "flex", alignItems: "center", gap: 20, fontSize: 30 }}>
               <div
                 style={{
                   width: 52,
                   height: 52,
-                  borderRadius: 52,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  background: s.collected ? "#fff" : "transparent",
-                  color: s.collected ? BRAND.blue : "#fff",
-                  border: "3px solid #fff",
+                  background: s.collected ? BRAND.yellow : "transparent",
+                  color: s.collected ? BRAND.black : "#fff",
+                  border: `3px solid ${s.collected ? BRAND.yellow : "#fff"}`,
                   fontWeight: 700,
                 }}
               >
                 {i + 1}
               </div>
               <div style={{ display: "flex", flexDirection: "column" }}>
-                <div style={{ fontWeight: 700 }}>{s.title}</div>
+                <div style={{ fontWeight: 700, textTransform: "uppercase" }}>{s.title}</div>
                 <div style={{ fontSize: 22, opacity: 0.8 }}>
                   {`${s.building}${s.collected ? " · badge collected" : ""}`}
                 </div>

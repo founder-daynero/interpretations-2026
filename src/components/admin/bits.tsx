@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
-export const field = "min-h-11 rounded-control border-[1.5px] border-line bg-bg px-3 py-2";
+export const field = "min-h-11 rounded-control border-2 border-ink bg-bg px-3 py-2";
 
 export function Flash({ msg }: { msg?: string | string[] }) {
   const m = Array.isArray(msg) ? msg[0] : msg;
@@ -54,7 +54,7 @@ export function Section({ title, intro, children }: { title: string; intro?: Rea
 
 export function Save({ children = "Save" }: { children?: ReactNode }) {
   return (
-    <button className="inline-flex min-h-11 items-center justify-center rounded-full border-[1.5px] border-blue bg-blue px-[18px] font-semibold text-on-blue">
+    <button className="inline-flex min-h-11 items-center justify-center rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue bg-blue px-[18px] font-semibold text-on-blue">
       {children}
     </button>
   );

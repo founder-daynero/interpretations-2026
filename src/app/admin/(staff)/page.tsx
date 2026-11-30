@@ -83,7 +83,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       </Section>
       {!staff.demo && (
         <form action={signOut}>
-          <button className="min-h-11 rounded-full border-[1.5px] border-blue px-[18px] font-semibold text-blue">
+          <button className="min-h-11 rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue px-[18px] font-semibold text-blue">
             Log out
           </button>
         </form>

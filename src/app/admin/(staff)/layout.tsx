@@ -43,7 +43,7 @@ export default async function StaffLayout({ children }: LayoutProps<"/admin">) {
           <Link
             key={l.href}
             href={l.href}
-            className="rounded-full border-[1.5px] border-blue px-3.5 py-2 text-sm font-semibold text-blue no-underline"
+            className="rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue px-3.5 py-2 text-sm font-semibold text-blue no-underline"
           >
             {l.label}
           </Link>

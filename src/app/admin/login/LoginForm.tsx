@@ -8,7 +8,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 /** The Supabase project ref (the public subdomain), shown with sign-in errors. */
 const SUPABASE_PROJECT = SUPABASE_URL.replace(/^https?:\/\//, "").split(".")[0] || "none";
 
-const input = "min-h-11 rounded-control border-[1.5px] border-line bg-bg px-3";
+const input = "min-h-11 rounded-control border-2 border-ink bg-bg px-3";
 
 export function LoginForm() {
   const router = useRouter();
@@ -78,7 +78,7 @@ export function LoginForm() {
             onClick={() => setShowPassword((v) => !v)}
             aria-pressed={showPassword}
             aria-controls="password"
-            className="absolute inset-y-0 right-1 my-auto h-9 rounded-lg px-3 text-sm font-semibold text-muted hover:text-ink"
+            className="absolute inset-y-0 right-1 my-auto h-9 rounded-control px-3 text-sm font-semibold text-muted hover:text-ink"
           >
             {showPassword ? "Hide" : "Show"}
           </button>

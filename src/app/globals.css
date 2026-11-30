@@ -7,37 +7,43 @@
  * same values from src/lib/theme.ts, so change a brand colour in both places.
  */
 :root {
-  /* Shape and spacing */
-  --r-card: 20px; /* cards and panels: rounded-card */
-  --r-control: 12px; /* inputs and small boxes: rounded-control */
+  /*
+   * Interpretations 2026 brand (Visual Identity Guidelines): yellow #FBED21, black, white.
+   * Shapes are hard-edged blocks like the logo, so corners are almost square.
+   */
+  --r-card: 2px; /* cards and panels: rounded-card */
+  --r-control: 2px; /* inputs and small boxes: rounded-control */
 
   --bg: #ffffff;
-  --ink: #121218;
-  --muted: #5a5a6c;
-  --blue: #2f2bff;
-  --on-blue: #ffffff;
-  --coral: #ff5b3a;
-  --panel: #f2f1ff;
-  --line: #dddbf4;
-  --ok: #138a4b;
+  --ink: #000000;
+  --muted: #4d4d4d;
+  /* "blue" is the primary action colour (name kept so the screens don't change): black in light mode. */
+  --blue: #000000;
+  --on-blue: #fbed21;
+  /* "coral" is the highlight colour: the brand yellow, always with black text on it. */
+  --coral: #fbed21;
+  --panel: #f3f3f3;
+  --line: #d4d4d4;
+  --ok: #0f7a45;
   --danger: #c0262d;
-  /* Fixed colours that don't flip in dark mode: text on coral or white cards, and their muted grey. */
-  --fixed-ink: #121218;
-  --fixed-muted: #55556a;
+  /* Fixed colours that don't flip in dark mode: text on yellow or white cards, and their muted grey. */
+  --fixed-ink: #000000;
+  --fixed-muted: #4d4d4d;
   --fixed-paper: #ffffff;
-  --fixed-ok: #127a4a;
+  --fixed-ok: #0f7a45;
   --fixed-danger: #c0262d;
+  --yellow: #fbed21;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f0f14;
-    --ink: #f1f1f5;
-    --muted: #a9a9bc;
-    --blue: #7d79ff;
-    --on-blue: #0f0f14;
-    --panel: #1a1930;
-    --line: #2d2b4f;
+    --bg: #000000;
+    --ink: #ffffff;
+    --muted: #b3b3b3;
+    --blue: #fbed21;
+    --on-blue: #000000;
+    --panel: #151515;
+    --line: #333333;
     --ok: #4ad08a;
     --danger: #ff6b6b;
   }
@@ -61,8 +67,10 @@
   --color-fixed-danger: var(--fixed-danger);
   --radius-card: var(--r-card);
   --radius-control: var(--r-control);
-  --font-sans: var(--font-inter);
-  --font-display: var(--font-syne);
+  --color-yellow: var(--yellow);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
+  --font-condensed: var(--font-sub);
 }
 
 html {
@@ -72,21 +80,78 @@ html {
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
   overflow-x: clip;
 }
 
+/* Headings: Anton stands in for Abolition (big, condensed, uppercase); see docs/design.md. */
 h1,
-h2,
+h2 {
+  font-family: var(--font-heading), var(--font-sub), sans-serif;
+  font-weight: 400 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+  line-height: 0.95;
+  text-wrap: balance;
+}
+/* Smaller headings: Barlow Condensed stands in for Acumin Condensed Medium. */
 h3 {
-  font-family: var(--font-syne), var(--font-inter), sans-serif;
-  letter-spacing: -0.02em;
+  font-family: var(--font-sub), var(--font-body), sans-serif;
+  letter-spacing: 0;
   line-height: 1.05;
   text-wrap: balance;
+}
+/* Anything set in the display face reads as the brand headline type. */
+.font-display {
+  font-weight: 400 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+a {
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1.5px;
+}
+
+/* The brand's tracked-out label style ("LOGO COLOUR VARIATIONS"): small condensed caps. */
+.eyebrow {
+  font-family: var(--font-sub), sans-serif;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  font-size: 13px;
+}
+
+/* Brand vector-line pattern (from the guidelines), as a tintable layer. Put it on an absolutely
+   positioned element and set its colour with `color`. */
+.brand-lines {
+  pointer-events: none;
+  background-color: currentColor;
+  -webkit-mask: url("/brand/pattern-lines.png") center / cover no-repeat;
+  mask: url("/brand/pattern-lines.png") center / cover no-repeat;
+}
+
+/* A slightly tilted block, echoing the logo's offset blocks. */
+.brand-tilt {
+  transform: rotate(-1.5deg);
+}
+
+/* The logo swaps with the colour scheme: black 2026 block on light, white 2026 block on dark. */
+.logo-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  .logo-light {
+    display: none;
+  }
+  .logo-dark {
+    display: block;
+  }
 }
 
 :focus-visible {
   outline: 3px solid var(--coral);
+  box-shadow: 0 0 0 5px #000;
   outline-offset: 2px;
 }
 

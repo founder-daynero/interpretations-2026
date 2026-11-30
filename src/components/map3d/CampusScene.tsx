@@ -57,30 +57,31 @@ interface Palette {
   ok: string;
 }
 
+/**
+ * The 3D map uses the brand's black map plate in both colour schemes (see the Srishti map page of
+ * the guidelines): white buildings, pink for selection and "You are here", the route in yellow.
+ */
 function readPalette(): Palette {
-  const css = getComputedStyle(document.documentElement);
-  const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
   return {
-    bg: v("--bg", "#ffffff"),
-    ground: dark ? "#2a2622" : "#d2c6b2",
-    court: dark ? "#4a4238" : "#c4ad88",
-    paving: dark ? "#4a4238" : "#d6c4a6",
-    lawn: dark ? "#2f5a2a" : "#6a9f3f",
-    terra: dark ? "#8a4a30" : "#c4673f",
-    floor: dark ? "#2c2925" : "#f1e9dc",
-    upper: dark ? "#5a5a6e" : "#ffffff",
-    upperEdge: dark ? "#8c8ba6" : "#a39d92",
-    tree: dark ? "#2e6b2a" : "#4f9a3a",
-    trunk: dark ? "#5a4a3c" : "#7a5c44",
-    lamp: dark ? "#9a9aa8" : "#2a2a30",
-    glow: dark ? "#ffd37a" : "#fff2c8",
-    dark,
-    ink: v("--ink", "#121218"),
-    muted: v("--muted", "#5a5a6c"),
-    coral: v("--coral", "#ff5b3a"),
-    blue: v("--blue", "#2f2bff"),
-    ok: v("--ok", "#138a4b"),
+    bg: "#0b0b0b",
+    ground: "#151515",
+    court: "#262626",
+    paving: "#363636",
+    lawn: "#1c3a30",
+    terra: "#f4f4f4",
+    floor: "#ffffff",
+    upper: "#ffffff",
+    upperEdge: "#e52e82",
+    tree: "#278d73",
+    trunk: "#4a3a2c",
+    lamp: "#8a8a8a",
+    glow: "#fbed21",
+    dark: true,
+    ink: "#ffffff",
+    muted: "#8c8c8c",
+    coral: "#fbed21",
+    blue: "#e52e82",
+    ok: "#4ad08a",
   };
 }
 
@@ -175,7 +176,7 @@ function BuildingBlock({
         </group>
       )}
       <Html position={[0, top + 2.2, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-        <span className="rounded-md bg-blue px-1.5 py-0.5 font-display text-sm font-extrabold whitespace-nowrap text-white">
+        <span className="border-2 border-[#e52e82] bg-white px-1.5 py-0.5 font-display text-sm whitespace-nowrap text-fixed-ink">
           {b.name}
         </span>
       </Html>
@@ -334,7 +335,7 @@ function YouAreHere({ at, color }: { at: Here; color: string }) {
       />
       <Html position={[0, y + 0.9, 0]} center zIndexRange={[30, 20]} style={{ pointerEvents: "none" }}>
         <span
-          className="block rounded-full bg-blue px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-on-blue shadow"
+          className="block bg-[#e52e82] px-2.5 py-1 font-condensed text-xs font-bold tracking-[0.05em] whitespace-nowrap text-white uppercase"
           data-testid="you-are-here"
         >
           You are here
@@ -405,7 +406,9 @@ export default function CampusScene(props: CampusSceneProps) {
             <meshStandardMaterial color={pal.terra} />
           </mesh>
           <Html position={[l.x, l.height + 1.2, l.z]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-            <span className="rounded-md bg-bg/90 px-1.5 py-0.5 text-xs whitespace-nowrap text-ink">{l.name}</span>
+            <span className="bg-black/80 px-1.5 py-0.5 font-condensed text-xs font-medium tracking-[0.04em] whitespace-nowrap text-white uppercase">
+              {l.name}
+            </span>
           </Html>
         </group>
       ))}
@@ -438,7 +441,7 @@ export default function CampusScene(props: CampusSceneProps) {
               zIndexRange={[10, 0]}
               style={{ pointerEvents: "none" }}
             >
-              <span className="rounded-md bg-bg/90 px-1.5 py-0.5 text-xs whitespace-nowrap text-ink">
+              <span className="bg-black/80 px-1.5 py-0.5 font-condensed text-xs font-medium tracking-[0.04em] whitespace-nowrap text-white uppercase">
                 {g.name}
                 {g.confirmed ? "" : " (?)"}
               </span>
@@ -492,7 +495,7 @@ export default function CampusScene(props: CampusSceneProps) {
             />
             <Html position={[0, y + 0.8, 0]} center zIndexRange={[20, 10]}>
               <button
-                className={`grid size-8 place-items-center rounded-full border-2 border-coral font-display text-sm font-extrabold ${s.index === 1 ? "bg-coral text-fixed-ink" : "bg-bg text-ink"}`}
+                className={`grid size-8 place-items-center rounded-full border-2 border-yellow font-display text-sm ${s.index === 1 ? "bg-yellow text-fixed-ink" : "bg-fixed-ink text-yellow"}`}
                 onClick={() => (s.kind === "project" ? props.onSelectProject(s.id) : undefined)}
                 aria-label={`Stop ${s.index}: ${s.label}`}
               >
@@ -517,7 +520,7 @@ export default function CampusScene(props: CampusSceneProps) {
             zIndexRange={[20, 10]}
           >
             <button
-              className="rounded-full bg-fixed-ink px-2 py-1 text-xs font-semibold whitespace-nowrap text-white"
+              className="border-2 border-fixed-ink bg-[#3bc0ce] px-2 py-1 font-condensed text-xs font-bold tracking-[0.05em] whitespace-nowrap text-fixed-ink uppercase"
               onClick={() => props.onSelectZone(z.id)}
               aria-label={`360° walk-through: ${z.name}`}
             >

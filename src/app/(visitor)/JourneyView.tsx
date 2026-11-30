@@ -37,7 +37,7 @@ export function JourneyView() {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-[84px]">
-        <div className="overflow-hidden rounded-card">
+        <div className="overflow-hidden rounded-card border-2 border-ink">
           <CampusMap2D onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)} />
         </div>
         <p className="mt-2 text-sm text-muted">
@@ -46,9 +46,13 @@ export function JourneyView() {
       </div>
       <div className="grid gap-4">
         {!next && (
-          <div className="rounded-card bg-coral p-[22px] text-fixed-ink">
-            <p className="text-sm font-semibold">Journey complete</p>
-            <h2 className="my-1.5 text-3xl font-extrabold">You saw all seven</h2>
+          <div className="relative isolate overflow-hidden rounded-card border-2 border-fixed-ink bg-coral p-[22px] text-fixed-ink">
+            <div
+              aria-hidden
+              className="brand-lines absolute -top-1/3 -right-1/3 -z-10 h-[170%] w-[110%] rotate-12 text-fixed-ink opacity-25"
+            />
+            <p className="eyebrow">Journey complete</p>
+            <h2 className="my-2 text-[clamp(34px,6vw,48px)]">You saw all seven</h2>
             <p>
               Your Journey&apos;s end badge is in the scrapbook. Keep exploring the other{" "}
               {c.projects.length - s.collected.length} projects.
@@ -61,9 +65,13 @@ export function JourneyView() {
           </div>
         )}
         {next?.kind === "event" && (
-          <div className="rounded-card bg-coral p-[22px] text-fixed-ink">
-            <p className="text-sm font-semibold">Next up, live at {formatHHMM(next.arrive)}</p>
-            <h2 className="my-1.5 text-3xl font-extrabold">{next.event.title}</h2>
+          <div className="relative isolate overflow-hidden rounded-card border-2 border-fixed-ink bg-coral p-[22px] text-fixed-ink">
+            <div
+              aria-hidden
+              className="brand-lines absolute -top-1/3 -right-1/3 -z-10 h-[170%] w-[110%] rotate-12 text-fixed-ink opacity-25"
+            />
+            <p className="eyebrow">Next up, live at {formatHHMM(next.arrive)}</p>
+            <h2 className="my-2 text-[clamp(34px,6vw,48px)]">{next.event.title}</h2>
             <p>{next.event.description}</p>
             <p className="mt-1.5 text-sm opacity-80">
               {c.buildingName(next.event.buildingId)}, {next.event.room}.{" "}
@@ -77,11 +85,18 @@ export function JourneyView() {
           </div>
         )}
         {next?.kind === "project" && (
-          <div className="rounded-card bg-coral p-[22px] text-fixed-ink" data-testid="next-stop">
-            <p className="text-sm font-semibold">
+          <div
+            className="relative isolate overflow-hidden rounded-card border-2 border-fixed-ink bg-coral p-[22px] text-fixed-ink"
+            data-testid="next-stop"
+          >
+            <div
+              aria-hidden
+              className="brand-lines absolute -top-1/3 -right-1/3 -z-10 h-[170%] w-[110%] rotate-12 text-fixed-ink opacity-25"
+            />
+            <p className="eyebrow">
               Next up, stop {visitedPicks + 1} of {s.picks.length}
             </p>
-            <h2 className="my-1.5 text-3xl font-extrabold">{next.project.title}</h2>
+            <h2 className="my-2 text-[clamp(34px,6vw,48px)]">{next.project.title}</h2>
             <p>{next.project.oneLiner}</p>
             <p className="mt-1.5 text-sm opacity-80">
               Project {next.project.n},{" "}
@@ -111,25 +126,28 @@ export function JourneyView() {
         )}
         <Card>
           <div className="flex items-baseline justify-between">
-            <h3 className="text-lg font-semibold">Your journey</h3>
+            <h3 className="font-display text-2xl uppercase">Your journey</h3>
             <span className="text-sm text-muted">
               {visitedPicks} of {s.picks.length} visited
             </span>
           </div>
           <div className="mt-2.5 mb-1 grid grid-cols-7 gap-1" aria-hidden>
             {s.picks.map((id, i) => (
-              <i key={id} className={`h-2.5 rounded-[5px] ${i < visitedPicks ? "bg-blue" : "bg-line"}`} />
+              <i key={id} className={`h-2.5 rounded-control ${i < visitedPicks ? "bg-blue" : "bg-line"}`} />
             ))}
           </div>
           {s.notes.map((n) => (
-            <p key={n} className="mt-3 rounded-r-[10px] border-l-[3px] border-coral bg-bg px-3 py-2 text-[15px]">
+            <p
+              key={n}
+              className="mt-3 rounded-none border-l-4 border-fixed-ink bg-coral px-3 py-2 text-[15px] text-fixed-ink"
+            >
               {n}
             </p>
           ))}
           {plan.dropped.map((d) => (
             <p
               key={d.project.id}
-              className="mt-3 rounded-r-[10px] border-l-[3px] border-coral bg-bg px-3 py-2 text-[15px]"
+              className="mt-3 rounded-none border-l-4 border-fixed-ink bg-coral px-3 py-2 text-[15px] text-fixed-ink"
             >
               {d.project.title} is off today&apos;s route. {d.reason}
             </p>
@@ -143,7 +161,10 @@ export function JourneyView() {
                 <span className="font-display text-xl font-extrabold whitespace-nowrap">{formatHHMM(st.arrive)}</span>
                 {st.kind === "project" ? (
                   <div>
-                    <Link className="font-semibold text-ink no-underline" href={`/projects/${st.project.n}`}>
+                    <Link
+                      className="font-condensed text-[19px] leading-tight font-semibold text-ink uppercase no-underline"
+                      href={`/projects/${st.project.n}`}
+                    >
                       {st.project.title}
                     </Link>
                     <p className="text-sm text-muted">
@@ -154,7 +175,10 @@ export function JourneyView() {
                   </div>
                 ) : (
                   <div>
-                    <Link className="font-semibold text-ink no-underline" href="/live">
+                    <Link
+                      className="font-condensed text-[19px] leading-tight font-semibold text-ink uppercase no-underline"
+                      href="/live"
+                    >
                       {st.event.title}
                     </Link>
                     <p className="text-sm text-muted">
@@ -177,7 +201,10 @@ export function JourneyView() {
                 >
                   <span className="text-[15px] font-semibold">Seen</span>
                   <div>
-                    <Link className="font-semibold text-ink no-underline" href={`/projects/${p.n}`}>
+                    <Link
+                      className="font-condensed text-[19px] leading-tight font-semibold text-ink uppercase no-underline"
+                      href={`/projects/${p.n}`}
+                    >
                       {p.title}
                     </Link>
                     <p className="text-sm text-muted">Project {p.n}, badge collected</p>

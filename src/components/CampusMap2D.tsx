@@ -1,4 +1,5 @@
 "use client";
+import type { CSSProperties } from "react";
 /**
  * Flat SVG campus plan. Always available: it is the accessible fallback when WebGL is off or the
  * 3D map can't load, and it works with keyboard and screen readers.
@@ -10,6 +11,22 @@ import { usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
 
 const toDeg = (r: number) => (-r * 180) / Math.PI;
+
+/**
+ * The campus plan is always the brand's black map plate (as in the guidelines' Srishti map), in light
+ * and dark mode: white buildings with pink outlines, the route in yellow, "You are here" in pink.
+ * The shared tokens are re-pointed for this drawing only.
+ */
+export const MAP_COLOURS = {
+  "--panel": "#111111",
+  "--line": "#2c2c2c",
+  "--muted": "#9a9a9a",
+  "--ink": "#ffffff",
+  "--bg": "#000000",
+  "--coral": "#fbed21",
+  "--ok": "#4ad08a",
+  "--here": "#e52e82",
+} as CSSProperties;
 
 export function CampusMap2D({
   showAll = true,
@@ -39,6 +56,7 @@ export function CampusMap2D({
     <svg
       viewBox={`${minX} ${minZ} ${w} ${h}`}
       className={`h-auto w-full ${className}`}
+      style={MAP_COLOURS}
       role="img"
       aria-label={`Campus plan. You are ${from.label}. ${stops.length} stops on your route.`}
     >
@@ -90,12 +108,17 @@ export function CampusMap2D({
             y={-b.d / 2}
             width={b.w}
             height={b.d}
-            fill="var(--bg)"
-            stroke="var(--blue)"
-            strokeWidth={0.5}
-            rx={0.8}
+            fill="#ffffff"
+            stroke="var(--here)"
+            strokeWidth={0.6}
           />
-          <text y={-b.d / 2 + 3} textAnchor="middle" fontSize={2.6} fontWeight={800} fill="var(--blue)">
+          <text
+            y={-b.d / 2 + 3.2}
+            textAnchor="middle"
+            fontSize={3}
+            fill="#000000"
+            style={{ fontFamily: "var(--font-heading), sans-serif" }}
+          >
             {b.name}
           </text>
         </g>
@@ -147,7 +170,14 @@ export function CampusMap2D({
             stroke="var(--coral)"
             strokeWidth={0.5}
           />
-          <text x={st.x} y={st.z + 0.75} textAnchor="middle" fontSize={2} fontWeight={800} fill="var(--ink)">
+          <text
+            x={st.x}
+            y={st.z + 0.75}
+            textAnchor="middle"
+            fontSize={2}
+            fontWeight={800}
+            fill={st.index === 1 ? "#000000" : "var(--ink)"}
+          >
             {st.kind === "event" ? "★" : st.index}
           </text>
           <title>{st.label}</title>
@@ -155,12 +185,12 @@ export function CampusMap2D({
       ))}
       <g data-testid="you-are-here">
         <title>{`You are here, ${from.label}`}</title>
-        <circle className="here-pulse" cx={from.x} cy={from.z} r={2.6} fill="var(--blue)" />
-        <circle cx={from.x} cy={from.z} r={1.5} fill="var(--blue)" stroke="var(--bg)" strokeWidth={0.5} />
+        <circle className="here-pulse" cx={from.x} cy={from.z} r={2.6} fill="var(--here)" />
+        <circle cx={from.x} cy={from.z} r={1.5} fill="var(--here)" stroke="#ffffff" strokeWidth={0.5} />
         <g transform={`translate(${from.x} ${from.z + 3.6})`}>
-          <rect x={-6.4} y={-1.7} width={12.8} height={3.2} rx={1.6} fill="var(--blue)" />
-          <path d="M-0.8 -1.4 L0 -2.4 L0.8 -1.4 Z" fill="var(--blue)" />
-          <text y={0.65} textAnchor="middle" fontSize={1.8} fontWeight={800} fill="var(--on-blue)">
+          <rect x={-6.4} y={-1.7} width={12.8} height={3.2} fill="var(--here)" />
+          <path d="M-0.8 -1.4 L0 -2.4 L0.8 -1.4 Z" fill="var(--here)" />
+          <text y={0.65} textAnchor="middle" fontSize={1.8} fontWeight={800} fill="#ffffff">
             You are here
           </text>
         </g>

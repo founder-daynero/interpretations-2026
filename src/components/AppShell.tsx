@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useHydrated, useProgress } from "@/lib/visitor/hooks";
 import { VisitorSync } from "./VisitorSync";
 import { EventReminders } from "./EventReminders";
+import { Logo, SmiLogo } from "./Brand";
 
 const TABS = [
   {
@@ -29,14 +30,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { points } = useProgress();
   return (
     <>
-      <header className="sticky top-0 z-20 flex items-center gap-4 border-b border-line bg-bg px-[max(3vw,16px)] py-2.5">
-        <Link href="/" className="mr-auto flex items-baseline gap-2.5 text-ink no-underline">
-          <b className="font-display text-[22px] font-extrabold tracking-tight">Interpretations</b>
-          <span className="hidden text-[13px] text-muted sm:inline">SMI Interim, 18 and 19 December</span>
+      <header className="sticky top-0 z-20 flex items-center gap-4 border-b-2 border-ink bg-bg px-[max(3vw,16px)] py-2">
+        <Link
+          href="/"
+          className="mr-auto flex items-center gap-3 text-ink no-underline"
+          aria-label="Interpretations 2026, home"
+        >
+          <Logo className="w-[112px]" priority />
+          <span className="eyebrow hidden text-muted sm:inline">SMI Interim · 18–19 Dec</span>
         </Link>
         <nav
           aria-label="Sections"
-          className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-line bg-bg px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom,0px))] md:static md:justify-end md:gap-1 md:border-0 md:p-0"
+          className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t-2 border-ink bg-bg px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom,0px))] md:static md:justify-end md:gap-1 md:border-0 md:p-0"
         >
           {TABS.map((t) => {
             const on = t.href === "/" ? path === "/" : path.startsWith(t.href);
@@ -45,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-control px-2 text-xs font-medium no-underline md:min-h-11 md:flex-row md:gap-2 md:rounded-full md:px-3.5 md:text-base ${on ? "bg-blue text-on-blue" : "text-ink"}`}
+                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-control px-2 font-condensed text-[13px] font-semibold uppercase tracking-[0.06em] no-underline md:min-h-11 md:flex-row md:gap-2 md:px-3.5 md:text-[17px] ${on ? "bg-blue text-on-blue" : "text-ink"}`}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -64,7 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <Link
           href="/account"
-          className="rounded-full bg-panel px-3 py-1.5 text-sm font-bold whitespace-nowrap text-ink no-underline"
+          className="rounded-control border-2 border-fixed-ink bg-coral px-2.5 py-1 font-condensed text-[15px] font-bold whitespace-nowrap text-fixed-ink uppercase no-underline"
           aria-label={`${hydrated ? points : 0} points. Save your badges`}
         >
           {hydrated ? points : 0} pts
@@ -72,7 +77,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       <VisitorSync />
       <EventReminders />
-      <main className="mx-auto max-w-[1440px] px-[max(3vw,16px)] pt-5 pb-28 md:pb-10">{children}</main>
+      <main className="mx-auto max-w-[1440px] px-[max(3vw,16px)] pt-5 pb-6 md:pb-10">{children}</main>
+      <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-[max(3vw,16px)] pb-28 md:pb-10">
+        <SmiLogo className="w-[220px]" />
+        <p className="eyebrow text-muted">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
+      </footer>
     </>
   );
 }

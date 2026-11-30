@@ -13,7 +13,39 @@ import { BRAND } from "@/lib/theme";
 const W = 1080;
 const H = 1350;
 
-/** Draws the placeholder poster. Replaced by the branding class's template (projects.poster_url) when set. */
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+/** The brand's vector-line pattern, tinted. */
+async function linePattern(color: string, w: number, h: number): Promise<HTMLCanvasElement | null> {
+  const img = await loadImage("/brand/pattern-lines.png");
+  if (!img) return null;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  g.drawImage(img, 0, 0, w, h);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = color;
+  g.fillRect(0, 0, w, h);
+  return c;
+}
+
+const cssFont = (name: string, fallback: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+
+/**
+ * Draws the placeholder poster in the Interpretations 2026 style: SMI logo on a white strip, the
+ * logo, the line pattern on black, the project's mascot on its cluster colour, and the title on a
+ * yellow block. Replaced by the branding class's template (projects.poster_url) when set.
+ */
 async function drawPoster(canvas: HTMLCanvasElement, p: Project, color: string, svg: string, where: string) {
   const g = canvas.getContext("2d");
   if (!g) return;
@@ -22,42 +54,75 @@ async function drawPoster(canvas: HTMLCanvasElement, p: Project, color: string, 
   } catch {
     /* ignore */
   }
-  const display = getComputedStyle(document.documentElement).getPropertyValue("--font-syne") || "sans-serif";
-  const text = getComputedStyle(document.documentElement).getPropertyValue("--font-inter") || "sans-serif";
-  g.fillStyle = BRAND.blue;
+  const display = cssFont("--font-heading", "Impact, sans-serif");
+  const sub = cssFont("--font-sub", "sans-serif");
+  const [smi, logo, lines, mascot] = await Promise.all([
+    loadImage("/brand/smi-logo.png"),
+    loadImage("/brand/logo-on-dark.png"),
+    linePattern(BRAND.yellow, 1400, 1236),
+    loadImage("data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)),
+  ]);
+
+  g.fillStyle = BRAND.black;
   g.fillRect(0, 0, W, H);
+  if (lines) {
+    g.save();
+    g.globalAlpha = 0.4;
+    g.translate(W / 2, 690);
+    g.rotate(-0.12);
+    g.drawImage(lines, -700, -618);
+    g.restore();
+  }
+
+  // White strip with the SMI logo, as on every show poster.
+  g.fillStyle = BRAND.white;
+  g.fillRect(0, 0, W, 124);
+  if (smi) g.drawImage(smi, 48, 22, 428, 80);
+  if (logo) g.drawImage(logo, W - 48 - 400, 150, 400, 183);
+
+  // The mascot on a tilted block of its cluster colour.
+  g.save();
+  g.translate(430, 640);
+  g.rotate(-0.04);
   g.fillStyle = color;
-  g.beginPath();
-  g.arc(540, 700, 380, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = BRAND.paper;
-  // Shrink the headline until it fits: the display font is wide and was cut off at the right edge.
-  let size = 112;
+  g.fillRect(-270, -250, 540, 500);
+  g.strokeStyle = BRAND.black;
+  g.lineWidth = 6;
+  g.strokeRect(-270, -250, 540, 500);
+  g.restore();
+  if (mascot) g.drawImage(mascot, 190, 400, 480, 480);
+
+  // Title block.
+  const title = p.title.toUpperCase();
+  let size = 120;
   do {
-    g.font = `800 ${size}px ${display}`;
+    g.font = `400 ${size}px ${display}`;
     size -= 4;
-  } while (size > 40 && g.measureText("Interpretations").width > W - 120);
-  g.fillText("Interpretations", 60, 170);
-  g.font = `600 40px ${text}`;
-  g.fillText("SMI Interim show 2026", 64, 236);
-  await new Promise<void>((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      g.drawImage(img, 250, 370, 580, 580);
-      resolve();
-    };
-    img.onerror = () => resolve();
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-  });
-  g.fillStyle = BRAND.paper;
-  g.fillRect(0, 1060, W, 290);
-  g.fillStyle = BRAND.ink;
-  g.font = `800 72px ${display}`;
-  g.fillText(p.title.length > 22 ? p.title.slice(0, 21) + "…" : p.title, 60, 1150);
-  g.font = `500 38px ${text}`;
-  g.fillText(`Project ${p.n}`, 60, 1210);
-  g.fillStyle = BRAND.blue;
-  g.fillText(`Find it in ${where}`, 60, 1270);
+  } while (size > 48 && g.measureText(title).width > W - 150);
+  const tw = Math.min(g.measureText(title).width, W - 120);
+  g.save();
+  g.translate(60, 960);
+  g.rotate(-0.025);
+  g.fillStyle = BRAND.yellow;
+  g.fillRect(0, 0, tw + 48, size + 52);
+  g.fillStyle = BRAND.black;
+  g.textBaseline = "top";
+  g.fillText(title, 24, 28, W - 150);
+  g.restore();
+
+  g.textBaseline = "alphabetic";
+  g.font = `600 44px ${sub}`;
+  const where2 = `PROJECT ${p.n}  ·  FIND IT IN ${where.toUpperCase()}`;
+  const ww = Math.min(g.measureText(where2).width, W - 160);
+  g.fillStyle = BRAND.white;
+  g.fillRect(84, 1150, ww + 36, 66);
+  g.fillStyle = BRAND.black;
+  g.fillText(where2, 102, 1199, W - 160);
+
+  g.fillStyle = BRAND.white;
+  g.font = `600 30px ${sub}`;
+  if ("letterSpacing" in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "6px";
+  g.fillText("SMI PROJECTS EXHIBITION  ·  18–19 DECEMBER  ·  10 AM – 4 PM", 60, 1300, W - 120);
 }
 
 export function PosterShare({ project: p, onClose }: { project: Project; onClose: () => void }) {
@@ -136,16 +201,16 @@ export function PosterShare({ project: p, onClose }: { project: Project; onClose
       aria-modal="true"
       aria-label="Your poster"
     >
-      <div className="relative max-h-[calc(100%-32px)] w-full max-w-[560px] overflow-auto rounded-[22px] bg-bg p-5">
+      <div className="relative max-h-[calc(100%-32px)] w-full max-w-[560px] overflow-auto rounded-card border-2 border-ink bg-bg p-5">
         <button
-          className="absolute top-2.5 right-2.5 size-11 rounded-full bg-panel text-2xl"
+          className="absolute top-2.5 right-2.5 size-11 rounded-control border-2 border-ink bg-coral text-2xl text-fixed-ink"
           onClick={onClose}
           aria-label="Close"
           autoFocus
         >
           ×
         </button>
-        <h2 className="text-2xl font-extrabold">Your poster</h2>
+        <h2 className="text-4xl">Your poster</h2>
         <p className="text-sm text-muted">Sized for an Instagram post (1080 × 1350).</p>
         {p.posterUrl ? (
           // eslint-disable-next-line @next/next/no-img-element

@@ -4,21 +4,18 @@ import { hash, rng } from "@/lib/domain/random";
 import type { Cluster, Preference, Preferences } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 
+/** The brand's vector-line pattern, turned a different way for each card. */
 function CardArt({ id }: { id: string }) {
   const r = rng(hash(id));
+  const turn = Math.round(r() * 360);
   return (
-    <svg viewBox="0 0 360 240" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" aria-hidden>
-      {Array.from({ length: 9 }, (_, i) => (
-        <circle
-          key={i}
-          cx={(r() * 360).toFixed(0)}
-          cy={(r() * 240).toFixed(0)}
-          r={(18 + r() * 60).toFixed(0)}
-          fill="#121218"
-          opacity={(0.05 + r() * 0.1).toFixed(2)}
-        />
-      ))}
-    </svg>
+    <div
+      aria-hidden
+      className="absolute inset-[-40%] text-fixed-ink opacity-35"
+      style={{ transform: `rotate(${turn}deg)` }}
+    >
+      <div className="brand-lines size-full" />
+    </div>
   );
 }
 
@@ -67,8 +64,11 @@ export function SwipeDeck({ onDone }: { onDone: (prefs: Preferences) => void }) 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-3xl font-extrabold">What are you into?</h2>
-        <span className="font-semibold" aria-live="polite">
+        <h2 className="text-[clamp(36px,7vw,56px)]">What are you into?</h2>
+        <span
+          className="font-condensed text-lg font-semibold whitespace-nowrap text-yellow uppercase"
+          aria-live="polite"
+        >
           {Math.min(i + 1, deck.length)} of {deck.length}
         </span>
       </div>
@@ -90,7 +90,7 @@ export function SwipeDeck({ onDone }: { onDone: (prefs: Preferences) => void }) 
             return (
               <div
                 key={t.id}
-                className="absolute inset-0 touch-none overflow-hidden rounded-3xl bg-white text-fixed-ink shadow-[0_10px_30px_rgba(0,0,30,.25)] select-none"
+                className="absolute inset-0 touch-none overflow-hidden rounded-card border-2 border-fixed-ink bg-white text-fixed-ink shadow-[8px_8px_0_#fbed21] select-none"
                 style={{ ...style, zIndex: 10 - k }}
                 aria-hidden={!top}
                 onPointerDown={
@@ -119,18 +119,20 @@ export function SwipeDeck({ onDone }: { onDone: (prefs: Preferences) => void }) 
               >
                 <div className="relative flex h-[58%] items-end overflow-hidden p-5" style={{ background: t.color }}>
                   <CardArt id={t.id} />
-                  <h3 className="relative font-display text-[34px] font-extrabold text-fixed-ink">{t.name}</h3>
+                  <h3 className="relative bg-white px-2 py-0.5 font-display text-[34px] leading-none text-fixed-ink">
+                    {t.name}
+                  </h3>
                 </div>
                 {top && (
                   <>
                     <span
-                      className="absolute top-4 left-4 rounded-lg border-[3px] bg-white px-3 py-1 font-display text-xl font-extrabold text-fixed-ok"
+                      className="absolute top-4 left-4 rounded-control border-[3px] bg-white px-3 py-1 font-display text-2xl text-fixed-ok"
                       style={{ opacity: Math.max(0, dx / 100) }}
                     >
                       Like
                     </span>
                     <span
-                      className="absolute top-4 right-4 rounded-lg border-[3px] bg-white px-3 py-1 font-display text-xl font-extrabold text-fixed-danger"
+                      className="absolute top-4 right-4 rounded-control border-[3px] bg-white px-3 py-1 font-display text-2xl text-fixed-danger"
                       style={{ opacity: Math.max(0, -dx / 100) }}
                     >
                       Skip
@@ -169,7 +171,7 @@ export function SwipeDeck({ onDone }: { onDone: (prefs: Preferences) => void }) 
       </div>
       <div className="flex justify-center">
         <button
-          className="min-h-11 rounded-full border-[1.5px] border-on-blue px-[18px] font-semibold disabled:opacity-45"
+          className="min-h-11 rounded-control border-2 border-on-blue px-[18px] font-condensed text-[17px] font-semibold tracking-[0.05em] uppercase disabled:opacity-45"
           disabled={i < 5 && i < deck.length}
           onClick={() => onDone(prefs)}
         >
@@ -195,7 +197,7 @@ function DeckButton({
     <button
       aria-label={label}
       onClick={onClick}
-      className={`grid size-16 place-items-center rounded-full border-2 ${love ? "border-coral bg-coral text-fixed-ink" : "border-on-blue text-on-blue"}`}
+      className={`grid size-16 place-items-center rounded-full border-2 ${love ? "border-yellow bg-yellow text-fixed-ink" : "border-white text-white"}`}
     >
       <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
         {children}

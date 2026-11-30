@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
         For class teams and organisers: add live events and keep rooms up to date.
       </p>
       {msg && (
-        <p role="status" className="mb-4 rounded-control border-[1.5px] border-line bg-panel p-3 text-sm">
+        <p role="status" className="mb-4 rounded-control border-2 border-ink bg-panel p-3 text-sm">
           {msg}
         </p>
       )}

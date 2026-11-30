@@ -27,7 +27,7 @@ function placeholderPano(z: MediaZone): THREE.CanvasTexture {
   g.fillStyle = "#cfc6b4";
   g.fillRect(0, 660, 2048, 364);
   for (const cx of [512, 1536]) {
-    g.fillStyle = "#ff5b3a";
+    g.fillStyle = "#fbed21";
     for (let i = 0; i < 5; i++) {
       const y = 680 + i * 55;
       const w = 30 + i * 16;
@@ -42,7 +42,7 @@ function placeholderPano(z: MediaZone): THREE.CanvasTexture {
       g.fill();
     }
   }
-  g.fillStyle = "#121218";
+  g.fillStyle = "#000000";
   g.font = "800 34px sans-serif";
   g.textAlign = "center";
   for (const x of [512, 1536]) g.fillText(`360° placeholder: ${z.name}`, x, 298);
@@ -138,7 +138,7 @@ export function MediaViewer({ zone, onClose }: { zone: MediaZone; onClose: () =>
       aria-modal="true"
       aria-label={zone.name}
     >
-      <div className="relative max-h-[calc(100%-32px)] w-full max-w-[860px] overflow-auto rounded-[22px] bg-bg p-5">
+      <div className="relative max-h-[calc(100%-32px)] w-full max-w-[860px] overflow-auto rounded-card bg-bg p-5">
         <button
           className="absolute top-2.5 right-2.5 size-11 rounded-full bg-panel text-2xl"
           onClick={onClose}
@@ -147,7 +147,7 @@ export function MediaViewer({ zone, onClose }: { zone: MediaZone; onClose: () =>
         >
           ×
         </button>
-        <h2 className="pr-12 text-2xl font-extrabold">{zone.name}</h2>
+        <h2 className="pr-12 text-3xl">{zone.name}</h2>
         <p className="mt-1 text-sm text-muted">{zone.why}</p>
         <div className="my-3 flex flex-wrap gap-2">
           {(["pano", "splat"] as const).map((m) => (
@@ -155,15 +155,15 @@ export function MediaViewer({ zone, onClose }: { zone: MediaZone; onClose: () =>
               key={m}
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
-              className={`min-h-11 rounded-full border-[1.5px] border-blue px-4 font-semibold ${mode === m ? "bg-blue text-on-blue" : "text-blue"}`}
+              className={`min-h-11 rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue px-4 font-semibold ${mode === m ? "bg-blue text-on-blue" : "text-blue"}`}
             >
               {m === "pano" ? "360° walk-through" : "3D scan"}
             </button>
           ))}
         </div>
-        <div className="relative h-[min(52vh,440px)] overflow-hidden rounded-[14px] bg-[#15151c]">
+        <div className="relative h-[min(52vh,440px)] overflow-hidden rounded-card bg-[#15151c]">
           {!real && (
-            <span className="absolute top-2.5 left-2.5 z-10 rounded-[10px] bg-coral px-2.5 py-1 text-[13px] font-semibold text-fixed-ink">
+            <span className="absolute top-2.5 left-2.5 z-10 rounded-control bg-coral px-2.5 py-1 text-[13px] font-semibold text-fixed-ink">
               Placeholder until the footage arrives
             </span>
           )}

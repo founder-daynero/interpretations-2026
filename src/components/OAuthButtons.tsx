@@ -46,7 +46,13 @@ export function OAuthButtons({
   return (
     <div className="grid gap-2">
       {AUTH_PROVIDERS.map((p) => (
-        <Button key={p} type="button" variant={p === "apple" ? "dark" : variant} onClick={() => go(p)} disabled={busy}>
+        <Button
+          key={p}
+          type="button"
+          variant={p === "apple" ? (variant === "onBlue" ? "light" : "dark") : variant}
+          onClick={() => go(p)}
+          disabled={busy}
+        >
           {LABEL[p]}
         </Button>
       ))}

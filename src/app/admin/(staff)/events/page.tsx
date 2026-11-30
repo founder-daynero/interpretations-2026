@@ -119,7 +119,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/admin/eve
                       <input type="hidden" name="back" value="/admin/events" />
                       <input type="hidden" name="id" value={e.id} />
                       <input type="hidden" name="cancelled" value={e.cancelled ? "false" : "true"} />
-                      <button className="min-h-10 rounded-full border-[1.5px] border-blue px-3.5 text-sm font-semibold text-blue">
+                      <button className="min-h-10 rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue px-3.5 text-sm font-semibold text-blue">
                         {e.cancelled ? "Restore" : "Cancel event"}
                       </button>
                     </form>
@@ -127,7 +127,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/admin/eve
                       <form action={deleteEvent}>
                         <input type="hidden" name="back" value="/admin/events" />
                         <input type="hidden" name="id" value={e.id} />
-                        <button className="min-h-10 rounded-full border-[1.5px] border-danger px-3.5 text-sm font-semibold text-danger">
+                        <button className="min-h-10 rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-danger px-3.5 text-sm font-semibold text-danger">
                           Delete
                         </button>
                       </form>

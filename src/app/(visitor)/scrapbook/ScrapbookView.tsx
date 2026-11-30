@@ -13,7 +13,7 @@ export function ScrapbookView() {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-[clamp(32px,4.4vw,48px)] font-extrabold">Scrapbook</h1>
+        <h1 className="text-[clamp(42px,7vw,68px)]">Scrapbook</h1>
         <p className="text-sm text-muted">
           {s.collected.length} of {c.projects.length} badges · <Link href="/account">Save them to an account</Link>
         </p>
@@ -31,14 +31,14 @@ export function ScrapbookView() {
                   cx="32"
                   cy="32"
                   r="29"
-                  fill={got ? BRAND.coral : "none"}
+                  fill={got ? BRAND.yellow : "none"}
                   stroke="currentColor"
                   strokeWidth={3}
                   strokeDasharray={got ? undefined : "5 5"}
                 />
               </svg>
               <div>
-                <h3 className="text-lg font-semibold">{b.name}</h3>
+                <h3 className="text-[21px] font-semibold uppercase">{b.name}</h3>
                 <p className="text-sm">{b.description}</p>
                 <p className="text-sm font-semibold">{got ? "Unlocked" : "Locked"}</p>
               </div>
@@ -53,7 +53,7 @@ export function ScrapbookView() {
             <li key={p.id}>
               <Link
                 href={`/projects/${p.n}`}
-                className="block rounded-[18px] bg-panel p-3 text-center text-ink no-underline"
+                className="block rounded-card bg-panel p-3 text-center text-ink no-underline"
               >
                 <div
                   className="mx-auto mb-2 size-28 rounded-full p-[5px]"

@@ -23,11 +23,11 @@ async function google(family: string, weight: 400 | 700 | 800): Promise<Font | n
 let fonts: Promise<Font[]> | null = null;
 
 /**
- * The site's fonts (Syne for headings, Inter for text, as in src/app/layout.tsx). If Google Fonts
+ * The site's fonts (Anton for headings, Barlow for text, as in src/app/layout.tsx). If Google Fonts
  * can't be reached the postcard still renders in the built-in font.
  */
 export function postcardFonts(): Promise<Font[]> {
-  fonts ??= Promise.all([google("Syne", 800), google("Inter", 400), google("Inter", 700)]).then((list) => {
+  fonts ??= Promise.all([google("Anton", 400), google("Barlow", 400), google("Barlow", 700)]).then((list) => {
     const ok = list.filter((f): f is Font => f !== null);
     if (ok.length < list.length) fonts = null; // try again next time
     return ok;

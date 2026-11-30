@@ -69,7 +69,7 @@ export function BadgeTap({ token }: { token: string }) {
           </div>
         </div>
       )}
-      <h1 className="text-[clamp(32px,4.4vw,48px)] font-extrabold">{MESSAGES[result.status]}</h1>
+      <h1 className="text-[clamp(42px,7vw,68px)]">{MESSAGES[result.status]}</h1>
       {p && <p className="mt-2 text-lg">{p.title}</p>}
       <p className="mt-2 text-muted">
         {result.status === "collected" && `+100 points. That's ${s.collected.length} of ${c.projects.length}.`}
@@ -81,7 +81,7 @@ export function BadgeTap({ token }: { token: string }) {
         {result.status === "offline" && "Check your connection and tap the tag again."}
       </p>
       {newSpecials.map((id) => (
-        <p key={id} className="mt-4 rounded-2xl bg-blue p-4 font-semibold text-on-blue">
+        <p key={id} className="mt-4 rounded-card bg-blue p-4 font-semibold text-on-blue">
           Special badge unlocked: {SPECIAL_BADGES.find((b) => b.id === id)?.name}
         </p>
       ))}
