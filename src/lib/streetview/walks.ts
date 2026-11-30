@@ -192,34 +192,19 @@ const ENTRANCE_RANGE = 2.5;
 const ENTRANCE_SEEN_WITHIN = 4.5;
 
 /**
- * Entrance signs to show at a stop: the ENTRANCES, and the courtyard side of each DOOR into a building.
- * Each is read off the footage at one spot; from the spots around it the sign points at the same place.
+ * Entrance signs to show at a stop (buildings with no footage inside). Each is read off the footage at one
+ * spot; from the spots around it the sign points at the same place. Doors you can walk through are arrows.
  */
 export function entrancesAt(stop: Stop, stops: Stop[]): { label: string; bearing: number }[] {
-  const marks: { side: DoorSide; label: string; door: boolean }[] = [
-    ...ENTRANCES.map((e) => ({ side: e, label: e.label, door: false })),
-    ...DOORS.flatMap((d) =>
-      [
-        [d.a, d.b],
-        [d.b, d.a],
-      ].flatMap(([mine, other]) => {
-        const into = WALK_DATA.find((w) => w.id === other.walk)?.buildingId;
-        const here = WALK_DATA.find((w) => w.id === mine.walk)?.buildingId;
-        if (here !== OUTDOORS || !into || into === OUTDOORS || d.label) return [];
-        return [{ side: mine, label: `${into} entrance`, door: true }];
-      }),
-    ),
-  ];
+  const marks = ENTRANCES.map((e) => ({ side: e, label: e.label }));
   const out = new Map<string, { label: string; bearing: number; d: number }>();
   for (const m of marks) {
     const at = stopAt(stops, m.side.walk, m.side.t);
     if (!at || at.walk.buildingId !== stop.walk.buildingId || at.floor !== stop.floor) continue;
     const bearing = bearingInFrame(at, m.side.at);
     let mark: { label: string; bearing: number; d: number } | undefined;
-    if (at === stop) {
-      // A door's own spot already has its "Enter …" arrow.
-      if (!m.door) mark = { label: m.label, bearing, d: 0 };
-    } else {
+    if (at === stop) mark = { label: m.label, bearing, d: 0 };
+    else {
       const d = Math.hypot(at.x - stop.x, at.z - stop.z);
       if (d > ENTRANCE_SEEN_WITHIN) continue;
       const px = at.x + Math.cos(bearing) * ENTRANCE_RANGE;
@@ -330,18 +315,26 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
       [door.a, door.b],
       [door.b, door.a],
     ]) {
-      if (stop.walk.id !== mine.walk || stopAt(stops, mine.walk, mine.t) !== stop) continue;
+      const anchor = stopAt(stops, mine.walk, mine.t);
       const to = stopAt(stops, other.walk, other.t);
-      if (!to) continue;
+      if (!anchor || !to) continue;
+      let bearing: number;
+      if (anchor === stop) bearing = bearingInFrame(stop, mine.at);
+      else {
+        // A building's door from the courtyard: also from the spots around it, aimed at the same doorway,
+        // so you can walk in from a step either side.
+        if (door.label || anchor.walk.buildingId !== OUTDOORS || stop.walk.buildingId !== OUTDOORS) continue;
+        if (to.walk.buildingId === OUTDOORS) continue;
+        if (Math.hypot(anchor.x - stop.x, anchor.z - stop.z) > ENTRANCE_SEEN_WITHIN) continue;
+        const b = bearingInFrame(anchor, mine.at);
+        const px = anchor.x + Math.cos(b) * ENTRANCE_RANGE;
+        const pz = anchor.z + Math.sin(b) * ENTRANCE_RANGE;
+        bearing = Math.atan2(pz - stop.z, px - stop.x);
+      }
       const label =
         door.label ?? (to.walk.buildingId === OUTDOORS ? "Out to the courtyard" : `Enter ${to.walk.buildingId}`);
-      links.push({
-        to,
-        kind: "across",
-        label,
-        bearing: bearingInFrame(stop, mine.at),
-        face: bearingInFrame(to, other.at) + Math.PI,
-      });
+      if (links.some((l) => l.label === label)) continue;
+      links.push({ to, kind: "across", label, bearing, face: bearingInFrame(to, other.at) + Math.PI });
     }
 
   for (const lift of LIFT_DOORS)

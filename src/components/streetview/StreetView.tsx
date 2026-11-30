@@ -170,10 +170,6 @@ function Pano({ player, walk }: { player: WalkPlayer; walk: Walk }) {
       <mesh geometry={cap}>
         <meshBasicMaterial color="#000000" side={THREE.BackSide} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -EYE * 0.98, 0]}>
-        <ringGeometry args={[1.05, 1.13, 64]} />
-        <meshBasicMaterial color={YELLOW} />
-      </mesh>
     </>
   );
 }
@@ -257,12 +253,15 @@ function Chevron({
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       {(((link.kind === "across" || link.kind === "stairs") && link.label) || highlight) && (
-        <Html position={[0.2, 0.7 + row * 0.8, 0]} center zIndexRange={[20, 10]} style={{ pointerEvents: "none" }}>
-          <span
-            className={`block px-1.5 py-0.5 font-condensed text-[12px] font-bold tracking-[0.05em] whitespace-nowrap uppercase ${highlight ? "bg-[#e52e82] text-white" : "bg-black/85 text-white"}`}
+        <Html position={[0.2, 0.7 + row * 0.8, 0]} center zIndexRange={[20, 10]}>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onGo}
+            className={`block cursor-pointer px-1.5 py-0.5 font-condensed text-[12px] font-bold tracking-[0.05em] whitespace-nowrap uppercase ${highlight ? "bg-[#e52e82] text-white" : "bg-black/85 text-white"}`}
           >
             {highlight ? (link.kind === "across" ? `This way: ${link.label}` : "This way") : link.label}
-          </span>
+          </button>
         </Html>
       )}
     </group>

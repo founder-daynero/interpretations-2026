@@ -136,10 +136,15 @@ describe("street view walks", () => {
     expect(from("rizq-3").find((l) => l.label === "Lift to ground floor")?.to.walk.id).toBe("rizq-g");
   });
 
-  it("shows each entrance sign from the spots around it, not just the one it was read at", () => {
+  it("shows each entrance from the spots around it, not just the one it was read at", () => {
     const seen = (label: string) => stops.filter((s) => entrancesAt(s, stops).some((e) => e.label === label));
-    for (const label of ["RTA entrance", "RANG entrance", "RAAH entrance", "RIZQ entrance", "RAS entrance"])
+    for (const label of ["RTA entrance", "RANG entrance", "RAAH entrance"])
       expect(seen(label).length, label).toBeGreaterThan(2);
+    // Doors you can walk through are arrows, from a step either side too.
+    const enter = (label: string) =>
+      stops.filter((s) => s.walk.buildingId === OUTDOORS && linksFrom(s, stops).some((l) => l.label === label));
+    for (const label of ["Enter RIZQ", "Enter RAS", "Enter RAQS"])
+      expect(enter(label).length, label).toBeGreaterThan(2);
   });
 
   it("offers a way across the courtyard lawn from most of the loop round its edge", () => {
