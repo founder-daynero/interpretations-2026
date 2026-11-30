@@ -279,6 +279,20 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
       "forward",
       "Keep walking",
     );
+  // The courtyard walk ends back where it started: carry on round from the end of its last part.
+  if (stop.walk.buildingId === OUTDOORS && !stop.walk.next && stop.index === own.length - 1) {
+    const { along } = courtyardLoop(stops);
+    if (along.get(stop) !== undefined) {
+      let first: Stop | undefined;
+      for (const [s, at] of along)
+        if (
+          at < 10 &&
+          (!first || Math.hypot(s.x - stop.x, s.z - stop.z) < Math.hypot(first.x - stop.x, first.z - stop.z))
+        )
+          first = s;
+      add(first, "forward", "Keep walking");
+    }
+  }
   if (stop.index === 0) {
     const prev = stops.filter((s) => s.walk.next === stop.walk.id);
     add(prev[prev.length - 1], "back", "Step back");
@@ -361,7 +375,65 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
       }
     }
   }
+  // The courtyard walk goes round the edge; you can also cut straight across the lawn to the far side.
+  const across = acrossCourtyard(stop, stops);
+  const acrossBearing = across && Math.atan2(across.z - stop.z, across.x - stop.x);
+  // Not where another arrow already points that way: two arrows on top of each other read as one.
+  const clash = (b: number) => Math.abs(Math.atan2(Math.sin(b - acrossBearing!), Math.cos(b - acrossBearing!))) < 0.5;
+  if (across && !links.some((l) => l.to === across || l.label === "Across the courtyard" || clash(l.bearing)))
+    add(across, "across", "Across the courtyard");
   return links;
+}
+
+/** Distance walked round the courtyard loop to each courtyard stop, from the start of the first part. */
+const loopCache = new WeakMap<Stop[], { along: Map<Stop, number>; total: number }>();
+function courtyardLoop(stops: Stop[]) {
+  let hit = loopCache.get(stops);
+  if (hit) return hit;
+  const along = new Map<Stop, number>();
+  let total = 0;
+  let prev: Stop | undefined;
+  // The parts follow on from one another through `next`, starting at the part nothing leads into.
+  const parts = stops.filter((s) => s.walk.buildingId === OUTDOORS && s.index === 0).map((s) => s.walk);
+  let w = parts.find((p) => !parts.some((q) => q.next === p.id));
+  const seen = new Set<string>();
+  while (w && !seen.has(w.id)) {
+    seen.add(w.id);
+    for (const s of stops.filter((x) => x.walk === w)) {
+      if (prev) total += Math.hypot(s.x - prev.x, s.z - prev.z);
+      along.set(s, total);
+      prev = s;
+    }
+    const next = w.next;
+    w = next ? parts.find((p) => p.id === next) : undefined;
+  }
+  // It's a loop: the end comes back round to the start.
+  const first = stops.find((s) => along.get(s) === 0);
+  if (prev && first) total += Math.hypot(first.x - prev.x, first.z - prev.z);
+  hit = { along, total };
+  loopCache.set(stops, hit);
+  return hit;
+}
+
+/**
+ * The courtyard stop straight across the lawn from `stop`: within 11 plan units in a straight line, but at
+ * least three times as far round the loop, so it's a real shortcut and not the next stop along.
+ */
+export function acrossCourtyard(stop: Stop, stops: Stop[]): Stop | undefined {
+  const { along, total } = courtyardLoop(stops);
+  const here = along.get(stop);
+  if (here === undefined) return undefined;
+  let best: Stop | undefined;
+  let bestD = Infinity;
+  for (const [s, at] of along) {
+    const d = Math.hypot(s.x - stop.x, s.z - stop.z);
+    const round = Math.min(Math.abs(at - here), total - Math.abs(at - here));
+    if (d > 3 && d <= 11 && round >= 3 * d && d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
 }
 
 /** The stop on `floor` of `buildingId` nearest to a plan point, preferring whole-floor walks. */

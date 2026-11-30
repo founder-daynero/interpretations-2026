@@ -123,8 +123,9 @@ describe("street view walks", () => {
   });
 
   it("cuts straight across the courtyard from the Rooh reception to the RAS-RAQS common area", () => {
-    const across = stops.flatMap((s) => linksFrom(s, stops)).filter((l) => l.label === "Across the courtyard");
-    expect(across.map((l) => l.to.walk.id).sort()).toEqual(["court-1", "court-2"]);
+    const from = (id: string) => linksFrom(stops.find((s) => s.id === id)!, stops);
+    expect(from("court-2:17").find((l) => l.label === "Across the courtyard")?.to.id).toBe("court-1:1");
+    expect(from("court-1:1").find((l) => l.label === "Across the courtyard")?.to.id).toBe("court-2:17");
   });
 
   it("walks into RIZQ from the courtyard and rides its lift between the ground and 3rd floors", () => {
@@ -139,6 +140,18 @@ describe("street view walks", () => {
     const seen = (label: string) => stops.filter((s) => entrancesAt(s, stops).some((e) => e.label === label));
     for (const label of ["RTA entrance", "RANG entrance", "RAAH entrance", "RIZQ entrance", "RAS entrance"])
       expect(seen(label).length, label).toBeGreaterThan(2);
+  });
+
+  it("offers a way across the courtyard lawn from most of the loop round its edge", () => {
+    const court = stops.filter((s) => s.walk.buildingId === OUTDOORS);
+    const withAcross = court.filter((s) => linksFrom(s, stops).some((l) => l.label === "Across the courtyard"));
+    expect(withAcross.length).toBeGreaterThan(court.length / 2);
+    // Every courtyard spot can step both ways round the loop (or on into the next part).
+    for (const s of court)
+      expect(
+        linksFrom(s, stops).filter((l) => l.kind === "forward" || l.kind === "back").length,
+        s.id,
+      ).toBeGreaterThanOrEqual(s.walk.id === "court-1" && s.index === 0 ? 1 : 2);
   });
 
   describe("routes to a project", () => {

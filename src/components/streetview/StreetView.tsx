@@ -89,15 +89,18 @@ class WalkPlayer {
     this.goal = null;
     v.pause();
     const seek = () => {
-      v.addEventListener(
-        "seeked",
-        () => {
-          // A paused video doesn't always report the new frame, so push it to the GPU by hand.
-          this.texture.needsUpdate = true;
-          done();
-        },
-        { once: true },
-      );
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        // A paused video doesn't always report the new frame, so push it to the GPU by hand.
+        this.texture.needsUpdate = true;
+        done();
+      };
+      v.addEventListener("seeked", finish, { once: true });
+      // Seeking to where the video already is may not fire "seeked"; and never leave you on a black screen.
+      if (Math.abs(v.currentTime - t) < 0.01) setTimeout(finish, 0);
+      setTimeout(finish, 6000);
       v.currentTime = t;
     };
     if (v.src !== url) {
@@ -113,13 +116,29 @@ class WalkPlayer {
     this.goal = t;
     v.playbackRate = 1.75;
     v.play().catch(failed);
+    // Over a slow connection the video can stall while it buffers, which would leave you mid-step with no
+    // arrows. If it stops making progress, give up playing and jump straight to the stop instead.
+    let last = v.currentTime;
+    let lastMoved = performance.now();
     const check = () => {
       if (this.goal !== t) return;
       if (v.currentTime >= t || v.ended) {
         v.pause();
         this.goal = null;
         done();
-      } else requestAnimationFrame(check);
+        return;
+      }
+      const now = performance.now();
+      if (v.currentTime !== last) {
+        last = v.currentTime;
+        lastMoved = now;
+      } else if (now - lastMoved > 1500) {
+        v.pause();
+        this.goal = null;
+        failed();
+        return;
+      }
+      requestAnimationFrame(check);
     };
     requestAnimationFrame(check);
   }
