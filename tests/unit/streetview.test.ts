@@ -103,6 +103,8 @@ describe("street view walks", () => {
     expect(s?.walk.id).toBe("ras-2");
     expect(floorsWithWalks(walks, "RAS")).toEqual([0, 1, 2, 4, 5]);
     expect(floorsWithWalks(walks, "RAQS")).toEqual([0, 2, 3, 4, 5]);
+    expect(floorsWithWalks(walks, "RIZQ")).toEqual([0, 3]);
+    expect(nearestStop(stops, { x: 30, z: 9 }, "RIZQ", 0)?.walk.id).toBe("rizq-g");
   });
 
   it("turns the picture so that walking ahead points at the next stop", () => {
