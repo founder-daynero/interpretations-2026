@@ -183,7 +183,7 @@ insert into public.media_zones (id, name, building_id, why, pano_url, pano_kind,
 on conflict (id) do nothing;
 
 insert into public.settings (id, data) values
-  (true, '{"metresPerUnit":1,"walkMetresPerMinute":50,"minutesPerFloor":1.5,"visitMinutes":15,"opensAt":"10:30","closesAt":"18:00","timeZone":"Asia/Kolkata","minMinutesGateToBadge":3,"minSecondsBetweenBadges":60,"fairnessLambda":1.5}'::jsonb)
+  (true, '{"metresPerUnit":2,"walkMetresPerMinute":50,"minutesPerFloor":1.5,"visitMinutes":15,"opensAt":"10:30","closesAt":"18:00","timeZone":"Asia/Kolkata","minMinutesGateToBadge":3,"minSecondsBetweenBadges":60,"fairnessLambda":1.5}'::jsonb)
 on conflict (id) do nothing;
 
 -- Sample events (only inserted into an empty events table).
