@@ -159,6 +159,12 @@ describe("street view walks", () => {
       ).toBeGreaterThanOrEqual(s.walk.id === "court-1" && s.index === 0 ? 1 : 2);
   });
 
+  it("walks straight to the RTA doorway from the Rooh-RANG corner, and back", () => {
+    const from = (id: string) => linksFrom(stops.find((s) => s.id === id)!, stops);
+    expect(from("court-3:0").find((l) => l.label === "To RTA")?.to.id).toBe("court-4:7");
+    expect(from("court-4:7").find((l) => l.label === "To Rooh and RANG")?.to.walk.id).toMatch(/court-[23]/);
+  });
+
   describe("routes to a project", () => {
     const graph = routeGraph(stops);
     const summary = (from: string, buildingId: string, floor: number) => {

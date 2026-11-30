@@ -133,7 +133,8 @@ export interface DoorSide {
   t: number;
   at: number;
 }
-export const DOORS: { a: DoorSide; b: DoorSide; label?: string }[] = [
+/** `label` names the move from `a`; `labelBack` the move from `b` (both default to the same label). */
+export const DOORS: { a: DoorSide; b: DoorSide; label?: string; labelBack?: string }[] = [
   // The RAS-RAQS ground-floor common area. RAQS ground starts at the foot of the mural staircase
   // (courtyard to the left, the hall towards RAS and the rainbow mural to the right); RAS ground
   // passes the rainbow mural at 1:31 (courtyard ahead-right, RAQS's mural staircase to the right);
@@ -155,6 +156,21 @@ export const DOORS: { a: DoorSide; b: DoorSide; label?: string }[] = [
   // RIZQ, from Sidd's marked-up still and the Rizq entrance clip: at 1:18 the courtyard walk passes the
   // path along RIZQ's terracotta wall; the clip walks that path (0:15) into the ground-floor passage.
   { a: { walk: "court-1", t: 78.5, at: 0.855 }, b: { walk: "rizq-g", t: 15.25, at: 0.65 } },
+  // From Sidd's marked-up still: by the Rooh-RANG corner (courtyard 3:15, part 2 ends and part 3 starts
+  // here) the dirt path between the lamp post and the notice board leads straight to the RTA doorway
+  // (5:29). Arriving, you face the doorway; from there the way back points away from it.
+  {
+    a: { walk: "court-3", t: 0, at: 0.64 },
+    b: { walk: "court-4", t: 33.7, at: 0.15 },
+    label: "To RTA",
+    labelBack: "To Rooh and RANG",
+  },
+  {
+    a: { walk: "court-2", t: 97.9, at: 0.64 },
+    b: { walk: "court-4", t: 33.7, at: 0.15 },
+    label: "To RTA",
+    labelBack: "To Rooh and RANG",
+  },
 ];
 
 /**
@@ -331,8 +347,8 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
         const pz = anchor.z + Math.sin(b) * ENTRANCE_RANGE;
         bearing = Math.atan2(pz - stop.z, px - stop.x);
       }
-      const label =
-        door.label ?? (to.walk.buildingId === OUTDOORS ? "Out to the courtyard" : `Enter ${to.walk.buildingId}`);
+      const named = mine === door.b ? (door.labelBack ?? door.label) : door.label;
+      const label = named ?? (to.walk.buildingId === OUTDOORS ? "Out to the courtyard" : `Enter ${to.walk.buildingId}`);
       if (links.some((l) => l.label === label)) continue;
       links.push({ to, kind: "across", label, bearing, face: bearingInFrame(to, other.at) + Math.PI });
     }
