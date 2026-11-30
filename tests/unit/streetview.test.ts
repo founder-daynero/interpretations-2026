@@ -30,7 +30,10 @@ describe("street view walks", () => {
   });
 
   it("joins RAS and RAQS on the 4th floor, both ways", () => {
-    for (const [from, to] of [["ras-4", "RAQS"], ["raqs-4", "RAS"]]) {
+    for (const [from, to] of [
+      ["ras-4", "RAQS"],
+      ["raqs-4", "RAS"],
+    ]) {
       const hops = stops
         .filter((s) => s.walk.id === from)
         .flatMap((s) => linksFrom(s, stops))
