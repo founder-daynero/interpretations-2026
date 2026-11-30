@@ -79,7 +79,7 @@ export function Onboarding() {
             <Logo tone="dark" className="mt-4 w-[min(420px,82vw)]" priority />
             <p className="eyebrow text-yellow">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
             <h1 className="text-[clamp(44px,9vw,96px)]">
-              Welcome to <span className="mt-1 inline-block bg-yellow px-2 pt-1 text-fixed-ink">Interpretations</span>
+              Welcome to <span className="highlight">Interpretations</span>
             </h1>
             <p className="max-w-[44ch] text-[19px]">
               {c.projects.length} projects are showing work across the campus. Seeing them all takes a whole day, so
@@ -133,7 +133,7 @@ function Result({ onStart, onAgain }: { onStart: () => void; onAgain: () => void
   return (
     <>
       <h1 className="text-[clamp(44px,9vw,96px)]">
-        Your <span className="mt-1 inline-block bg-yellow px-2 pt-1 text-fixed-ink">seven stops</span>
+        Your <span className="highlight">seven stops</span>
       </h1>
       <p className="max-w-[52ch] text-lg">
         Starting from the {gate?.name ?? "entrance"}, about {hours} hours at an easy pace, finishing around{" "}
@@ -238,7 +238,7 @@ function Intro({ onStart }: { onStart: () => void }) {
       <h1 className="text-[clamp(44px,11vw,88px)] leading-[0.92]">
         Collect {n} mascots.
         <br />
-        <span className="mt-1 inline-block bg-yellow px-2 pt-1 text-fixed-ink">Fill your scrapbook.</span>
+        <span className="highlight">Fill your scrapbook.</span>
       </h1>
       <Steps
         items={[
@@ -255,8 +255,9 @@ function Intro({ onStart }: { onStart: () => void }) {
 }
 
 /**
- * Second screen: which gate the visitor came in through, so the route starts there. Scanning the
- * gate's QR code or NFC tag sets this already; picking here is the manual way.
+ * Checks the gate the visitor came in through, so the route starts there. Each gate's QR code or
+ * NFC tag (/g/<gate>) sets it already, so this screen just asks "right?". If it's wrong, or the
+ * visitor opened the site without scanning, they pick their gate from the list.
  */
 function Entrance({
   gates,
@@ -269,6 +270,10 @@ function Entrance({
   onPick: (id: string) => void;
   onNext: () => void;
 }) {
+  const detected = gates.find((g) => g.id === gate);
+  // Remembered so the list stays open after a pick, instead of jumping back to "right?".
+  const [choosing, setChoosing] = useState(!detected);
+
   return (
     <>
       <PanelTop />
@@ -281,47 +286,75 @@ function Entrance({
           </svg>
         </span>
       </div>
-      <p className="eyebrow text-yellow">One quick question</p>
-      <h1 className="text-[clamp(44px,11vw,88px)] leading-[0.92]">
-        Where did you
-        <br />
-        <span className="mt-1 inline-block bg-yellow px-2 pt-1 text-fixed-ink">come in?</span>
-      </h1>
-      <p className="max-w-[44ch] text-white/80">
-        Your route starts from that gate. Scanning the QR code at the gate picks it for you.
-      </p>
-      <div role="radiogroup" aria-label="You came in through" className="border-t border-white/25">
-        {gates.map((g, i) => {
-          const on = g.id === gate;
-          return (
+      <p className="eyebrow text-yellow">Quick check</p>
+      {detected && !choosing ? (
+        <>
+          <h1 className="text-[clamp(44px,11vw,88px)]">
+            You came in at
+            <br />
+            <span className="highlight">{detected.name}</span>
+          </h1>
+          <p className="max-w-[44ch] text-[19px]">Right? Your route will start from here.</p>
+          <button autoFocus className={bigBtn} onClick={onNext}>
+            Yes, that&apos;s right {arrow}
+          </button>
+          <button
+            className="min-h-12 border-2 border-white px-5 font-condensed text-[17px] font-semibold tracking-[0.05em] text-white uppercase"
+            onClick={() => setChoosing(true)}
+          >
+            No, I came in another way
+          </button>
+        </>
+      ) : (
+        <>
+          <h1 className="text-[clamp(44px,11vw,88px)]">
+            Which gate did
+            <br />
+            <span className="highlight">you use</span>
+          </h1>
+          <p className="max-w-[44ch] text-white/80">
+            Tap the one you came in through and your route will start from there.
+          </p>
+          <div role="radiogroup" aria-label="You came in through" className="border-t border-white/25">
+            {gates.map((g, i) => {
+              const on = g.id === gate;
+              return (
+                <button
+                  key={g.id}
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => onPick(g.id)}
+                  className={`flex min-h-14 w-full items-center gap-4 border-b border-white/25 px-2 text-left ${on ? "bg-yellow text-fixed-ink" : ""}`}
+                >
+                  <span className={`font-display text-lg ${on ? "" : "text-yellow"}`}>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <b className="flex-1 font-condensed text-[19px] font-semibold uppercase">{g.name}</b>
+                  {on && (
+                    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={3}>
+                      <path d="m5 12 5 5 9-10" />
+                    </svg>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <button className={bigBtn} disabled={!gate} onClick={onNext}>
+            Continue {arrow}
+          </button>
+          {!gate && (
             <button
-              key={g.id}
-              role="radio"
-              aria-checked={on}
-              onClick={() => onPick(g.id)}
-              className={`flex min-h-14 w-full items-center gap-4 border-b border-white/25 px-2 text-left ${on ? "bg-yellow text-fixed-ink" : ""}`}
+              className="self-center text-sm text-white/80 underline"
+              onClick={() => {
+                if (gates[0]) onPick(gates[0].id);
+                onNext();
+              }}
             >
-              <span className={`font-display text-lg ${on ? "" : "text-yellow"}`}>
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <b className="flex-1 font-condensed text-[19px] font-semibold uppercase">{g.name}</b>
-              {on && <span className="eyebrow">Your gate</span>}
+              Not sure? Start from the {gates[0]?.name ?? "main gate"}
             </button>
-          );
-        })}
-      </div>
-      <button className={bigBtn} disabled={!gate} onClick={onNext}>
-        Continue {arrow}
-      </button>
-      <button
-        className="self-center text-sm text-white/80 underline"
-        onClick={() => {
-          if (!gate && gates[0]) onPick(gates[0].id);
-          onNext();
-        }}
-      >
-        Not sure? Start from the {gates[0]?.name ?? "main gate"}
-      </button>
+          )}
+        </>
+      )}
     </>
   );
 }

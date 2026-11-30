@@ -60,7 +60,7 @@ export function LiveView() {
       <h1 className="mt-1 text-[clamp(48px,12vw,84px)] leading-[0.92]">
         Happening
         <br />
-        <span className="mt-1 inline-block bg-yellow px-2 pt-1 text-fixed-ink">around you.</span>
+        <span className="highlight">around you.</span>
       </h1>
       <p className="mt-3 text-muted">Talks, walks, games and moments that won&apos;t happen twice.</p>
 

@@ -18,9 +18,9 @@ test("a gate link starts onboarding and builds a 7-stop journey", async ({ page 
   await expect(page.getByRole("heading", { name: /Collect 35 mascots/ })).toBeVisible();
   await page.getByRole("button", { name: "Start my journey" }).click();
 
-  // The scanned gate is already picked.
-  await expect(page.getByRole("radio", { name: /RIZQ/ })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "Continue" }).click();
+  // The scanned gate is already picked, so this is just a check.
+  await expect(page.getByRole("heading", { name: "You came in at RIZQ side entrance" })).toBeVisible();
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
 
   await expect(page.getByText("something special lands in your inbox")).toBeVisible();
   await page.getByLabel("Your email").fill("Visitor@Example.com ");
