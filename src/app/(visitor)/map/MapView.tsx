@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { CampusMap2D } from "@/components/CampusMap2D";
-import { MediaViewer } from "@/components/map3d/MediaViewer";
+import dynamic from "next/dynamic";
 import { LazyCampusScene as CampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
 import type { Focus } from "@/components/map3d/CampusScene";
 import { Button } from "@/components/ui";
@@ -11,6 +11,12 @@ import { projectPosition } from "@/lib/domain/campus";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
+import { buildStops, buildWalks, floorsWithWalks, nearestStop, type Stop } from "@/lib/streetview/walks";
+
+const StreetView = dynamic(() => import("@/components/streetview/StreetView"), { ssr: false });
+
+const FLOORS = [5, 4, 3, 2, 1, 0];
+const floorShort = (f: number) => (f === 0 ? "G" : String(f));
 
 export function MapView() {
   return (
@@ -35,7 +41,16 @@ function MapInner() {
   const mode = modeChoice ?? (hasWebgl === null ? null : hasWebgl && ready3d ? "3d" : "2d");
   // Your route only by default: the other projects are one tap away.
   const [showAll, setShowAll] = useState(false);
-  const [zone, setZone] = useState<string | null>(null);
+  const walks = useMemo(
+    () => buildWalks(c.buildings, c.settings.metresPerUnit),
+    [c.buildings, c.settings.metresPerUnit],
+  );
+  const walkStops = useMemo(() => buildStops(walks), [walks]);
+  // Whole buildings first; pick a floor to cut them open.
+  const [floor, setFloor] = useState<number | null>(null);
+  // Street view: where you stand, and the project it guides you to.
+  const [street, setStreet] = useState<Stop | null>(null);
+  const [guideTo, setGuideTo] = useState<string | null | undefined>(undefined);
 
   // ?to=p12 focuses a project, e.g. from "Walk me there".
   const to = params.get("to");
@@ -60,8 +75,20 @@ function MapInner() {
 
   const selected = building ? c.buildings.find((b) => b.id === building) : undefined;
   const inside = selected ? c.projects.filter((p) => p.buildingId === selected.id) : [];
-  const openZone = zone ? c.zones.find((z) => z.id === zone) : undefined;
+  const selectedFloors = selected ? floorsWithWalks(walks, selected.id) : [];
   const next = stops[0];
+  // Guide to the project you asked for, else your next stop.
+  const guideId = guideTo === undefined ? (target?.id ?? (next?.kind === "project" ? next.id : null)) : guideTo;
+  const guide = guideId ? (c.byId.get(guideId) ?? null) : null;
+  /** Open street view: in a building if given, else at the footage nearest to you (or to where you are going). */
+  const openStreet = (buildingId?: string, f?: number) => {
+    const towards = buildingId ? c.buildings.find((b) => b.id === buildingId) : undefined;
+    const s =
+      (towards && (nearestStop(walkStops, from, towards.id, f) ?? nearestStop(walkStops, from, towards.id))) ||
+      nearestStop(walkStops, from, undefined, from.floor) ||
+      nearestStop(walkStops, from);
+    if (s) setStreet(s);
+  };
 
   const select =
     "min-h-11 min-w-0 flex-1 rounded-control border-2 border-ink bg-bg px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] text-ink uppercase";
@@ -79,12 +106,14 @@ function MapInner() {
               from={from}
               collected={s.collected}
               showAll={showAll}
-              showFloors
+              floor={floor}
+              walks={walks}
+              walkStops={walkStops}
+              onSelectStop={setStreet}
               focus={focus}
               selectedBuilding={building}
               onSelectBuilding={(id) => setBuilding(id || null)}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
-              onSelectZone={setZone}
             />
           </div>
         ) : mode === "2d" ? (
@@ -131,6 +160,33 @@ function MapInner() {
             </div>
           )}
         </div>
+        {mode === "3d" && (
+          <div
+            role="group"
+            aria-label="Floor"
+            className="absolute top-16 right-3 flex flex-col overflow-hidden rounded-control border-2 border-white bg-black font-display text-lg"
+          >
+            <button
+              aria-pressed={floor === null}
+              aria-label="Whole buildings"
+              onClick={() => setFloor(null)}
+              className={`h-10 w-10 font-condensed text-[13px] font-bold tracking-[0.04em] uppercase ${floor === null ? "bg-yellow text-fixed-ink" : "text-white"}`}
+            >
+              All
+            </button>
+            {FLOORS.map((f) => (
+              <button
+                key={f}
+                aria-pressed={floor === f}
+                aria-label={f === 0 ? "Ground floor" : `Floor ${f}`}
+                onClick={() => setFloor(f)}
+                className={`size-10 ${floor === f ? "bg-yellow text-fixed-ink" : "text-white"}`}
+              >
+                {floorShort(f)}
+              </button>
+            ))}
+          </div>
+        )}
         {mode === "3d" && !selected && (
           <div className="absolute right-3 bottom-12 flex flex-col items-end gap-2">
             <MapButton label="Whole campus" onClick={() => flyTo(0, 0, 90)}>
@@ -162,7 +218,10 @@ function MapInner() {
             </i>
             Your stops
           </li>
-          <li>Tap a building to look inside</li>
+          <li className="flex items-center gap-1.5">
+            <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view spot
+          </li>
+          <li>Tap a building or a spot</li>
         </ul>
         {selected && (
           <div className="absolute bottom-3 left-3 z-10 w-[min(360px,calc(100%-24px))] rounded-card border-2 border-ink bg-bg p-4 shadow-[6px_6px_0_#fbed21]">
@@ -190,6 +249,17 @@ function MapInner() {
                 }}
               >
                 I&apos;m in this building
+              </Button>
+            )}
+            {selectedFloors.length > 0 && (
+              <Button
+                className="mt-2 min-h-10 w-full"
+                onClick={() => {
+                  openStreet(selected.id, floor !== null && selectedFloors.includes(floor) ? floor : undefined);
+                  setBuilding(null);
+                }}
+              >
+                Street view inside ({selectedFloors.map((f) => floorShort(f)).join(", ")})
               </Button>
             )}
             <ul className="mt-2 max-h-48 overflow-auto">
@@ -224,19 +294,13 @@ function MapInner() {
             </option>
           ))}
         </select>
-        <select
-          aria-label="Open a 360° walk-through"
-          className={select}
-          value=""
-          onChange={(e) => e.target.value && setZone(e.target.value)}
+        <button
+          onClick={() => openStreet(guide?.buildingId)}
+          className="min-h-11 min-w-0 flex-1 rounded-control border-2 border-fixed-ink bg-yellow px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] text-fixed-ink uppercase"
+          disabled={walkStops.length === 0}
         >
-          <option value="">360° tours</option>
-          {c.zones.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.name}
-            </option>
-          ))}
-        </select>
+          Street view
+        </button>
         <button
           aria-pressed={showAll}
           onClick={() => setShowAll((v) => !v)}
@@ -245,7 +309,17 @@ function MapInner() {
           All {c.projects.length}
         </button>
       </div>
-      {openZone && <MediaViewer zone={openZone} onClose={() => setZone(null)} />}
+      {street && (
+        <StreetView
+          catalog={c}
+          walks={walks}
+          stops={walkStops}
+          start={street}
+          target={guide}
+          onTarget={setGuideTo}
+          onClose={() => setStreet(null)}
+        />
+      )}
     </div>
   );
 }

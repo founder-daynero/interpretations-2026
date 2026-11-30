@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { BUILDINGS } from "@/lib/domain/seed";
+import { buildStops, buildWalks, floorsWithWalks, headingOffset, linksFrom, nearestStop } from "@/lib/streetview/walks";
+
+const walks = buildWalks(BUILDINGS, 2);
+const stops = buildStops(walks);
+
+describe("street view walks", () => {
+  it("has a stop every few metres on every walk", () => {
+    expect(walks.length).toBe(14);
+    for (const w of walks) {
+      expect(w.stops.length).toBeGreaterThan(3);
+      expect(w.x.length).toBe(w.r.length);
+    }
+  });
+
+  it("keeps each whole-floor walk on its building", () => {
+    for (const s of stops.filter((x) => x.walk.floorTo === undefined && !x.walk.id.endsWith("-ras"))) {
+      const b = BUILDINGS.find((x) => x.id === s.walk.buildingId)!;
+      // Within the footprint's bounding circle, with a little slack for drift.
+      expect(Math.hypot(s.x - b.x, s.z - b.z)).toBeLessThan(Math.hypot(b.w, b.d) / 2 + 2);
+    }
+  });
+
+  it("links each stop forward and back along its walk", () => {
+    const s = stops.find((x) => x.walk.id === "ras-g" && x.index === 3)!;
+    const kinds = linksFrom(s, stops).map((l) => l.kind);
+    expect(kinds).toContain("forward");
+    expect(kinds).toContain("back");
+  });
+
+  it("joins RAS and RAQS on the 4th floor, both ways", () => {
+    for (const [from, to] of [
+      ["ras-4", "RAQS"],
+      ["raqs-4", "RAS"],
+    ]) {
+      const hops = stops
+        .filter((s) => s.walk.id === from)
+        .flatMap((s) => linksFrom(s, stops))
+        .filter((l) => l.to.walk.buildingId === to);
+      expect(hops).toHaveLength(1);
+      expect(hops[0].to.floor).toBe(4);
+    }
+  });
+
+  it("finds the nearest footage on a floor, and lists floors with footage", () => {
+    const s = nearestStop(stops, { x: 12, z: -9 }, "RAS", 2);
+    expect(s?.walk.id).toBe("ras-2");
+    expect(floorsWithWalks(walks, "RAS")).toEqual([0, 1, 2, 4, 5]);
+    expect(floorsWithWalks(walks, "RAQS")).toEqual([0, 2, 3, 4, 5]);
+  });
+
+  it("turns the picture so that walking ahead points at the next stop", () => {
+    // At a stop, the next stop's bearing minus the heading offset gives a direction in the picture;
+    // it should be stable along a straight stretch (no wild jumps from one stop to the next).
+    const w = walks.find((x) => x.id === "ras-1")!;
+    const own = stops.filter((x) => x.walk === w);
+    let jumps = 0;
+    for (let i = 1; i < own.length - 1; i++) {
+      const a = Math.atan2(own[i + 1].z - own[i].z, own[i + 1].x - own[i].x) - headingOffset(w, own[i].t);
+      const b = Math.atan2(own[i].z - own[i - 1].z, own[i].x - own[i - 1].x) - headingOffset(w, own[i - 1].t);
+      if (Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 1.6) jumps++;
+    }
+    expect(jumps).toBeLessThan(own.length / 4);
+  });
+});

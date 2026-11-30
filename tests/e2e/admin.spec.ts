@@ -23,7 +23,7 @@ test("saving in demo mode explains why nothing changed", async ({ page }) => {
 
 test("campus settings and projects pages render", async ({ page }) => {
   await page.goto("/admin/campus");
-  await expect(page.getByLabel("Metres per plan unit")).toHaveValue("1");
+  await expect(page.getByLabel("Metres per plan unit")).toHaveValue("2");
   await page.goto("/admin/projects");
   await expect(page.getByText("35 of 35 rooms are still unconfirmed")).toBeVisible();
 });

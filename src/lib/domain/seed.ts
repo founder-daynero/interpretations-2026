@@ -529,7 +529,8 @@ export const ZONES: MediaZone[] = [
 ];
 
 export const SETTINGS: Settings = {
-  metresPerUnit: 1,
+  // Sidd, 30 Nov: the courtyard's long side (RANG to RIZQ) is 90 m, which is 45 plan units.
+  metresPerUnit: 2,
   walkMetresPerMinute: 50,
   minutesPerFloor: 1.5,
   visitMinutes: 15,

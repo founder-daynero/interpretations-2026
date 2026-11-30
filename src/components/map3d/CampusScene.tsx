@@ -2,11 +2,14 @@
 /**
  * Low-poly 3D model of the campus, built from the same plan coordinates as the routing model:
  * buildings around the courtyard, gates, the visitor's route, numbered stops and a you-are-here ring.
- * Media zones (confusing areas) show a 360° marker that opens the walk-through.
  *
- * The look follows the courtyard photo: terracotta-tiled ground floors with white upper floors and
- * balcony bands (drawn see-through so ground-floor pins stay visible, and hideable), green lawns,
- * stone paving, black lamp posts and young round-canopy trees.
+ * The look follows the courtyard photo and the walk footage: terracotta-tiled ground floors, white
+ * upper floors with dark window bands and balcony slabs, green lawns, stone paving, lamp posts and
+ * young round-canopy trees, on the brand's black map plate.
+ *
+ * Floors: pick one and every block is cut away just above it, like a doll's house, so you see that
+ * floor's plate with its street-view walks (dotted lines; tap a dot to stand there) and its
+ * projects. With no floor picked the blocks are drawn whole.
  */
 import { Html, Line, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -15,6 +18,7 @@ import * as THREE from "three";
 import { projectPosition } from "@/lib/domain/campus";
 import { COURTYARD, LANDMARKS } from "@/lib/domain/seed";
 import { GROUND_HEIGHT, LAMPS, LAWNS, STOREY_HEIGHT, UPPER_STOREYS, plantTrees } from "./scenery";
+import { positionAt, type Stop, type Walk } from "@/lib/streetview/walks";
 import type { Building, Point } from "@/lib/domain/types";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import type { Here } from "@/lib/visitor/hooks";
@@ -45,6 +49,7 @@ interface Palette {
   floor: string;
   upper: string;
   upperEdge: string;
+  window: string;
   tree: string;
   trunk: string;
   lamp: string;
@@ -68,10 +73,12 @@ function readPalette(): Palette {
     court: "#262626",
     paving: "#363636",
     lawn: "#1c3a30",
-    terra: "#f4f4f4",
-    floor: "#ffffff",
-    upper: "#ffffff",
-    upperEdge: "#e52e82",
+    // Terracotta tiles on the ground floors, white render above, as in the photos.
+    terra: "#b8613f",
+    floor: "#d9d4cc",
+    upper: "#f2f0ec",
+    upperEdge: "#3a3a3a",
+    window: "#2b3138",
     tree: "#278d73",
     trunk: "#4a3a2c",
     lamp: "#8a8a8a",
@@ -85,45 +92,101 @@ function readPalette(): Palette {
   };
 }
 
+/** Height of the top of floor `f`'s slab: ground is 0, floor 1 sits on the ground floor, and so on. */
+export const floorY = (f: number) => (f === 0 ? 0 : GROUND_HEIGHT + (f - 1) * STOREY_HEIGHT) + 0.3;
+
+/** One storey of a block: tiled ground floor or white render above, a dark window band and a balcony slab. */
+function Storey({ b, k, pal }: { b: Building; k: number; pal: Palette }) {
+  const h = k === 0 ? GROUND_HEIGHT : STOREY_HEIGHT;
+  const y0 = k === 0 ? 0 : GROUND_HEIGHT + (k - 1) * STOREY_HEIGHT;
+  return (
+    <group position={[0, y0, 0]}>
+      <mesh position={[0, h / 2, 0]} raycast={() => null}>
+        <boxGeometry args={[b.w, h, b.d]} />
+        <meshStandardMaterial color={k === 0 ? pal.terra : pal.upper} roughness={0.85} />
+      </mesh>
+      <mesh position={[0, h * 0.55, 0]} raycast={() => null}>
+        <boxGeometry args={[b.w + 0.06, h * 0.36, b.d + 0.06]} />
+        <meshStandardMaterial color={pal.window} roughness={0.4} />
+      </mesh>
+      {k > 0 && (
+        <mesh position={[0, 0.09, 0]} raycast={() => null}>
+          <boxGeometry args={[b.w + 0.9, 0.18, b.d + 0.9]} />
+          <meshStandardMaterial color={pal.upper} roughness={0.9} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
 function BuildingBlock({
   b,
   pal,
   selected,
-  showFloors,
+  floor,
   onSelect,
 }: {
   b: Building;
   pal: Palette;
   selected: boolean;
-  showFloors: boolean;
+  /** Cut the block away above this floor; null draws it whole. */
+  floor: number | null;
   onSelect: () => void;
 }) {
   const [hover, setHover] = useState(false);
-  const wall = 0.35;
-  const walls: [number, number, number, number][] = [
-    [b.w, wall, 0, b.d / 2],
-    [b.w, wall, 0, -b.d / 2],
-    [wall, b.d, b.w / 2, 0],
-    [wall, b.d, -b.w / 2, 0],
-  ];
-  const bands = useMemo(
-    () =>
-      Array.from({ length: UPPER_STOREYS + 1 }, (_, k) => {
-        // Balconies stick out a little on the middle floors.
-        const o = k > 0 && k < UPPER_STOREYS ? 0.7 : 0;
-        return {
-          y: GROUND_HEIGHT + k * STOREY_HEIGHT,
-          geo: new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w + o, 0.01, b.d + o)),
-        };
-      }),
+  const storeys = 1 + b.upperFloors;
+  const full = GROUND_HEIGHT + b.upperFloors * STOREY_HEIGHT;
+  const cut = floor === null ? storeys : Math.min(floor, storeys - 1);
+  const plate = floor === null ? null : floorY(cut);
+  const outline = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w, full, b.d)), [b.w, b.d, full]);
+  // Each block's roof is edged in pink, so joined blocks (ROOH and RAAH, RAQS and RAS) read as two.
+  const roofEdge = useMemo(
+    () => new THREE.EdgesGeometry(new THREE.PlaneGeometry(b.w - 0.3, b.d - 0.3).rotateX(-Math.PI / 2)),
     [b.w, b.d],
   );
-  const top = showFloors ? GROUND_HEIGHT + UPPER_HEIGHT : GROUND_HEIGHT;
   const lit = selected || hover;
+  const wall = 0.3;
+  const low = 1.1;
+  const top = plate === null ? full : plate + low;
   return (
     <group position={[b.x, 0, b.z]} rotation={[0, b.rotation, 0]}>
+      {Array.from({ length: cut }, (_, k) => (
+        <Storey key={k} b={b} k={k} pal={pal} />
+      ))}
+      {plate !== null && (
+        <>
+          {/* The floor you picked: its plate, and walls cut off at waist height. */}
+          <mesh position={[0, plate - 0.15, 0]} raycast={() => null}>
+            <boxGeometry args={[b.w, 0.3, b.d]} />
+            <meshStandardMaterial color={pal.floor} roughness={0.95} />
+          </mesh>
+          {(
+            [
+              [b.w, wall, 0, b.d / 2 - wall / 2],
+              [b.w, wall, 0, -b.d / 2 + wall / 2],
+              [wall, b.d, b.w / 2 - wall / 2, 0],
+              [wall, b.d, -b.w / 2 + wall / 2, 0],
+            ] as const
+          ).map(([w, d, x, z], i) => (
+            <mesh key={i} position={[x, plate + low / 2, z]} raycast={() => null}>
+              <boxGeometry args={[w, low, d]} />
+              <meshStandardMaterial color={cut === 0 ? pal.terra : pal.upper} roughness={0.85} />
+            </mesh>
+          ))}
+          {/* The floors above, as see-through glass, so the block still reads as a whole building. */}
+          <mesh position={[0, (plate + low + full) / 2, 0]} raycast={() => null}>
+            <boxGeometry args={[b.w, full - plate - low, b.d]} />
+            <meshStandardMaterial color={pal.upper} transparent opacity={0.16} depthWrite={false} />
+          </mesh>
+          <lineSegments geometry={outline} position={[0, full / 2, 0]} raycast={() => null}>
+            <lineBasicMaterial color="#9a9a9a" transparent opacity={0.6} />
+          </lineSegments>
+        </>
+      )}
+      {/* Tap target over the whole footprint. */}
       <mesh
-        position={[0, 0.15, 0]}
+        position={[0, (plate ?? full) + 0.05, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelect();
@@ -134,52 +197,73 @@ function BuildingBlock({
         }}
         onPointerOut={() => setHover(false)}
       >
-        <boxGeometry args={[b.w, 0.3, b.d]} />
-        <meshStandardMaterial color={lit ? pal.blue : pal.floor} roughness={0.9} transparent opacity={lit ? 0.35 : 1} />
+        <planeGeometry args={[b.w, b.d]} />
+        <meshBasicMaterial color={pal.blue} transparent opacity={lit ? 0.28 : 0} depthWrite={false} />
       </mesh>
-      {walls.map(([w, d, x, z], i) => (
-        <mesh key={i} position={[x, GROUND_HEIGHT / 2, z]} raycast={() => null}>
-          <boxGeometry args={[w, GROUND_HEIGHT, d]} />
-          <meshStandardMaterial color={pal.terra} roughness={0.8} />
-        </mesh>
-      ))}
-      {showFloors && (
-        <group>
-          <mesh position={[0, GROUND_HEIGHT + UPPER_HEIGHT / 2, 0]} raycast={() => null}>
-            <boxGeometry args={[b.w, UPPER_HEIGHT, b.d]} />
-            <meshStandardMaterial
-              color={pal.upper}
-              transparent
-              opacity={pal.dark ? 0.3 : lit ? 0.35 : 0.55}
-              depthWrite={false}
-              roughness={0.9}
-            />
-          </mesh>
-          {bands.map((band) => (
-            <lineSegments key={band.y} geometry={band.geo} position={[0, band.y, 0]}>
-              <lineBasicMaterial color={pal.upperEdge} transparent opacity={0.75} />
-            </lineSegments>
-          ))}
-          {(
-            [
-              [b.w / 2, b.d / 2],
-              [-b.w / 2, b.d / 2],
-              [b.w / 2, -b.d / 2],
-              [-b.w / 2, -b.d / 2],
-            ] as const
-          ).map(([x, z]) => (
-            <mesh key={`${x},${z}`} position={[x, GROUND_HEIGHT + UPPER_HEIGHT / 2, z]} raycast={() => null}>
-              <boxGeometry args={[0.3, UPPER_HEIGHT, 0.3]} />
-              <meshStandardMaterial color={pal.upper} />
-            </mesh>
-          ))}
-        </group>
+      {plate === null && !lit && (
+        <lineSegments geometry={roofEdge} position={[0, full + 0.02, 0]} raycast={() => null}>
+          <lineBasicMaterial color={pal.blue} />
+        </lineSegments>
+      )}
+      {lit && (
+        <lineSegments geometry={outline} position={[0, full / 2, 0]} raycast={() => null}>
+          <lineBasicMaterial color={pal.blue} />
+        </lineSegments>
       )}
       <Html position={[0, top + 2.2, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
         <span className="border-2 border-[#e52e82] bg-white px-1.5 py-0.5 font-display text-sm whitespace-nowrap text-fixed-ink">
           {b.name}
         </span>
       </Html>
+    </group>
+  );
+}
+
+/** Street-view walks on the picked floor: a dotted line per walk, and a dot at each stop to stand on. */
+function WalkPaths({
+  walks,
+  stops,
+  floor,
+  onSelectStop,
+}: {
+  walks: Walk[];
+  stops: Stop[];
+  floor: number;
+  onSelectStop: (s: Stop) => void;
+}) {
+  const y = floorY(floor) + 0.12;
+  const onFloor = walks.filter((w) => w.floor === floor && w.floorTo === undefined);
+  return (
+    <group>
+      {onFloor.map((w) => (
+        <Line
+          key={w.id}
+          points={Array.from({ length: 40 }, (_, i) => {
+            const p = positionAt(w, (i / 39) * (w.r.length / w.fps));
+            return [p.x, y, p.z] as [number, number, number];
+          })}
+          color="#3bc0ce"
+          lineWidth={2}
+          dashed
+          dashSize={0.6}
+          gapSize={0.4}
+        />
+      ))}
+      {stops
+        .filter((s) => s.floor === floor && s.walk.floorTo === undefined && s.index % 2 === 0)
+        .map((s) => (
+          <mesh
+            key={s.id}
+            position={[s.x, y + 0.1, s.z]}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectStop(s);
+            }}
+          >
+            <cylinderGeometry args={[0.55, 0.55, 0.2, 16]} />
+            <meshBasicMaterial color="#3bc0ce" />
+          </mesh>
+        ))}
     </group>
   );
 }
@@ -242,17 +326,40 @@ function PavedPath({ path, color }: { path: Point[]; color: string }) {
   );
 }
 
-/** Pulls the camera back on narrow (portrait) screens so the whole campus fits. */
-function FitOnMount() {
+/** Starts looking at "you are here" from the south-west, pulled back on narrow (portrait) screens. */
+function FitOnMount({ at }: { at: Point }) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
+  const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null;
   useEffect(() => {
+    if (!controls) return;
     const aspect = size.width / Math.max(1, size.height);
-    const k = aspect < 1.2 ? 1.2 / aspect : 1;
-    camera.position.set(-30 * k, 55 * k, 60 * k);
+    const k = aspect < 1.2 ? 1.25 / aspect : 1;
+    // Halfway between you and the courtyard, so you and the blocks around you are both in view.
+    const tx = at.x * 0.5;
+    const tz = at.z * 0.5;
+    controls.target.set(tx, 0, tz);
+    camera.position.set(tx - 30 * k, 68 * k, tz + 60 * k);
+    controls.update();
     // Only on first mount; later framing is up to the visitor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [controls]);
+  return null;
+}
+
+/** Stops the map being dragged off the campus: the point you orbit stays over the site. */
+function KeepOnCampus() {
+  useFrame(({ controls: raw, camera }) => {
+    const controls = raw as unknown as { target: THREE.Vector3 } | null;
+    if (!controls) return;
+    const t = controls.target;
+    const cx = Math.max(-48, Math.min(48, t.x));
+    const cz = Math.max(-34, Math.min(34, t.z));
+    if (cx !== t.x || cz !== t.z || t.y !== 0) {
+      camera.position.add(new THREE.Vector3(cx - t.x, 0, cz - t.z));
+      t.set(cx, 0, cz);
+    }
+  });
   return null;
 }
 
@@ -299,7 +406,7 @@ function CameraRig({ focus }: { focus: Focus | null }) {
 }
 
 /** The "You are here" marker: a rippling ring on the ground, a pin, and a label that always faces the camera. */
-function YouAreHere({ at, color }: { at: Here; color: string }) {
+function YouAreHere({ at, color, y: base }: { at: Here; color: string; y: number }) {
   const ripple = useRef<THREE.Mesh>(null);
   const still = useMemo(
     () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -314,7 +421,7 @@ function YouAreHere({ at, color }: { at: Here; color: string }) {
   });
   const y = GROUND_HEIGHT + 2.4;
   return (
-    <group position={[at.x, 0.1, at.z]}>
+    <group position={[at.x, base, at.z]}>
       <mesh ref={ripple} rotation={[-Math.PI / 2, 0, 0]} renderOrder={11}>
         <ringGeometry args={[1.4, 2.1, 40]} />
         <meshBasicMaterial color={color} transparent opacity={0.35} depthTest={false} />
@@ -352,17 +459,24 @@ export interface CampusSceneProps {
   from: Here;
   collected: string[];
   showAll: boolean;
-  /** Draw the see-through upper floors. */
-  showFloors: boolean;
+  /** Cut every block away above this floor (0 = ground). Null draws whole blocks. */
+  floor?: number | null;
+  /** Street-view walks, drawn as dotted paths on the picked floor. */
+  walks?: Walk[];
+  walkStops?: Stop[];
+  onSelectStop?: (s: Stop) => void;
   focus: Focus | null;
   selectedBuilding: string | null;
   onSelectBuilding: (id: string) => void;
   onSelectProject: (id: string) => void;
-  onSelectZone: (id: string) => void;
 }
 
 export default function CampusScene(props: CampusSceneProps) {
-  const { catalog: c, stops, legs, from, collected, showAll, showFloors, focus } = props;
+  const { catalog: c, stops, legs, from, collected, showAll, focus } = props;
+  const floor = props.floor ?? null;
+  const roof = GROUND_HEIGHT + UPPER_HEIGHT;
+  // Height things sit at: on the picked floor's plate, or on the roofs when blocks are whole.
+  const level = floor === null ? roof : floorY(floor);
   const trees = useMemo(() => plantTrees(c.buildings), [c.buildings]);
   const [pal, setPal] = useState<Palette | null>(null);
   useEffect(() => {
@@ -418,7 +532,7 @@ export default function CampusScene(props: CampusSceneProps) {
           b={b}
           pal={pal}
           selected={props.selectedBuilding === b.id}
-          showFloors={showFloors}
+          floor={floor}
           onSelect={() => props.onSelectBuilding(b.id)}
         />
       ))}
@@ -450,13 +564,13 @@ export default function CampusScene(props: CampusSceneProps) {
         ))}
       {showAll &&
         c.projects
-          .filter((p) => !pinned.has(p.id))
+          .filter((p) => !pinned.has(p.id) && (floor === null || p.floor === floor))
           .map((p) => {
             const q = projectPosition(p, c);
             return (
               <mesh
                 key={p.id}
-                position={[q.x, GROUND_HEIGHT + 0.6, q.z]}
+                position={[q.x, level + 0.6, q.z]}
                 onClick={(e) => {
                   e.stopPropagation();
                   props.onSelectProject(p.id);
@@ -470,7 +584,9 @@ export default function CampusScene(props: CampusSceneProps) {
       {legs.map((leg, i) => (
         <Line
           key={i}
-          points={leg.map((p) => [p.x, 0.25 + i * 0.01, p.z] as [number, number, number])}
+          points={leg.map(
+            (p) => [p.x, (floor === null ? 0.25 : level + 0.2) + i * 0.01, p.z] as [number, number, number],
+          )}
           color={pal.coral}
           lineWidth={i === 0 ? 6 : 3.5}
           transparent
@@ -480,7 +596,7 @@ export default function CampusScene(props: CampusSceneProps) {
         />
       ))}
       {stops.map((s) => {
-        const y = GROUND_HEIGHT + 1.5;
+        const y = level + 1.5;
         return (
           <group key={s.id} position={[s.x, 0, s.z]}>
             <Line
@@ -505,40 +621,21 @@ export default function CampusScene(props: CampusSceneProps) {
           </group>
         );
       })}
-      {c.zones.map((z) => {
-        const b = c.buildings.find((x) => x.id === z.buildingId);
-        if (!b) return null;
-        return (
-          <Html
-            key={z.id}
-            position={[
-              b.x + b.w / 2 - 1,
-              (showFloors ? GROUND_HEIGHT + UPPER_HEIGHT : GROUND_HEIGHT) + 2.5,
-              b.z - b.d / 2 + 1,
-            ]}
-            center
-            zIndexRange={[20, 10]}
-          >
-            <button
-              className="border-2 border-fixed-ink bg-[#3bc0ce] px-2 py-1 font-condensed text-xs font-bold tracking-[0.05em] whitespace-nowrap text-fixed-ink uppercase"
-              onClick={() => props.onSelectZone(z.id)}
-              aria-label={`360° walk-through: ${z.name}`}
-            >
-              360°
-            </button>
-          </Html>
-        );
-      })}
-      <YouAreHere at={from} color={pal.blue} />
+      {floor !== null && props.walks && props.walkStops && props.onSelectStop && (
+        <WalkPaths walks={props.walks} stops={props.walkStops} floor={floor} onSelectStop={props.onSelectStop} />
+      )}
+      <YouAreHere at={from} color={pal.blue} y={floor !== null && from.floor === floor ? level : 0.1} />
       <OrbitControls
         makeDefault
         enableDamping
-        maxPolarAngle={Math.PI / 2 - 0.02}
-        minDistance={8}
-        maxDistance={150}
-        target={[0, 0, 0]}
+        minPolarAngle={0.3}
+        maxPolarAngle={1.2}
+        minDistance={12}
+        maxDistance={170}
+        screenSpacePanning={false}
       />
-      <FitOnMount />
+      <KeepOnCampus />
+      <FitOnMount at={from} />
       <CameraRig focus={focus} />
     </Canvas>
   );
