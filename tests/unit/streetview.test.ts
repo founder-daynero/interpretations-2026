@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { BUILDINGS } from "@/lib/domain/seed";
-import { buildStops, buildWalks, floorsWithWalks, headingOffset, linksFrom, nearestStop } from "@/lib/streetview/walks";
+import {
+  buildStops,
+  buildWalks,
+  floorsWithWalks,
+  headingOffset,
+  linksFrom,
+  nearestStop,
+  OUTDOORS,
+} from "@/lib/streetview/walks";
 
 const walks = buildWalks(BUILDINGS, 2);
 const stops = buildStops(walks);
 
 describe("street view walks", () => {
   it("has a stop every few metres on every walk", () => {
-    expect(walks.length).toBe(14);
+    expect(walks.length).toBe(19);
     for (const w of walks) {
       expect(w.stops.length).toBeGreaterThan(3);
       expect(w.x.length).toBe(w.r.length);
@@ -15,7 +23,9 @@ describe("street view walks", () => {
   });
 
   it("keeps each whole-floor walk on its building", () => {
-    for (const s of stops.filter((x) => x.walk.floorTo === undefined && !x.walk.id.endsWith("-ras"))) {
+    for (const s of stops.filter(
+      (x) => x.walk.floorTo === undefined && !x.walk.id.endsWith("-ras") && x.walk.buildingId !== OUTDOORS,
+    )) {
       const b = BUILDINGS.find((x) => x.id === s.walk.buildingId)!;
       // Within the footprint's bounding circle, with a little slack for drift.
       expect(Math.hypot(s.x - b.x, s.z - b.z)).toBeLessThan(Math.hypot(b.w, b.d) / 2 + 2);
@@ -40,6 +50,34 @@ describe("street view walks", () => {
         .filter((l) => l.to.walk.buildingId === to);
       expect(hops).toHaveLength(1);
       expect(hops[0].to.floor).toBe(4);
+    }
+  });
+
+  it("carries the split courtyard walk on from part to part, and back", () => {
+    for (const [a, b] of [
+      ["court-1", "court-2"],
+      ["court-2", "court-3"],
+      ["court-3", "court-4"],
+    ]) {
+      const end = stops.filter((s) => s.walk.id === a).at(-1)!;
+      const start = stops.find((s) => s.walk.id === b && s.index === 0)!;
+      expect(linksFrom(end, stops).find((l) => l.kind === "forward")?.to).toBe(start);
+      expect(linksFrom(start, stops).find((l) => l.kind === "back")?.to).toBe(end);
+    }
+  });
+
+  it("joins the courtyard to the Rizq entrance walk and to ground floors", () => {
+    const court = stops.filter((s) => s.walk.buildingId === OUTDOORS);
+    const hops = court.flatMap((s) => linksFrom(s, stops)).filter((l) => l.kind === "across");
+    const to = new Set(hops.map((l) => l.to.walk.id));
+    expect(to).toContain("court-rizq");
+    for (const g of ["ras-g", "raqs-g"]) {
+      const out = stops
+        .filter((s) => s.walk.id === g)
+        .flatMap((s) => linksFrom(s, stops))
+        .filter((l) => l.to.walk.buildingId === OUTDOORS);
+      expect(out).toHaveLength(1);
+      expect(hops.some((l) => l.to.walk.id === g)).toBe(true);
     }
   });
 

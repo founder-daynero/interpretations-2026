@@ -51,6 +51,9 @@ export interface Link {
   label: string;
 }
 
+/** The building id of walks filmed outdoors. They join the buildings through CONNECTIONS. */
+export const OUTDOORS = "COURTYARD";
+
 const rad = (d: number) => (d * Math.PI) / 180;
 
 /** Linear interpolation into a track sampled at `fps`. */
@@ -85,8 +88,9 @@ export function headingOffset(w: Walk, t: number): number {
 function autoPlace(d: WalkData, buildings: Building[], metresPerUnit: number): Placement {
   const b = buildings.find((x) => x.id === d.buildingId);
   const scale = d.scale ?? 1 / metresPerUnit;
-  if (!b) return { x: 0, z: 0, turn: 0, scale };
   const turn = d.turn ?? 0;
+  // Outdoor walks belong to no building: their nudge is measured from the plan's origin.
+  if (!b) return { x: d.dx ?? 0, z: d.dz ?? 0, turn, scale };
   return { x: b.x + (d.dx ?? 0), z: b.z + (d.dz ?? 0), turn, scale };
 }
 
@@ -106,22 +110,28 @@ export function buildStops(walks: Walk[]): Stop[] {
 }
 
 /**
- * Walks in different buildings that join up on the same floor. Each pair is linked at the two
- * stops that come closest to each other, both ways.
+ * Walks in different places that join up on the same floor. Each pair is linked at the two
+ * stops that come closest to each other, both ways. A name matches that walk, or every walk whose
+ * id starts with it and a dash ("court" is every courtyard walk).
  */
 export const CONNECTIONS: { a: string; b: string }[] = [
   // RAS and RAQS are joined on the 4th floor.
   { a: "ras-4", b: "raqs-4" },
+  // The ground floors open onto the courtyard.
+  { a: "ras-g", b: "court" },
+  { a: "raqs-g", b: "court" },
 ];
 
-/** For a connected pair, the two stops (one on each walk) that sit closest together. */
+const matches = (id: string, name: string) => id === name || id.startsWith(`${name}-`);
+
+/** For a connected pair, the two stops (one on each side) that sit closest together. */
 function joinPoint(stops: Stop[], a: string, b: string): [Stop, Stop] | undefined {
   let best: [Stop, Stop] | undefined;
   let bestD = Infinity;
   for (const p of stops) {
-    if (p.walk.id !== a) continue;
+    if (!matches(p.walk.id, a)) continue;
     for (const q of stops) {
-      if (q.walk.id !== b) continue;
+      if (!matches(q.walk.id, b)) continue;
       const d = Math.hypot(p.x - q.x, p.z - q.z);
       if (d < bestD) {
         bestD = d;
@@ -146,11 +156,24 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
   add(own[stop.index - 1], "back", "Step back");
   // Loops: the last stop leads back round to the first.
   if (stop.walk.loop && stop.index === own.length - 1) add(own[0], "forward", "Keep walking");
+  // A long video split into parts: the end of one part carries on into the next, and back.
+  if (stop.walk.next && stop.index === own.length - 1)
+    add(
+      stops.find((s) => s.walk.id === stop.walk.next && s.index === 0),
+      "forward",
+      "Keep walking",
+    );
+  if (stop.index === 0) {
+    const prev = stops.filter((s) => s.walk.next === stop.walk.id);
+    add(prev[prev.length - 1], "back", "Step back");
+  }
 
   // Hops onto other walks in the same building and floor that pass within reach.
   const near = new Map<string, Stop>();
   for (const s of stops) {
     if (s.walk === stop.walk || s.walk.buildingId !== stop.walk.buildingId || s.floor !== stop.floor) continue;
+    // Parts of one video already join end to end.
+    if (s.walk.next === stop.walk.id || stop.walk.next === s.walk.id) continue;
     const d = Math.hypot(s.x - stop.x, s.z - stop.z);
     const best = near.get(s.walk.id);
     if (d < 3 && (!best || d < Math.hypot(best.x - stop.x, best.z - stop.z))) near.set(s.walk.id, s);
@@ -162,10 +185,17 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
 
   // Hops into a connected building.
   for (const c of CONNECTIONS) {
-    const other = c.a === stop.walk.id ? c.b : c.b === stop.walk.id ? c.a : undefined;
-    if (!other) continue;
-    const j = joinPoint(stops, stop.walk.id, other);
-    if (j && j[0] === stop) add(j[1], "across", `Into ${j[1].walk.buildingId}`);
+    for (const [mine, other] of [
+      [c.a, c.b],
+      [c.b, c.a],
+    ]) {
+      if (!matches(stop.walk.id, mine)) continue;
+      const j = joinPoint(stops, mine, other);
+      if (j && j[0] === stop) {
+        const out = j[1].walk.buildingId === OUTDOORS;
+        add(j[1], "across", out ? "Out to the courtyard" : `Into ${j[1].walk.buildingId}`);
+      }
+    }
   }
   return links;
 }
@@ -187,6 +217,12 @@ export function nearestStop(stops: Stop[], at: Point, buildingId?: string, floor
 }
 
 /** Floors that have footage in a building, ascending. */
+/** Display name for where a walk is: its building, or the courtyard. */
+export function placeName(buildingId: string, buildings: { id: string; name: string }[]): string {
+  if (buildingId === OUTDOORS) return "Courtyard";
+  return buildings.find((b) => b.id === buildingId)?.name ?? buildingId;
+}
+
 export function floorsWithWalks(walks: Walk[], buildingId: string): number[] {
   const set = new Set(walks.filter((w) => w.buildingId === buildingId && w.floorTo === undefined).map((w) => w.floor));
   return [...set].sort((a, b) => a - b);

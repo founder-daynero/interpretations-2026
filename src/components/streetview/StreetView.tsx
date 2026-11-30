@@ -23,6 +23,8 @@ import {
   headingOffset,
   linksFrom,
   nearestStop,
+  OUTDOORS,
+  placeName,
   positionAt,
   videoUrl,
   type Link,
@@ -325,7 +327,7 @@ function MiniMap({
       viewBox={vb}
       className="size-full"
       role="img"
-      aria-label={`Mini map: you are in ${b?.name ?? "the campus"}, ${floorLong(stop.floor).toLowerCase()}`}
+      aria-label={`Mini map: you are in ${b?.name ?? "the courtyard"}, ${floorLong(stop.floor).toLowerCase()}`}
     >
       <rect x={here.x - r} y={here.z - r} width={r * 2} height={r * 2} fill="#0b0b0b" />
       {catalog.buildings.map((x) => (
@@ -462,7 +464,6 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
 
   const links = useMemo(() => linksFrom(stop, stops), [stop, stops]);
   const floors = floorsWithWalks(walks, stop.walk.buildingId);
-  const building = c.buildings.find((b) => b.id === stop.walk.buildingId);
 
   // Wayfinding to the chosen project.
   const tp = target ? projectPosition(target, c) : null;
@@ -549,8 +550,8 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
           >
             <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
             <span className="truncate">
-              <strong>You are here:</strong> {building?.name ?? stop.walk.buildingId},{" "}
-              {floorLong(stop.floor).toLowerCase()}
+              <strong>You are here:</strong> {placeName(stop.walk.buildingId, c.buildings)}
+              {stop.walk.buildingId === OUTDOORS ? "" : `, ${floorLong(stop.floor).toLowerCase()}`}
             </span>
           </p>
           <button
