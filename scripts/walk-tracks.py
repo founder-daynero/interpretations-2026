@@ -13,8 +13,10 @@ fitted so the walk sits inside its building with its brightest side facing the c
 The courtyard walk (Courtyard_1, 393 s) is split into four videos on its 1 s keyframes, at 99.099,
 197.197 and 295.295 s, to keep each under the media bucket's 50 MB limit. Its parts' tracks are
 slices of the whole walk's track (all in one frame), so track the whole video once and slice it.
-Courtyard walks are pinned by hand on landmarks: the RIZQ sign at 80 s, and the Rooh reception at
-the end. Outdoors the odometry runs long (far-off walls move little), hence their smaller scale.
+Courtyard walks are pinned by hand on landmarks, each part on its own (turn, dx, dz) so the heading
+drift is corrected part by part: the start in the RAQS-RAS ground-floor common area (facing south,
+towards Rooh and Raah), the RAS sign at 40 s, the RIZQ sign at 80 s, the west end by RANG and RTA
+at about 245 s, and the Rooh reception at the end. Outdoors the odometry runs long (far-off walls move little), hence their smaller scale.
 
 Usage: python3 scripts/walk-tracks.py <folder of *_web.mp4> [work folder]
 Needs ffmpeg, numpy and opencv-python-headless.

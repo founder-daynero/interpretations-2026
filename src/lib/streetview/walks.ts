@@ -176,7 +176,12 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
     if (s.walk.next === stop.walk.id || stop.walk.next === s.walk.id) continue;
     const d = Math.hypot(s.x - stop.x, s.z - stop.z);
     const best = near.get(s.walk.id);
-    if (d < 3 && (!best || d < Math.hypot(best.x - stop.x, best.z - stop.z))) near.set(s.walk.id, s);
+    // Outdoors the paths are wide and the tracks looser, so hop a little further.
+    if (
+      d < (stop.walk.buildingId === OUTDOORS ? 4.5 : 3) &&
+      (!best || d < Math.hypot(best.x - stop.x, best.z - stop.z))
+    )
+      near.set(s.walk.id, s);
   }
   for (const s of near.values()) {
     const kind = s.walk.floorTo !== undefined ? "stairs" : "across";
