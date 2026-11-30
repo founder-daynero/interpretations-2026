@@ -3,9 +3,10 @@
  * Low-poly 3D model of the campus, built from the same plan coordinates as the routing model:
  * buildings around the courtyard, gates, the visitor's route, numbered stops and a you-are-here ring.
  *
- * The look follows the courtyard photo and the walk footage: terracotta-tiled ground floors, white
- * upper floors with dark window bands and balcony slabs, green lawns, stone paving, lamp posts and
- * young round-canopy trees, on the brand's black map plate.
+ * The look follows the courtyard walk footage: rounded, terracotta-tiled ground floors tucked under
+ * cream upper floors that overhang them like a canopy, ribbon windows and balcony slabs with dark
+ * railings on every storey, stone paving, green lawns, lamp posts and round-canopy trees, on the
+ * brand's black map plate.
  *
  * Floors: pick one and every block is cut away just above it, like a doll's house, so you see that
  * floor's plate with its street-view walks (dotted lines; tap a dot to stand there) and its
@@ -70,18 +71,19 @@ function readPalette(): Palette {
   return {
     bg: "#0b0b0b",
     ground: "#151515",
-    court: "#262626",
-    paving: "#363636",
-    lawn: "#1c3a30",
-    // Terracotta tiles on the ground floors, white render above, as in the photos.
-    terra: "#b8613f",
+    // Grey-brown flagstone paving and bright lawns, as in the courtyard footage.
+    court: "#7d7268",
+    paving: "#8a8076",
+    lawn: "#4f8a3c",
+    // Orange terracotta tiles on the ground floors, cream render above.
+    terra: "#d0673f",
     floor: "#d9d4cc",
-    upper: "#f2f0ec",
+    upper: "#efe6d2",
     upperEdge: "#3a3a3a",
-    window: "#2b3138",
-    tree: "#278d73",
-    trunk: "#4a3a2c",
-    lamp: "#8a8a8a",
+    window: "#39424c",
+    tree: "#3f7f3a",
+    trunk: "#5a4634",
+    lamp: "#1e1e1e",
     glow: "#fbed21",
     dark: true,
     ink: "#ffffff",
@@ -95,26 +97,97 @@ function readPalette(): Palette {
 /** Height of the top of floor `f`'s slab: ground is 0, floor 1 sits on the ground floor, and so on. */
 export const floorY = (f: number) => (f === 0 ? 0 : GROUND_HEIGHT + (f - 1) * STOREY_HEIGHT) + 0.3;
 
-/** One storey of a block: tiled ground floor or white render above, a dark window band and a balcony slab. */
+let tiles: THREE.CanvasTexture | null = null;
+/** The ground floors' square terracotta tiles with pale grout, as a repeating texture. */
+function tileTexture(): THREE.CanvasTexture {
+  if (tiles) return tiles;
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#f3d9c8";
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = "#ffffff";
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 16 + 1, y * 16 + 1, 14, 14);
+  tiles = new THREE.CanvasTexture(c);
+  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
+  tiles.colorSpace = THREE.SRGBColorSpace;
+  return tiles;
+}
+
+/** How far the ground floor is tucked in under the floors above, and how round the corners are. */
+const TUCK = 1.1;
+const corner = (b: Building) => Math.min(b.w, b.d) * 0.16;
+
+const prisms = new Map<string, THREE.BufferGeometry>();
+/**
+ * A block with rounded corners in plan and straight sides, `h` tall, standing on y = 0. Side UVs
+ * run in plan units around the outline and up the height, so a texture tiles at a real size.
+ */
+function prism(w: number, d: number, h: number, r: number): THREE.BufferGeometry {
+  const key = [w, d, h, r].map((v) => v.toFixed(2)).join(",");
+  const hit = prisms.get(key);
+  if (hit) return hit;
+  const rr = Math.max(0.01, Math.min(r, w / 2 - 0.01, d / 2 - 0.01));
+  const x = w / 2;
+  const z = d / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(-x + rr, -z);
+  shape.lineTo(x - rr, -z);
+  shape.quadraticCurveTo(x, -z, x, -z + rr);
+  shape.lineTo(x, z - rr);
+  shape.quadraticCurveTo(x, z, x - rr, z);
+  shape.lineTo(-x + rr, z);
+  shape.quadraticCurveTo(-x, z, -x, z - rr);
+  shape.lineTo(-x, -z + rr);
+  shape.quadraticCurveTo(-x, -z, -x + rr, -z);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 6 });
+  // Extruded along +z: stand it up so the height runs along +y.
+  g.rotateX(-Math.PI / 2);
+  prisms.set(key, g);
+  return g;
+}
+
+/**
+ * One storey of a block. The ground floor is rounded and tiled in terracotta, set back under the
+ * floors above. Upper storeys are cream, with a ribbon of windows and a balcony slab with a railing.
+ */
 function Storey({ b, k, pal }: { b: Building; k: number; pal: Palette }) {
   const h = k === 0 ? GROUND_HEIGHT : STOREY_HEIGHT;
   const y0 = k === 0 ? 0 : GROUND_HEIGHT + (k - 1) * STOREY_HEIGHT;
+  const r = corner(b);
+  const map = useMemo(() => {
+    if (k !== 0) return null;
+    const t = tileTexture().clone();
+    // Four tiles to a texture repeat, each tile about 0.45 units square.
+    t.repeat.set(1 / 1.8, 1 / 1.8);
+    t.needsUpdate = true;
+    return t;
+  }, [k]);
+  if (k === 0)
+    return (
+      <mesh geometry={prism(b.w - 2 * TUCK, b.d - 2 * TUCK, h, r - TUCK / 2)} raycast={() => null}>
+        <meshStandardMaterial color={pal.terra} map={map} roughness={0.8} />
+      </mesh>
+    );
   return (
     <group position={[0, y0, 0]}>
-      <mesh position={[0, h / 2, 0]} raycast={() => null}>
-        <boxGeometry args={[b.w, h, b.d]} />
-        <meshStandardMaterial color={k === 0 ? pal.terra : pal.upper} roughness={0.85} />
+      <mesh geometry={prism(b.w + 0.8, b.d + 0.8, 0.24, r + 0.4)} raycast={() => null}>
+        <meshStandardMaterial color={pal.upper} roughness={0.9} />
       </mesh>
-      <mesh position={[0, h * 0.55, 0]} raycast={() => null}>
-        <boxGeometry args={[b.w + 0.06, h * 0.36, b.d + 0.06]} />
-        <meshStandardMaterial color={pal.window} roughness={0.4} />
+      {/* Railing along the balcony edge. */}
+      <mesh position={[0, 0.24, 0]} geometry={prism(b.w + 0.7, b.d + 0.7, 0.8, r + 0.35)} raycast={() => null}>
+        <meshStandardMaterial color={pal.lamp} transparent opacity={0.35} depthWrite={false} />
       </mesh>
-      {k > 0 && (
-        <mesh position={[0, 0.09, 0]} raycast={() => null}>
-          <boxGeometry args={[b.w + 0.9, 0.18, b.d + 0.9]} />
-          <meshStandardMaterial color={pal.upper} roughness={0.9} />
-        </mesh>
-      )}
+      <mesh position={[0, 0.24, 0]} geometry={prism(b.w, b.d, h - 0.24, r)} raycast={() => null}>
+        <meshStandardMaterial color={pal.upper} roughness={0.85} />
+      </mesh>
+      <mesh
+        position={[0, h * 0.38, 0]}
+        geometry={prism(b.w + 0.06, b.d + 0.06, h * 0.34, r + 0.03)}
+        raycast={() => null}
+      >
+        <meshStandardMaterial color={pal.window} roughness={0.35} />
+      </mesh>
     </group>
   );
 }
@@ -296,7 +369,7 @@ function Scenery({ pal, trees }: { pal: Palette; trees: { x: number; z: number; 
             <meshStandardMaterial color={pal.trunk} />
           </mesh>
           <mesh position={[0, 2 + 1.1 * t.scale, 0]} scale={t.scale} raycast={() => null}>
-            <icosahedronGeometry args={[1.3, 0]} />
+            <icosahedronGeometry args={[1.3, 1]} />
             <meshStandardMaterial color={pal.tree} flatShading />
           </mesh>
         </group>
@@ -498,8 +571,9 @@ export default function CampusScene(props: CampusSceneProps) {
     >
       <color attach="background" args={[pal.bg]} />
       <fog attach="fog" args={[pal.bg, 110, 240]} />
-      <hemisphereLight args={["#ffffff", pal.ground, 1.1]} />
-      <directionalLight position={[30, 60, 20]} intensity={1.2} />
+      {/* Bright tropical sun, as in the footage: warm key light from high in the south, soft sky fill. */}
+      <hemisphereLight args={["#ffffff", "#8a7a6a", 1.5]} />
+      <directionalLight position={[20, 70, 45]} intensity={1.6} color="#fff6e8" />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -1]}>
         <planeGeometry args={[140, 110]} />
         <meshStandardMaterial color={pal.ground} />

@@ -68,5 +68,34 @@
     "turn": 18,
     "dx": -2.56,
     "dz": -0.09
+  },
+  "Courtyard_1_part1": {
+    "turn": 0.6,
+    "dx": 19.34,
+    "dz": -16.96,
+    "scale": 0.286
+  },
+  "Courtyard_1_part2": {
+    "turn": 257.0,
+    "dx": -1.19,
+    "dz": 4.46,
+    "scale": 0.403
+  },
+  "Courtyard_1_part3": {
+    "turn": 263.9,
+    "dx": -5.22,
+    "dz": 4.4,
+    "scale": 0.223
+  },
+  "Courtyard_1_part4": {
+    "turn": 195.9,
+    "dx": -7.09,
+    "dz": -9.54,
+    "scale": 0.277
+  },
+  "Courtyard_RizqEntrance": {
+    "turn": 300,
+    "dx": 32.89,
+    "dz": 9.76
   }
 }

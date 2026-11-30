@@ -10,6 +10,15 @@ For each <name>_web.mp4 in a folder:
 Pinning each walk onto its building (turn, dx, dz) lives in scripts/walk-placement.json, first
 fitted so the walk sits inside its building with its brightest side facing the courtyard.
 
+The courtyard walk (Courtyard_1, 393 s) is split into four videos on its 1 s keyframes, at 99.099,
+197.197 and 295.295 s, to keep each under the media bucket's 50 MB limit. Its parts' tracks are
+slices of the whole walk's track (all in one frame), so track the whole video once and slice it.
+Courtyard walks are pinned by hand, each part on its own (turn, dx, dz, scale) so heading drift is
+corrected part by part, on the landmarks Sidd gave for Courtyard_1 (a loop): 0:08 the RAS-RAQS
+ground-floor common area, walking to the RAS side; 0:40 the RAS board; 1:06 the canteen; 1:20 the
+RIZQ board; 2:35 the Rooh-Raah reception, Raah side; 2:58 the Rooh reception; 4:16 RANG; 5:20 the
+RTA board; the end back at the RAS-RAQS common area. Outdoors the odometry runs long (far-off walls move little), hence their smaller scale.
+
 Usage: python3 scripts/walk-tracks.py <folder of *_web.mp4> [work folder]
 Needs ffmpeg, numpy and opencv-python-headless.
 """
@@ -34,6 +43,11 @@ META = {
  'Raqs_5thFloor':('raqs-5','RAQS 5th floor','RAQS',5,None),
  'Rizq_3rdFloor_1':('rizq-3','RIZQ 3rd floor','RIZQ',3,None),
  'Rizq_3rdFloor_2_RasConnection':('rizq-3-ras','RIZQ 3rd floor, link to RAS','RIZQ',3,None),
+ 'Courtyard_RizqEntrance':('rizq-g','RIZQ ground floor, from the courtyard','RIZQ',0,None),
+ 'Courtyard_1_part1':('court-1','Courtyard walk, part 1','COURTYARD',0,None),
+ 'Courtyard_1_part2':('court-2','Courtyard walk, part 2','COURTYARD',0,None),
+ 'Courtyard_1_part3':('court-3','Courtyard walk, part 3','COURTYARD',0,None),
+ 'Courtyard_1_part4':('court-4','Courtyard walk, part 4','COURTYARD',0,None),
 }
 
 

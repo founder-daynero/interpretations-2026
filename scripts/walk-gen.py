@@ -15,6 +15,11 @@ META={
  'Raqs_5thFloor':('raqs-5','RAQS 5th floor','RAQS',5,None),
  'Rizq_3rdFloor_1':('rizq-3','RIZQ 3rd floor','RIZQ',3,None),
  'Rizq_3rdFloor_2_RasConnection':('rizq-3-ras','RIZQ 3rd floor, link to RAS','RIZQ',3,None),
+ 'Courtyard_RizqEntrance':('rizq-g','RIZQ ground floor, from the courtyard','RIZQ',0,None),
+ 'Courtyard_1_part1':('court-1','Courtyard walk, part 1','COURTYARD',0,None),
+ 'Courtyard_1_part2':('court-2','Courtyard walk, part 2','COURTYARD',0,None),
+ 'Courtyard_1_part3':('court-3','Courtyard walk, part 3','COURTYARD',0,None),
+ 'Courtyard_1_part4':('court-4','Courtyard walk, part 4','COURTYARD',0,None),
 }
 place=json.load(open(sys.argv[2])) if len(sys.argv)>2 else {}
 out=[]
@@ -24,8 +29,10 @@ for b,(id,label,bid,fl,ft) in META.items():
     def arr(a,nd): return '['+','.join(('%.*f'%(nd,v)).rstrip('0').rstrip('.') if nd else str(int(round(v))) for v in a)+']'
     fields=[f'id: "{id}"',f'file: "{b}_web.mp4"',f'label: "{label}"',f'buildingId: "{bid}"',f'floor: {fl}']
     if ft is not None: fields.append(f'floorTo: {ft}')
+    # The long courtyard walk is split into parts (each under the 50 MB upload limit) that follow on.
+    if b.startswith('Courtyard_1_part') and b[-1] != '4': fields.append(f'next: "court-{int(b[-1]) + 1}"')
     fields+= [f'loop: {str(d["loop"]).lower()}',f'fps: {d["fps"]}',f'length: {d["length"]}']
-    for k in ('turn','dx','dz'):
+    for k in ('turn','dx','dz','scale'):
         if k in p: fields.append(f'{k}: {p[k]}')
     fields+=[f'stops: {arr(d["stops"],2)}',f'r: {arr(d["R"],0)}',f'x: {arr(d["x"],1)}',f'z: {arr(d["z"],1)}']
     out.append('  {\n    '+',\n    '.join(fields)+',\n  }')
@@ -54,6 +61,8 @@ export interface WalkData {
   turn?: number;
   dx?: number;
   dz?: number;
+  /** The walk this one carries straight on into (a long video split into parts). */
+  next?: string;
   /** Plan units per metre; defaults to 1 / metresPerUnit. */
   scale?: number;
   stops: number[];

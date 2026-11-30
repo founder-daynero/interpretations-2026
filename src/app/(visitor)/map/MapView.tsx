@@ -80,11 +80,14 @@ function MapInner() {
   // Guide to the project you asked for, else your next stop.
   const guideId = guideTo === undefined ? (target?.id ?? (next?.kind === "project" ? next.id : null)) : guideTo;
   const guide = guideId ? (c.byId.get(guideId) ?? null) : null;
-  /** Open street view: in a building if given, else at the footage nearest to you (or to where you are going). */
+  /**
+   * Open street view: in a building if given (on floor `f`, else its ground floor), else at the footage
+   * nearest to you.
+   */
   const openStreet = (buildingId?: string, f?: number) => {
     const towards = buildingId ? c.buildings.find((b) => b.id === buildingId) : undefined;
     const s =
-      (towards && (nearestStop(walkStops, from, towards.id, f) ?? nearestStop(walkStops, from, towards.id))) ||
+      (towards && (nearestStop(walkStops, from, towards.id, f ?? 0) ?? nearestStop(walkStops, from, towards.id))) ||
       nearestStop(walkStops, from, undefined, from.floor) ||
       nearestStop(walkStops, from);
     if (s) setStreet(s);
@@ -295,7 +298,14 @@ function MapInner() {
           ))}
         </select>
         <button
-          onClick={() => openStreet(guide?.buildingId)}
+          onClick={() => {
+            // Where you picked: the building you selected (on the floor you picked), else the building
+            // you are in. Otherwise the footage nearest to you, and the guide takes it from there.
+            const inside = from.source === "chosen" || from.source === "badge" ? from.buildingId : undefined;
+            const pick = [selected?.id, inside ?? undefined].find((id) => id && floorsWithWalks(walks, id).length > 0);
+            const fl = floor !== null && pick && floorsWithWalks(walks, pick).includes(floor) ? floor : undefined;
+            openStreet(pick, fl);
+          }}
           className="min-h-11 min-w-0 flex-1 rounded-control border-2 border-fixed-ink bg-yellow px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] text-fixed-ink uppercase"
           disabled={walkStops.length === 0}
         >
