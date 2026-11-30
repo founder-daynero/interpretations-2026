@@ -105,6 +105,33 @@ export function buildStops(walks: Walk[]): Stop[] {
   );
 }
 
+/**
+ * Walks in different buildings that join up on the same floor. Each pair is linked at the two
+ * stops that come closest to each other, both ways.
+ */
+export const CONNECTIONS: { a: string; b: string }[] = [
+  // RAS and RAQS are joined on the 4th floor.
+  { a: "ras-4", b: "raqs-4" },
+];
+
+/** For a connected pair, the two stops (one on each walk) that sit closest together. */
+function joinPoint(stops: Stop[], a: string, b: string): [Stop, Stop] | undefined {
+  let best: [Stop, Stop] | undefined;
+  let bestD = Infinity;
+  for (const p of stops) {
+    if (p.walk.id !== a) continue;
+    for (const q of stops) {
+      if (q.walk.id !== b) continue;
+      const d = Math.hypot(p.x - q.x, p.z - q.z);
+      if (d < bestD) {
+        bestD = d;
+        best = [p, q];
+      }
+    }
+  }
+  return best;
+}
+
 const floorName = (f: number) => (f === 0 ? "ground floor" : `floor ${f}`);
 
 /** The places you can step to from a stop: along the walk, and onto other walks that pass close by. */
@@ -131,6 +158,14 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
   for (const s of near.values()) {
     const kind = s.walk.floorTo !== undefined ? "stairs" : "across";
     add(s, kind, kind === "stairs" ? `Stairs to ${floorName(s.walk.floorTo ?? 0)}` : s.walk.label);
+  }
+
+  // Hops into a connected building.
+  for (const c of CONNECTIONS) {
+    const other = c.a === stop.walk.id ? c.b : c.b === stop.walk.id ? c.a : undefined;
+    if (!other) continue;
+    const j = joinPoint(stops, stop.walk.id, other);
+    if (j && j[0] === stop) add(j[1], "across", `Into ${j[1].walk.buildingId}`);
   }
   return links;
 }

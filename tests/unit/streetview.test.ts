@@ -29,6 +29,17 @@ describe("street view walks", () => {
     expect(kinds).toContain("back");
   });
 
+  it("joins RAS and RAQS on the 4th floor, both ways", () => {
+    for (const [from, to] of [["ras-4", "RAQS"], ["raqs-4", "RAS"]]) {
+      const hops = stops
+        .filter((s) => s.walk.id === from)
+        .flatMap((s) => linksFrom(s, stops))
+        .filter((l) => l.to.walk.buildingId === to);
+      expect(hops).toHaveLength(1);
+      expect(hops[0].to.floor).toBe(4);
+    }
+  });
+
   it("finds the nearest footage on a floor, and lists floors with footage", () => {
     const s = nearestStop(stops, { x: 12, z: -9 }, "RAS", 2);
     expect(s?.walk.id).toBe("ras-2");
