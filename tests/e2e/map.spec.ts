@@ -30,5 +30,6 @@ test("the map shows where you are, following your last badge", async ({ page }) 
   await expect(page.getByTestId("badge-result")).toHaveAttribute("data-status", "collected");
   await page.goto("/map");
   await expect(page.getByTestId("here-status")).toContainText("at Project 12");
-  await expect(page.getByTestId("you-are-here").first()).toBeVisible();
+  // The pin is a label in the 3D scene, which can take over 5 s to mount on CI's software renderer.
+  await expect(page.getByTestId("you-are-here").first()).toBeVisible({ timeout: 15_000 });
 });
