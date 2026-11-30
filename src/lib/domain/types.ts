@@ -87,6 +87,15 @@ export interface CampusEvent {
   cancelled: boolean;
 }
 
+/** One 360° take inside a zone, e.g. one floor of a building. */
+export interface MediaClip {
+  /** Shown on the picker, e.g. "Ground floor" or "Stairs, ground to 1st". */
+  label: string;
+  /** Equirectangular (2:1) JPEG or MP4. */
+  url: string;
+  kind: "image" | "video";
+}
+
 /** A 3D scan / 360 video zone shown in confusing areas. */
 export interface MediaZone {
   id: string;
@@ -98,6 +107,8 @@ export interface MediaZone {
   panoKind: "image" | "video" | null;
   /** Gaussian splat (.ply / .splat / .spz) URL; null shows the placeholder. */
   splatUrl: string | null;
+  /** Per-floor 360° takes. When set, the viewer shows a picker and uses these instead of panoUrl. */
+  clips: MediaClip[];
 }
 
 export interface Settings {

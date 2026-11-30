@@ -1,6 +1,7 @@
 import { Check, Field, Flash, Input, Save, Section, field } from "@/components/admin/bits";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getCatalog } from "@/lib/catalog";
+import { formatClipLines } from "@/lib/domain/clips";
 import { saveBuilding, saveGate, saveSettings, saveZone } from "../../actions";
 
 export const metadata = { title: "Campus and settings" };
@@ -94,7 +95,7 @@ export default async function CampusAdmin({ searchParams }: PageProps<"/admin/ca
       </Section>
       <Section
         title="360° video and 3D scans"
-        intro="Paste a public URL for each area (Supabase Storage or any file host). 360° files are equirectangular (2:1) JPEG or MP4; scans are .splat, .ply or .spz under 15 MB."
+        intro="Paste a public URL for each area (Supabase Storage or any file host). 360° files are equirectangular (2:1) JPEG or MP4 under 50 MB; scans are .splat, .ply or .spz under 15 MB. For one take per floor, list them under Floors, one per line as Label | URL. Visitors then pick a floor, and the single 360° URL is ignored."
       >
         <div className="grid gap-2">
           {c.zones.map((z) => (
@@ -119,6 +120,19 @@ export default async function CampusAdmin({ searchParams }: PageProps<"/admin/ca
                 <Input name="splatUrl" type="url" defaultValue={z.splatUrl ?? ""} />
               </Field>
               <Save />
+              <div className="sm:col-span-4">
+                <Field label={`${z.name}: floors (one per line, Label | URL)`}>
+                  <textarea
+                    name="clips"
+                    rows={Math.max(3, z.clips.length + 1)}
+                    className={`${field} font-mono text-[13px]`}
+                    defaultValue={formatClipLines(z.clips)}
+                    placeholder={
+                      "Ground floor | https://…/Ras_GroundFloor_web.mp4\n1st floor | https://…/Ras_1stFloor_web.mp4"
+                    }
+                  />
+                </Field>
+              </div>
             </form>
           ))}
         </div>

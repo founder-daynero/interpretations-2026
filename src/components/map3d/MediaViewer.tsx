@@ -8,7 +8,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import { hash, rng } from "@/lib/domain/random";
-import type { MediaZone } from "@/lib/domain/types";
+import type { MediaClip, MediaZone } from "@/lib/domain/types";
 
 function placeholderPano(z: MediaZone): THREE.CanvasTexture {
   const c = document.createElement("canvas");
@@ -51,26 +51,26 @@ function placeholderPano(z: MediaZone): THREE.CanvasTexture {
   return t;
 }
 
-function PanoSphere({ zone }: { zone: MediaZone }) {
+function PanoSphere({ zone, url, kind }: { zone: MediaZone; url: string | null; kind: MediaClip["kind"] | null }) {
   const { texture, video } = useMemo(() => {
     let video: HTMLVideoElement | null = null;
     let t: THREE.Texture;
-    if (zone.panoUrl && zone.panoKind === "video") {
+    if (url && kind === "video") {
       video = document.createElement("video");
-      video.src = zone.panoUrl;
+      video.src = url;
       video.crossOrigin = "anonymous";
       video.loop = true;
       video.muted = true;
       video.playsInline = true;
       t = new THREE.VideoTexture(video);
-    } else if (zone.panoUrl) {
-      t = new THREE.TextureLoader().load(zone.panoUrl);
+    } else if (url) {
+      t = new THREE.TextureLoader().load(url);
     } else {
       t = placeholderPano(zone);
     }
     t.colorSpace = THREE.SRGBColorSpace;
     return { texture: t, video };
-  }, [zone]);
+  }, [zone, url, kind]);
   useEffect(() => {
     void video?.play().catch(() => undefined);
     return () => {
@@ -125,7 +125,11 @@ function PanoCamera() {
 
 export function MediaViewer({ zone, onClose }: { zone: MediaZone; onClose: () => void }) {
   const [mode, setMode] = useState<"pano" | "splat">("pano");
-  const real = mode === "pano" ? zone.panoUrl : zone.splatUrl;
+  const [clipIndex, setClipIndex] = useState(0);
+  const clip = zone.clips[clipIndex] ?? zone.clips[0];
+  const panoUrl = clip ? clip.url : zone.panoUrl;
+  const panoKind = clip ? clip.kind : zone.panoKind;
+  const real = mode === "pano" ? panoUrl : zone.splatUrl;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", onKey);
@@ -161,6 +165,20 @@ export function MediaViewer({ zone, onClose }: { zone: MediaZone; onClose: () =>
             </button>
           ))}
         </div>
+        {mode === "pano" && zone.clips.length > 1 && (
+          <div className="-mt-1 mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Floor">
+            {zone.clips.map((c, i) => (
+              <button
+                key={c.url}
+                aria-pressed={i === clipIndex}
+                onClick={() => setClipIndex(i)}
+                className={`min-h-11 shrink-0 rounded-full border-[1.5px] border-line px-3.5 text-sm font-semibold ${i === clipIndex ? "bg-ink text-bg" : ""}`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="relative h-[min(52vh,440px)] overflow-hidden rounded-card bg-[#15151c]">
           {!real && (
             <span className="absolute top-2.5 left-2.5 z-10 rounded-control bg-coral px-2.5 py-1 text-[13px] font-semibold text-fixed-ink">
@@ -175,7 +193,7 @@ export function MediaViewer({ zone, onClose }: { zone: MediaZone; onClose: () =>
               {mode === "pano" ? (
                 <>
                   <PanoCamera />
-                  <PanoSphere zone={zone} />
+                  <PanoSphere zone={zone} url={panoUrl} kind={panoKind} />
                   <OrbitControls
                     enableZoom={false}
                     enablePan={false}

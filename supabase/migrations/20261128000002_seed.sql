@@ -178,7 +178,8 @@ on conflict (project_n, cluster_id) do nothing;
 insert into public.media_zones (id, name, building_id, why, pano_url, pano_kind, splat_url) values
   ('rizq-corridors', 'RIZQ corridors', 'RIZQ', 'A long building with rooms off several short corridors.', null, null, null),
   ('rooh-raah-passage', 'ROOH and RAAH passage', 'ROOH', 'The main entrance passes through this block, and rooms on both sides look alike.', null, null, null),
-  ('ras-atrium', 'RAS atrium', 'RAS', 'Rooms wrap around an atrium in a building set at an angle to the courtyard.', null, null, null)
+  ('ras-atrium', 'RAS atrium', 'RAS', 'Rooms wrap around an atrium in a building set at an angle to the courtyard.', null, null, null),
+  ('raqs-floors', 'RAQS floors', 'RAQS', 'RAQS joins RAS, and its floors look alike from the stairs.', null, null, null)
 on conflict (id) do nothing;
 
 insert into public.settings (id, data) values

@@ -64,4 +64,5 @@ export interface MediaZoneRow {
   pano_url: string | null;
   pano_kind: "image" | "video" | null;
   splat_url: string | null;
+  clips: unknown;
 }

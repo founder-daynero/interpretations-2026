@@ -494,6 +494,7 @@ export const ZONES: MediaZone[] = [
     panoUrl: null,
     panoKind: null,
     splatUrl: null,
+    clips: [],
   },
   {
     id: "rooh-raah-passage",
@@ -503,6 +504,7 @@ export const ZONES: MediaZone[] = [
     panoUrl: null,
     panoKind: null,
     splatUrl: null,
+    clips: [],
   },
   {
     id: "ras-atrium",
@@ -512,6 +514,17 @@ export const ZONES: MediaZone[] = [
     panoUrl: null,
     panoKind: null,
     splatUrl: null,
+    clips: [],
+  },
+  {
+    id: "raqs-floors",
+    name: "RAQS floors",
+    buildingId: "RAQS",
+    why: "RAQS joins RAS, and its floors look alike from the stairs.",
+    panoUrl: null,
+    panoKind: null,
+    splatUrl: null,
+    clips: [],
   },
 ];
 

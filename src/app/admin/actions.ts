@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { getStaff, type Staff } from "@/lib/admin/auth";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { floorFromRoom } from "@/lib/domain/campus";
+import { parseClipLines } from "@/lib/domain/clips";
 import { CLUSTER_IDS } from "@/lib/domain/types";
 import { supabaseServer } from "@/lib/supabase/server";
 import { sendPendingPostcards } from "@/lib/postcard/send";
@@ -140,6 +141,7 @@ export async function saveZone(f: FormData) {
         pano_url: str(f, "panoUrl") || null,
         pano_kind: kind === "image" || kind === "video" ? kind : null,
         splat_url: str(f, "splatUrl") || null,
+        clips: parseClipLines(str(f, "clips")),
       })
       .eq("id", str(f, "id"));
   });
