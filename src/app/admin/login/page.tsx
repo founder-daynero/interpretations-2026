@@ -33,7 +33,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
   const msg = await notice(typeof auth_error === "string" ? auth_error : undefined);
   return (
     <main className="mx-auto max-w-[440px] px-4 py-12">
-      <h1 className="text-4xl font-extrabold">Team login</h1>
+      <h1 className="text-5xl">Team login</h1>
       <p className="mt-2 mb-4 text-sm text-muted">
         For class teams and organisers: add live events and keep rooms up to date.
       </p>

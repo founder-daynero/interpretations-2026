@@ -45,7 +45,7 @@ export function Check({ label, ...props }: ComponentProps<"input"> & { label: Re
 export function Section({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   return (
     <section className="mb-6 rounded-card bg-panel p-5">
-      <h2 className="text-2xl font-extrabold">{title}</h2>
+      <h2 className="text-3xl">{title}</h2>
       {intro && <p className="mt-1.5 mb-3 text-sm text-muted">{intro}</p>}
       {children}
     </section>

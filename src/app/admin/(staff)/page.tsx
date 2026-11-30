@@ -66,7 +66,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
             </div>
           ))}
         </div>
-        <p className="mt-2 text-[13px] text-muted">Blue: with balancing. Grey: interests only.</p>
+        <p className="mt-2 text-[13px] text-muted">Solid bars: with balancing. Grey: interests only.</p>
       </Section>
       <Section
         title="Today so far"

@@ -111,7 +111,8 @@ async function drawPoster(canvas: HTMLCanvasElement, p: Project, color: string, 
   g.restore();
 
   g.textBaseline = "alphabetic";
-  g.font = `600 44px ${sub}`;
+  // Acumin Condensed for labels, as in the guidelines.
+  g.font = `600 condensed 44px ${sub}`;
   const where2 = `PROJECT ${p.n}  ·  FIND IT IN ${where.toUpperCase()}`;
   const ww = Math.min(g.measureText(where2).width, W - 160);
   g.fillStyle = BRAND.white;
@@ -120,7 +121,7 @@ async function drawPoster(canvas: HTMLCanvasElement, p: Project, color: string, 
   g.fillText(where2, 102, 1199, W - 160);
 
   g.fillStyle = BRAND.white;
-  g.font = `600 30px ${sub}`;
+  g.font = `600 condensed 30px ${sub}`;
   if ("letterSpacing" in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "6px";
   g.fillText("SMI PROJECTS EXHIBITION  ·  18–19 DECEMBER  ·  10 AM – 4 PM", 60, 1300, W - 120);
 }

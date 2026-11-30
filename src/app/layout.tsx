@@ -1,13 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Anton, Barlow, Barlow_Condensed } from "next/font/google";
+import { Anton } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { THEME_COLOR } from "@/lib/theme";
 
-// Stand-ins for the brand fonts (see docs/design.md): Anton for Abolition (headlines), Barlow Condensed
-// for Acumin Condensed (subheads, labels) and Barlow for Acumin Regular (body text).
-const heading = Anton({ variable: "--font-heading", subsets: ["latin"], weight: "400" });
-const sub = Barlow_Condensed({ variable: "--font-sub", subsets: ["latin"], weight: ["500", "600", "700"] });
-const body = Barlow({ variable: "--font-body", subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+// The brand fonts from the Visual Identity Guidelines (see docs/design.md):
+// - Abolition for headlines. The supplied file is the trial build ("Abolition Test"), which has
+//   letters, digits and , - . only, so Anton fills in any other character.
+// - Acumin Variable Concept for everything else: Regular for text, Condensed (font-stretch 75%) for
+//   subheads, buttons and labels. Trimmed to weights 300-800 and widths 60-100% to keep it small.
+const abolition = localFont({
+  src: "../fonts/AbolitionTest-Regular.woff2",
+  variable: "--font-abolition",
+  weight: "400",
+  adjustFontFallback: false,
+  preload: true,
+});
+const anton = Anton({ variable: "--font-anton", subsets: ["latin"], weight: "400", adjustFontFallback: false });
+const acumin = localFont({
+  src: "../fonts/AcuminVariableConcept.woff2",
+  variable: "--font-acumin",
+  weight: "300 800",
+  declarations: [{ prop: "font-stretch", value: "60% 100%" }],
+  fallback: ["Arial Narrow", "Arial", "sans-serif"],
+});
 
 export const metadata: Metadata = {
   title: { default: "Interpretations 2026", template: "%s · Interpretations 2026" },
@@ -23,7 +39,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${heading.variable} ${sub.variable} ${body.variable} h-full antialiased`}>
+    <html lang="en" className={`${abolition.variable} ${anton.variable} ${acumin.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

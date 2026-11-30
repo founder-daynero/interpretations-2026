@@ -7,20 +7,21 @@ colours, fonts and corner sizes come from one place.
 
 ## Brand decisions
 
-| Guideline                                    | On the site                                                                                                                                                                             |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Palette: yellow `#FBED21`, black, white      | Tokens in `globals.css`. Light mode is white with black actions; dark mode is black with yellow                                                                                         |
-| Headings in Abolition                        | **Anton** (free, Google Fonts) as a stand-in. Abolition is a commercial font (Fontry)                                                                                                   |
-| Acumin Variable Concept (Condensed, Regular) | **Barlow Condensed** for subheads, buttons and labels, **Barlow** for body text. Acumin is Adobe Fonts only, which can't be self-hosted on a public site without a web project licence  |
-| Logo: don't retype, stretch, fade or shadow  | The supplied artwork, cut from the guidelines PDF into `public/brand/` (`Logo` in `components/Brand.tsx`). Black 2026 block on light pages, white on dark, as the constraints page asks |
-| SMI logo stays on every piece                | Site footer, welcome screen, posters and the postcard, always on white                                                                                                                  |
-| Vector-line pattern                          | `public/brand/pattern-lines.png`, used as a tintable mask (`.brand-lines`) on the welcome screens, the next-stop card, swipe cards and posters                                          |
-| Srishti map (black plate, white buildings)   | Both maps use a fixed black plate: white buildings with pink outlines, route in yellow, "You are here" in pink                                                                          |
-| Cluster colours                              | Taken from the sister-show palettes (Interim pink, Intersections teal, gold and cyan, plus violet, orange and light pink)                                                               |
+| Guideline                                    | On the site                                                                                                                                                                                                                                                            |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Palette: yellow `#FBED21`, black, white      | Tokens in `globals.css`. Light mode is white with black actions; dark mode is black with yellow                                                                                                                                                                        |
+| Headings in Abolition                        | **Abolition** from `src/fonts/` (the supplied trial build, "Abolition Test", which only has letters, digits and `, - .`; **Anton** fills in any other character). Needs a web licence before launch                                                                    |
+| Acumin Variable Concept (Condensed, Regular) | **Acumin Variable Concept** from `src/fonts/`: Regular for text, Condensed (`font-stretch: 75%`) for subheads, buttons and labels. Trimmed to weights 300 to 800 and widths 60 to 100% (148 KB). Adobe Fonts licences don't cover self-hosting, so confirm the licence |
+| Logo: don't retype, stretch, fade or shadow  | The supplied artwork, cut from the guidelines PDF into `public/brand/` (`Logo` in `components/Brand.tsx`). Black 2026 block on light pages, white on dark, as the constraints page asks                                                                                |
+| SMI logo stays on every piece                | Site footer, welcome screen, posters and the postcard, always on white                                                                                                                                                                                                 |
+| Vector-line pattern                          | `public/brand/pattern-lines.png`, used as a tintable mask (`.brand-lines`) on the welcome screens, the next-stop card, swipe cards and posters                                                                                                                         |
+| Srishti map (black plate, white buildings)   | Both maps use a fixed black plate: white buildings with pink outlines, route in yellow, "You are here" in pink                                                                                                                                                         |
+| Cluster colours                              | Taken from the sister-show palettes (Interim pink, Intersections teal, gold and cyan, plus violet, orange and light pink)                                                                                                                                              |
 
-If the class gets licences for Abolition or Acumin, add the font files with `next/font/local` in
-`src/app/layout.tsx` under the same CSS variables (`--font-heading`, `--font-sub`, `--font-body`)
-and nothing else needs to change.
+Fonts are loaded in `src/app/layout.tsx` (`next/font/local`) and mapped to `--font-heading`,
+`--font-sub` and `--font-body` in `globals.css`. To swap in the full, licensed Abolition, replace
+`src/fonts/AbolitionTest-Regular.woff2` and its path in `layout.tsx`. The postcard image still uses
+Anton and Barlow from Google Fonts, because its image renderer can't read WOFF2 or variable fonts.
 
 ## Where the look lives
 
