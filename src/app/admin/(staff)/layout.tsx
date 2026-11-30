@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Logo } from "@/components/Brand";
 import { requireStaff } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
@@ -24,8 +25,9 @@ export default async function StaffLayout({ children }: LayoutProps<"/admin">) {
   ];
   return (
     <div className="mx-auto max-w-[1200px] px-[max(3vw,16px)] py-5">
-      <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-line pb-3">
-        <Link href="/admin" className="font-display text-2xl font-extrabold text-ink no-underline">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink pb-3">
+        <Link href="/admin" className="flex items-center gap-3 font-display text-3xl text-ink no-underline">
+          <Logo className="w-[96px]" />
           Team dashboard
         </Link>
         <span className="text-sm text-muted">

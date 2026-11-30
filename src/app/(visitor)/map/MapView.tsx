@@ -93,7 +93,8 @@ function MapInner() {
           </button>
         )}
       </p>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* On phones the controls scroll sideways in one row, so the map itself stays on screen. */}
+      <div className="-mx-[max(3vw,16px)] mb-3 flex items-center gap-2 overflow-x-auto px-[max(3vw,16px)] pb-1 whitespace-nowrap md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&>*]:shrink-0">
         {mode === "3d" && (
           <>
             <Button className="min-h-10" onClick={() => flyTo(0, 0, 90)}>
@@ -179,7 +180,7 @@ function MapInner() {
       </div>
       <div className="relative overflow-hidden rounded-card border-2 border-ink bg-[#0b0b0b]">
         {mode === "3d" ? (
-          <div className="h-[calc(100dvh-300px)] min-h-[380px] md:h-[calc(100dvh-240px)]" data-testid="map-3d">
+          <div className="h-[calc(100dvh-280px)] min-h-[380px] md:h-[calc(100dvh-240px)]" data-testid="map-3d">
             <CampusScene
               catalog={c}
               stops={stops}
@@ -197,6 +198,7 @@ function MapInner() {
           </div>
         ) : mode === "2d" ? (
           <CampusMap2D
+            className="max-h-[calc(100dvh-220px)] min-h-[380px]"
             showAll={showAll}
             onSelectBuilding={setBuilding}
             onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}

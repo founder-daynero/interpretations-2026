@@ -33,6 +33,11 @@
   --fixed-ok: #0f7a45;
   --fixed-danger: #c0262d;
   --yellow: #fbed21;
+
+  /* Brand type (fonts are loaded in src/app/layout.tsx). */
+  --font-heading: var(--font-abolition), var(--font-anton), Impact, sans-serif;
+  --font-sub: var(--font-acumin);
+  --font-body: var(--font-acumin);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -84,22 +89,30 @@ body {
   overflow-x: clip;
 }
 
-/* Headings: Anton stands in for Abolition (big, condensed, uppercase); see docs/design.md. */
-h1,
-h2 {
-  font-family: var(--font-heading), var(--font-sub), sans-serif;
-  font-weight: 400 !important;
-  text-transform: uppercase;
-  letter-spacing: 0.005em;
-  line-height: 0.95;
-  text-wrap: balance;
+/* Element defaults sit in the base layer so utility classes (font-display and friends) win. */
+@layer base {
+  /* Headings: Abolition, uppercase (see docs/design.md). */
+  h1,
+  h2 {
+    font-family: var(--font-heading), var(--font-sub), sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.005em;
+    line-height: 0.95;
+    text-wrap: balance;
+  }
+  /* Smaller headings: Acumin Condensed Medium. */
+  h3 {
+    font-family: var(--font-sub), var(--font-body), sans-serif;
+    font-stretch: 75%;
+    letter-spacing: 0;
+    line-height: 1.05;
+    text-wrap: balance;
+  }
 }
-/* Smaller headings: Barlow Condensed stands in for Acumin Condensed Medium. */
-h3 {
-  font-family: var(--font-sub), var(--font-body), sans-serif;
-  letter-spacing: 0;
-  line-height: 1.05;
-  text-wrap: balance;
+/* Buttons and labels: Acumin Condensed. */
+.font-condensed {
+  font-stretch: 75%;
 }
 /* Anything set in the display face reads as the brand headline type. */
 .font-display {
@@ -116,6 +129,7 @@ a {
 /* The brand's tracked-out label style ("LOGO COLOUR VARIATIONS"): small condensed caps. */
 .eyebrow {
   font-family: var(--font-sub), sans-serif;
+  font-stretch: 75%;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.22em;
