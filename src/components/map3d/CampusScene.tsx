@@ -139,6 +139,11 @@ function BuildingBlock({
   const cut = floor === null ? storeys : Math.min(floor, storeys - 1);
   const plate = floor === null ? null : floorY(cut);
   const outline = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w, full, b.d)), [b.w, b.d, full]);
+  // Each block's roof is edged in pink, so joined blocks (ROOH and RAAH, RAQS and RAS) read as two.
+  const roofEdge = useMemo(
+    () => new THREE.EdgesGeometry(new THREE.PlaneGeometry(b.w - 0.3, b.d - 0.3).rotateX(-Math.PI / 2)),
+    [b.w, b.d],
+  );
   const lit = selected || hover;
   const wall = 0.3;
   const low = 1.1;
@@ -168,9 +173,13 @@ function BuildingBlock({
               <meshStandardMaterial color={cut === 0 ? pal.terra : pal.upper} roughness={0.85} />
             </mesh>
           ))}
-          {/* The rest of the block, as a faint outline, so you still see how tall it is. */}
+          {/* The floors above, as see-through glass, so the block still reads as a whole building. */}
+          <mesh position={[0, (plate + low + full) / 2, 0]} raycast={() => null}>
+            <boxGeometry args={[b.w, full - plate - low, b.d]} />
+            <meshStandardMaterial color={pal.upper} transparent opacity={0.16} depthWrite={false} />
+          </mesh>
           <lineSegments geometry={outline} position={[0, full / 2, 0]} raycast={() => null}>
-            <lineBasicMaterial color="#6b6b6b" transparent opacity={0.45} />
+            <lineBasicMaterial color="#9a9a9a" transparent opacity={0.6} />
           </lineSegments>
         </>
       )}
@@ -191,6 +200,11 @@ function BuildingBlock({
         <planeGeometry args={[b.w, b.d]} />
         <meshBasicMaterial color={pal.blue} transparent opacity={lit ? 0.28 : 0} depthWrite={false} />
       </mesh>
+      {plate === null && !lit && (
+        <lineSegments geometry={roofEdge} position={[0, full + 0.02, 0]} raycast={() => null}>
+          <lineBasicMaterial color={pal.blue} />
+        </lineSegments>
+      )}
       {lit && (
         <lineSegments geometry={outline} position={[0, full / 2, 0]} raycast={() => null}>
           <lineBasicMaterial color={pal.blue} />
@@ -325,7 +339,7 @@ function FitOnMount({ at }: { at: Point }) {
     const tx = at.x * 0.5;
     const tz = at.z * 0.5;
     controls.target.set(tx, 0, tz);
-    camera.position.set(tx - 22 * k, 46 * k, tz + 40 * k);
+    camera.position.set(tx - 30 * k, 68 * k, tz + 60 * k);
     controls.update();
     // Only on first mount; later framing is up to the visitor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -617,7 +631,7 @@ export default function CampusScene(props: CampusSceneProps) {
         minPolarAngle={0.3}
         maxPolarAngle={1.2}
         minDistance={12}
-        maxDistance={120}
+        maxDistance={170}
         screenSpacePanning={false}
       />
       <KeepOnCampus />

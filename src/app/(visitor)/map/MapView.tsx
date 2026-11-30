@@ -46,7 +46,8 @@ function MapInner() {
     [c.buildings, c.settings.metresPerUnit],
   );
   const walkStops = useMemo(() => buildStops(walks), [walks]);
-  const [floor, setFloor] = useState<number>(from.floor ?? 0);
+  // Whole buildings first; pick a floor to cut them open.
+  const [floor, setFloor] = useState<number | null>(null);
   // Street view: where you stand, and the project it guides you to.
   const [street, setStreet] = useState<Stop | null>(null);
   const [guideTo, setGuideTo] = useState<string | null | undefined>(undefined);
@@ -165,6 +166,14 @@ function MapInner() {
             aria-label="Floor"
             className="absolute top-16 right-3 flex flex-col overflow-hidden rounded-control border-2 border-white bg-black font-display text-lg"
           >
+            <button
+              aria-pressed={floor === null}
+              aria-label="Whole buildings"
+              onClick={() => setFloor(null)}
+              className={`h-10 w-10 font-condensed text-[13px] font-bold tracking-[0.04em] uppercase ${floor === null ? "bg-yellow text-fixed-ink" : "text-white"}`}
+            >
+              All
+            </button>
             {FLOORS.map((f) => (
               <button
                 key={f}
@@ -246,7 +255,7 @@ function MapInner() {
               <Button
                 className="mt-2 min-h-10 w-full"
                 onClick={() => {
-                  openStreet(selected.id, selectedFloors.includes(floor) ? floor : undefined);
+                  openStreet(selected.id, floor !== null && selectedFloors.includes(floor) ? floor : undefined);
                   setBuilding(null);
                 }}
               >
