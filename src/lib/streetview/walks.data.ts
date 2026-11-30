@@ -898,10 +898,10 @@ export const WALK_DATA: WalkData[] = [
     ],
   },
   {
-    id: "court-rizq",
+    id: "rizq-g",
     file: "Courtyard_RizqEntrance_web.mp4",
-    label: "Courtyard to the Rizq entrance",
-    buildingId: "COURTYARD",
+    label: "RIZQ ground floor, from the courtyard",
+    buildingId: "RIZQ",
     floor: 0,
     loop: false,
     fps: 4,

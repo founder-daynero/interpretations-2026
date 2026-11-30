@@ -152,20 +152,30 @@ export const DOORS: { a: DoorSide; b: DoorSide; label?: string }[] = [
     b: { walk: "court-1", t: 5.25, at: 0.25 },
     label: "Across the courtyard",
   },
+  // RIZQ, from Sidd's marked-up still and the Rizq entrance clip: at 1:18 the courtyard walk passes the
+  // path along RIZQ's terracotta wall; the clip walks that path (0:15) into the ground-floor passage.
+  { a: { walk: "court-1", t: 78.5, at: 0.855 }, b: { walk: "rizq-g", t: 15.25, at: 0.65 } },
+];
+
+/**
+ * Lift doors seen in the footage, joined floor to floor: a move you can make without a route.
+ * RIZQ: the lift by the floor directory in the ground-floor passage (entrance clip 0:53), and the
+ * lift the 3rd-floor walk starts at.
+ */
+export const LIFT_DOORS: { a: DoorSide; b: DoorSide }[] = [
+  { a: { walk: "rizq-g", t: 53, at: 0.96 }, b: { walk: "rizq-3", t: 0, at: 0.35 } },
 ];
 
 /**
  * Entrances seen in the courtyard footage of buildings with no footage inside yet: a sign, not a
- * move. Timestamps are Sidd's (courtyard walk 1:18 RIZQ, 2:35 RAAH, 2:58 Rooh reception, 4:16 RANG, 5:20 RTA).
+ * move. Timestamps are Sidd's (courtyard walk 2:35 RAAH, 2:58 Rooh reception, 4:16 RANG, 5:29 RTA). RIZQ has footage, so it's a door.
  */
 export const ENTRANCES: (DoorSide & { label: string })[] = [
-  // 1:18, from Sidd's marked-up still: the path along the RIZQ wall, right of the tree, into the
-  // passage at the back (not the cream staircase left of the tree).
-  { walk: "court-1", t: 78.5, at: 0.855, label: "RIZQ entrance" },
   { walk: "court-2", t: 55.4, at: 0.25, label: "RAAH entrance" },
   { walk: "court-2", t: 77.65, at: 0.2, label: "Rooh reception" },
   { walk: "court-3", t: 60.05, at: 0.52, label: "RANG entrance" },
-  { walk: "court-4", t: 22.45, at: 0.42, label: "RTA entrance" },
+  // 5:29, from Sidd's marked-up still: the open doorway right of the RTA board, where people sit on the step.
+  { walk: "court-4", t: 33.7, at: 0.65, label: "RTA entrance" },
 ];
 
 /** The plan bearing of a point `at` across the 360° frame shown at `stop`. */
@@ -277,6 +287,23 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
       });
     }
 
+  for (const lift of LIFT_DOORS)
+    for (const [mine, other] of [
+      [lift.a, lift.b],
+      [lift.b, lift.a],
+    ]) {
+      if (stop.walk.id !== mine.walk || stopAt(stops, mine.walk, mine.t) !== stop) continue;
+      const to = stopAt(stops, other.walk, other.t);
+      if (!to) continue;
+      links.push({
+        to,
+        kind: "stairs",
+        label: `Lift to ${floorName(to.floor)}`,
+        bearing: bearingInFrame(stop, mine.at),
+        face: bearingInFrame(to, other.at) + Math.PI,
+      });
+    }
+
   // Hops into a connected building.
   for (const c of CONNECTIONS) {
     for (const [mine, other] of [
@@ -347,6 +374,8 @@ export function routeGraph(stops: Stop[]): Map<string, { hop: Hop; cost: number 
   };
   for (const s of stops) {
     for (const l of linksFrom(s, stops)) {
+      // Lift doors are ridden as lift hops below.
+      if (l.to.floor !== s.floor && l.label.startsWith("Lift to")) continue;
       const d = Math.hypot(l.to.x - s.x, l.to.z - s.z);
       // Changing buildings indoors (the 4th-floor bridge) is a last resort: go via the ground floor and courtyard.
       const indoorsAcross =
@@ -365,13 +394,16 @@ export function routeGraph(stops: Stop[]): Map<string, { hop: Hop; cost: number 
   }
   for (const [bid, lobbies] of byBuilding) {
     const at = lobbies[0];
+    const door = LIFT_DOORS.find((l) => l.b.walk === at.walk.id && l.b.t === at.t)?.a;
     const ground =
+      (door && stopAt(stops, door.walk, door.t)) ??
       nearestStop(
         stops.filter((s) => s.walk.floorTo === undefined),
         at,
         bid,
         0,
-      ) ?? nearestStop(stops, at, OUTDOORS, 0);
+      ) ??
+      nearestStop(stops, at, OUTDOORS, 0);
     const nodes = ground ? [ground, ...lobbies] : lobbies;
     for (const a of nodes)
       for (const b of nodes) {

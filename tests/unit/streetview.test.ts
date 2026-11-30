@@ -28,7 +28,12 @@ describe("street view walks", () => {
 
   it("keeps each whole-floor walk on its building", () => {
     for (const s of stops.filter(
-      (x) => x.walk.floorTo === undefined && !x.walk.id.endsWith("-ras") && x.walk.buildingId !== OUTDOORS,
+      // RIZQ's ground floor walk starts out in the courtyard and steps out of the Rizq gate.
+      (x) =>
+        x.walk.floorTo === undefined &&
+        !x.walk.id.endsWith("-ras") &&
+        x.walk.id !== "rizq-g" &&
+        x.walk.buildingId !== OUTDOORS,
     )) {
       const b = BUILDINGS.find((x) => x.id === s.walk.buildingId)!;
       // Within the footprint's bounding circle, with a little slack for drift.
@@ -74,7 +79,7 @@ describe("street view walks", () => {
     const court = stops.filter((s) => s.walk.buildingId === OUTDOORS);
     const hops = court.flatMap((s) => linksFrom(s, stops)).filter((l) => l.kind === "across");
     const to = new Set(hops.map((l) => l.to.walk.id));
-    expect(to).toContain("court-rizq");
+    expect(to).toContain("rizq-g");
     for (const g of ["ras-g", "raqs-g"]) {
       const out = stops
         .filter((s) => s.walk.id === g)
@@ -119,6 +124,14 @@ describe("street view walks", () => {
     expect(across.map((l) => l.to.walk.id).sort()).toEqual(["court-1", "court-2"]);
   });
 
+  it("walks into RIZQ from the courtyard and rides its lift between the ground and 3rd floors", () => {
+    const from = (id: string) => stops.filter((s) => s.walk.id === id).flatMap((s) => linksFrom(s, stops));
+    expect(from("court-1").find((l) => l.label === "Enter RIZQ")?.to.walk.id).toBe("rizq-g");
+    expect(from("rizq-g").find((l) => l.label === "Out to the courtyard")?.to.walk.id).toBe("court-1");
+    expect(from("rizq-g").find((l) => l.label === "Lift to floor 3")?.to.id).toBe("rizq-3:0");
+    expect(from("rizq-3").find((l) => l.label === "Lift to ground floor")?.to.walk.id).toBe("rizq-g");
+  });
+
   describe("routes to a project", () => {
     const graph = routeGraph(stops);
     const summary = (from: string, buildingId: string, floor: number) => {
@@ -135,6 +148,9 @@ describe("street view walks", () => {
       expect(legs).toContain("COURTYARD 0");
       expect(legs.at(-1)).toMatch(/RIZQ 3|lift 0>3/);
       expect(legs.indexOf("COURTYARD 0")).toBeLessThan(legs.indexOf("lift 0>3"));
+      // In through the RIZQ entrance passage, then up its lift.
+      expect(legs.indexOf("RIZQ 0")).toBeGreaterThan(legs.indexOf("COURTYARD 0"));
+      expect(legs.indexOf("RIZQ 0")).toBeLessThan(legs.indexOf("lift 0>3"));
     });
 
     it("uses the lift within a building, without going outside", () => {

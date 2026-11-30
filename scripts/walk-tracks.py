@@ -43,7 +43,7 @@ META = {
  'Raqs_5thFloor':('raqs-5','RAQS 5th floor','RAQS',5,None),
  'Rizq_3rdFloor_1':('rizq-3','RIZQ 3rd floor','RIZQ',3,None),
  'Rizq_3rdFloor_2_RasConnection':('rizq-3-ras','RIZQ 3rd floor, link to RAS','RIZQ',3,None),
- 'Courtyard_RizqEntrance':('court-rizq','Courtyard to the Rizq entrance','COURTYARD',0,None),
+ 'Courtyard_RizqEntrance':('rizq-g','RIZQ ground floor, from the courtyard','RIZQ',0,None),
  'Courtyard_1_part1':('court-1','Courtyard walk, part 1','COURTYARD',0,None),
  'Courtyard_1_part2':('court-2','Courtyard walk, part 2','COURTYARD',0,None),
  'Courtyard_1_part3':('court-3','Courtyard walk, part 3','COURTYARD',0,None),
