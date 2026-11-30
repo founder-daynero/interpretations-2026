@@ -183,12 +183,53 @@ export const ENTRANCES: (DoorSide & { label: string })[] = [
 /** The plan bearing of a point `at` across the 360° frame shown at `stop`. */
 export const bearingInFrame = (stop: Stop, at: number) => at * 2 * Math.PI + headingOffset(stop.walk, stop.t);
 
-/** Entrance signs to show at a stop. */
+/**
+ * How far (plan units) an entrance stands from the spot it was read off the footage. Only used to aim
+ * its sign from the spots nearby; at the spot itself the sign follows the footage exactly.
+ */
+const ENTRANCE_RANGE = 2.5;
+/** Entrance signs also show from spots this close (plan units) to the one they were read at. */
+const ENTRANCE_SEEN_WITHIN = 4.5;
+
+/**
+ * Entrance signs to show at a stop: the ENTRANCES, and the courtyard side of each DOOR into a building.
+ * Each is read off the footage at one spot; from the spots around it the sign points at the same place.
+ */
 export function entrancesAt(stop: Stop, stops: Stop[]): { label: string; bearing: number }[] {
-  return ENTRANCES.filter((e) => e.walk === stop.walk.id && stopAt(stops, e.walk, e.t) === stop).map((e) => ({
-    label: e.label,
-    bearing: bearingInFrame(stop, e.at),
-  }));
+  const marks: { side: DoorSide; label: string; door: boolean }[] = [
+    ...ENTRANCES.map((e) => ({ side: e, label: e.label, door: false })),
+    ...DOORS.flatMap((d) =>
+      [
+        [d.a, d.b],
+        [d.b, d.a],
+      ].flatMap(([mine, other]) => {
+        const into = WALK_DATA.find((w) => w.id === other.walk)?.buildingId;
+        const here = WALK_DATA.find((w) => w.id === mine.walk)?.buildingId;
+        if (here !== OUTDOORS || !into || into === OUTDOORS || d.label) return [];
+        return [{ side: mine, label: `${into} entrance`, door: true }];
+      }),
+    ),
+  ];
+  const out = new Map<string, { label: string; bearing: number; d: number }>();
+  for (const m of marks) {
+    const at = stopAt(stops, m.side.walk, m.side.t);
+    if (!at || at.walk.buildingId !== stop.walk.buildingId || at.floor !== stop.floor) continue;
+    const bearing = bearingInFrame(at, m.side.at);
+    let mark: { label: string; bearing: number; d: number } | undefined;
+    if (at === stop) {
+      // A door's own spot already has its "Enter …" arrow.
+      if (!m.door) mark = { label: m.label, bearing, d: 0 };
+    } else {
+      const d = Math.hypot(at.x - stop.x, at.z - stop.z);
+      if (d > ENTRANCE_SEEN_WITHIN) continue;
+      const px = at.x + Math.cos(bearing) * ENTRANCE_RANGE;
+      const pz = at.z + Math.sin(bearing) * ENTRANCE_RANGE;
+      mark = { label: m.label, bearing: Math.atan2(pz - stop.z, px - stop.x), d };
+    }
+    const prev = mark && out.get(mark.label);
+    if (mark && (!prev || mark.d < prev.d)) out.set(mark.label, mark);
+  }
+  return [...out.values()].map(({ label, bearing }) => ({ label, bearing }));
 }
 
 const stopAt = (stops: Stop[], walk: string, t: number) => {

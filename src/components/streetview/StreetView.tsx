@@ -202,25 +202,30 @@ function Chevron({
   onGo: () => void;
 }) {
   const [hover, setHover] = useState(false);
-  const dist = 4.6;
+  // Far enough out that the arrows sit close to eye level: nearer in, they drop off the bottom of the
+  // screen as soon as you zoom in or look up a little.
+  const dist = 6;
   const x = Math.cos(link.bearing) * dist;
   const z = Math.sin(link.bearing) * dist;
   const color = highlight ? PINK : hover ? "#ffffff" : YELLOW;
   return (
     <group position={[x, -EYE + 0.02, z]} rotation={[0, -link.bearing, 0]}>
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        scale={0.95}
-        geometry={chevronGeo}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (!disabled) onGo();
-        }}
-        onPointerOver={() => setHover(true)}
-        onPointerOut={() => setHover(false)}
-      >
-        <meshBasicMaterial color={color} transparent opacity={disabled ? 0.35 : 0.95} depthTest={false} />
-      </mesh>
+      {/* Tilted up towards you a little, so it reads as an arrow and not a sliver on the ground. */}
+      <group rotation={[0, 0, 0.45]}>
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={1.7}
+          geometry={chevronGeo}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!disabled) onGo();
+          }}
+          onPointerOver={() => setHover(true)}
+          onPointerOut={() => setHover(false)}
+        >
+          <meshBasicMaterial color={color} transparent opacity={disabled ? 0.35 : 0.95} depthTest={false} />
+        </mesh>
+      </group>
       {/* A bigger invisible hit area, so the chevron is easy to tap on a phone. */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
@@ -229,11 +234,11 @@ function Chevron({
           if (!disabled) onGo();
         }}
       >
-        <circleGeometry args={[1.1, 16]} />
+        <circleGeometry args={[1.8, 16]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       {(((link.kind === "across" || link.kind === "stairs") && link.label) || highlight) && (
-        <Html position={[0.2, 0.5 + row * 0.55, 0]} center zIndexRange={[20, 10]} style={{ pointerEvents: "none" }}>
+        <Html position={[0.2, 0.7 + row * 0.8, 0]} center zIndexRange={[20, 10]} style={{ pointerEvents: "none" }}>
           <span
             className={`block px-1.5 py-0.5 font-condensed text-[12px] font-bold tracking-[0.05em] whitespace-nowrap uppercase ${highlight ? "bg-[#e52e82] text-white" : "bg-black/85 text-white"}`}
           >

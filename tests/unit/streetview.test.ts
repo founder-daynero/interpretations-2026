@@ -3,6 +3,7 @@ import { BUILDINGS } from "@/lib/domain/seed";
 import {
   buildStops,
   buildWalks,
+  entrancesAt,
   floorsWithWalks,
   headingOffset,
   linksFrom,
@@ -132,6 +133,12 @@ describe("street view walks", () => {
     expect(from("rizq-g").find((l) => l.label === "Out to the courtyard")?.to.walk.id).toBe("court-1");
     expect(from("rizq-g").find((l) => l.label === "Lift to floor 3")?.to.id).toBe("rizq-3:0");
     expect(from("rizq-3").find((l) => l.label === "Lift to ground floor")?.to.walk.id).toBe("rizq-g");
+  });
+
+  it("shows each entrance sign from the spots around it, not just the one it was read at", () => {
+    const seen = (label: string) => stops.filter((s) => entrancesAt(s, stops).some((e) => e.label === label));
+    for (const label of ["RTA entrance", "RANG entrance", "RAAH entrance", "RIZQ entrance", "RAS entrance"])
+      expect(seen(label).length, label).toBeGreaterThan(2);
   });
 
   describe("routes to a project", () => {
