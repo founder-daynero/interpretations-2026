@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CampusMap2D } from "@/components/CampusMap2D";
+import { floorName } from "@/lib/domain/campus";
 import { Mascot } from "@/components/Mascot";
 import { MediaViewer } from "@/components/map3d/MediaViewer";
 import { LazyCampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
@@ -277,7 +278,7 @@ function NextCard({ stop }: { stop: Stop }) {
       <div id="next-stop-more" hidden={!open} className="border-t-2 border-fixed-ink px-3 pt-2.5 pb-3">
         <p className="text-sm">
           {project
-            ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, room ${project.room}` : ""}${project.floor > 0 ? `, floor ${project.floor}` : ""}.`
+            ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, room ${project.room}` : ""}${project.roomConfirmed ? `, ${floorName(project.floor)}` : ""}.`
             : stop.kind === "event"
               ? `${c.buildingName(stop.event.buildingId)}, ${stop.event.room}.`
               : ""}

@@ -8,6 +8,7 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getStaff, type Staff } from "@/lib/admin/auth";
 import { CATALOG_TAG } from "@/lib/catalog";
+import { floorFromRoom } from "@/lib/domain/campus";
 import { CLUSTER_IDS } from "@/lib/domain/types";
 import { supabaseServer } from "@/lib/supabase/server";
 import { sendPendingPostcards } from "@/lib/postcard/send";
@@ -93,7 +94,8 @@ export async function saveProject(f: FormData) {
     const row: Record<string, unknown> = {
       building_id: str(f, "building"),
       room: str(f, "room").slice(0, 40),
-      floor: Math.max(0, num(f, "floor") || 0),
+      // A numbered room says its floor (501 is on floor 5); otherwise use the floor field, 0 = ground.
+      floor: floorFromRoom(str(f, "room")) ?? Math.min(5, Math.max(0, num(f, "floor") || 0)),
       step_free: bool(f, "stepFree"),
       one_liner: str(f, "oneLiner").slice(0, 200),
     };

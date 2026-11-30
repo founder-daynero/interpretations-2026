@@ -36,7 +36,7 @@ export interface Building {
   rotation: number;
   /** Height of the 3D block in plan units. */
   height: number;
-  /** Number of floors above ground that hold projects (0 = ground only). */
+  /** Floors above the ground floor (every SMI block has ground plus floors 1 to 5). */
   upperFloors: number;
   hasLift: boolean;
 }
@@ -46,7 +46,7 @@ export interface Gate {
   name: string;
   /** Walking path from the gate into the courtyard; path[0] is the gate itself. */
   path: Point[];
-  /** False while the gate is a guess from the plan (North and West paths). */
+  /** False while the gate is a guess from the plan rather than confirmed on site. */
   confirmed: boolean;
   active: boolean;
 }
@@ -62,7 +62,7 @@ export interface Project {
   clusters: ClusterId[];
   buildingId: string;
   room: string;
-  /** 0 = ground floor. */
+  /** 0 = ground floor, up to 5. Rooms are numbered by floor: 501 is on floor 5. */
   floor: number;
   /** False until organisers confirm the room. Visitors then see the building only. */
   roomConfirmed: boolean;
