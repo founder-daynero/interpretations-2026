@@ -106,6 +106,11 @@ describe("street view walks", () => {
     expect(jumps).toBeLessThan(own.length / 4);
   });
 
+  it("cuts straight across the courtyard from the Rooh reception to the RAS-RAQS common area", () => {
+    const across = stops.flatMap((s) => linksFrom(s, stops)).filter((l) => l.label === "Across the courtyard");
+    expect(across.map((l) => l.to.walk.id).sort()).toEqual(["court-1", "court-2"]);
+  });
+
   describe("routes to a project", () => {
     const graph = routeGraph(stops);
     const summary = (from: string, buildingId: string, floor: number) => {

@@ -122,6 +122,19 @@ export const CONNECTIONS: { a: string; b: string }[] = [
   { a: "raqs-g", b: "court" },
 ];
 
+/**
+ * Straight across the courtyard, where no footage runs (the walk goes round its edge): the Rooh
+ * reception (2:58 into the courtyard walk) to the RAS-RAQS common area (0:08). The view fades across.
+ */
+export const SHORTCUTS: { a: { walk: string; t: number }; b: { walk: string; t: number }; label: string }[] = [
+  { a: { walk: "court-2", t: 178 - 99.099 }, b: { walk: "court-1", t: 8 }, label: "Across the courtyard" },
+];
+const stopAt = (stops: Stop[], walk: string, t: number) => {
+  let best: Stop | undefined;
+  for (const s of stops) if (s.walk.id === walk && (!best || Math.abs(s.t - t) < Math.abs(best.t - t))) best = s;
+  return best;
+};
+
 const matches = (id: string, name: string) => id === name || id.startsWith(`${name}-`);
 
 /** For a connected pair, the two stops (one on each side) that sit closest together. */
@@ -187,6 +200,14 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
     const kind = s.walk.floorTo !== undefined ? "stairs" : "across";
     add(s, kind, kind === "stairs" ? `Stairs to ${floorName(s.walk.floorTo ?? 0)}` : s.walk.label);
   }
+
+  for (const sc of SHORTCUTS)
+    for (const [mine, other] of [
+      [sc.a, sc.b],
+      [sc.b, sc.a],
+    ])
+      if (stop.walk.id === mine.walk && stopAt(stops, mine.walk, mine.t) === stop)
+        add(stopAt(stops, other.walk, other.t), "across", sc.label);
 
   // Hops into a connected building.
   for (const c of CONNECTIONS) {
