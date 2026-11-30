@@ -1,0 +1,72 @@
+{
+  "Raqs_2ndFloor": {
+    "turn": 255,
+    "dx": 0.83,
+    "dz": 0.36
+  },
+  "Raqs_3rdFloor": {
+    "turn": 66,
+    "dx": -0.43,
+    "dz": 0.15
+  },
+  "Raqs_4thFloor": {
+    "turn": 0,
+    "dx": 0.38,
+    "dz": -0.43
+  },
+  "Raqs_5thFloor": {
+    "turn": 219,
+    "dx": -0.37,
+    "dz": 0.42
+  },
+  "Raqs_GroundFloor": {
+    "turn": 18,
+    "dx": 0.79,
+    "dz": -0.27
+  },
+  "Ras_1stFloor": {
+    "turn": 207,
+    "dx": 1.1,
+    "dz": 0.51
+  },
+  "Ras_2ndFloor": {
+    "turn": 129,
+    "dx": 0.56,
+    "dz": -0.21
+  },
+  "Ras_4thFloor": {
+    "turn": 255,
+    "dx": -0.3,
+    "dz": 0.83
+  },
+  "Ras_5thFloor": {
+    "turn": 201,
+    "dx": -0.51,
+    "dz": -0.84
+  },
+  "Ras_FirstGroundStaircase": {
+    "turn": 123,
+    "dx": 0.39,
+    "dz": -0.47
+  },
+  "Ras_GroundFirstFloor": {
+    "turn": 222,
+    "dx": 0.55,
+    "dz": -0.35
+  },
+  "Ras_GroundFloor": {
+    "turn": 246,
+    "dx": -0.36,
+    "dz": -1.34
+  },
+  "Rizq_3rdFloor_1": {
+    "turn": 291,
+    "dx": -0.22,
+    "dz": -0.69
+  },
+  "Rizq_3rdFloor_2_RasConnection": {
+    "turn": 18,
+    "dx": -2.56,
+    "dz": -0.09
+  }
+}

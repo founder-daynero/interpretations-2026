@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""
+Turns the 360° walk videos into Street View tracks: src/lib/streetview/walks.data.ts.
+
+For each <name>_web.mp4 in a folder:
+  1. Optical flow along the horizon, 4 times a second. A 360° frame's sideways flow is
+     c0 + k*sin(az - fwd): c0 is the camera turning, and fwd is where it is walking towards.
+  2. Integrate both into a walk (0.28 m per moving step, about walking pace) and close loops.
+  3. Stops every 4 m.
+Pinning each walk onto its building (turn, dx, dz) lives in scripts/walk-placement.json, first
+fitted so the walk sits inside its building with its brightest side facing the courtyard.
+
+Usage: python3 scripts/walk-tracks.py <folder of *_web.mp4> [work folder]
+Needs ffmpeg, numpy and opencv-python-headless.
+"""
+
+import glob, json, math, os, subprocess, sys
+import cv2
+import numpy as np
+
+FPS, W, H, STEP_M = 4, 720, 360, 0.28
+META = {
+ 'Ras_GroundFloor':('ras-g','RAS ground floor','RAS',0,None),
+ 'Ras_FirstGroundStaircase':('ras-stairs-g1','RAS stairs, ground to 1st','RAS',0,1),
+ 'Ras_GroundFirstFloor':('ras-g1','RAS ground to 1st floor','RAS',0,1),
+ 'Ras_1stFloor':('ras-1','RAS 1st floor','RAS',1,None),
+ 'Ras_2ndFloor':('ras-2','RAS 2nd floor','RAS',2,None),
+ 'Ras_4thFloor':('ras-4','RAS 4th floor','RAS',4,None),
+ 'Ras_5thFloor':('ras-5','RAS 5th floor','RAS',5,None),
+ 'Raqs_GroundFloor':('raqs-g','RAQS ground floor','RAQS',0,None),
+ 'Raqs_2ndFloor':('raqs-2','RAQS 2nd floor','RAQS',2,None),
+ 'Raqs_3rdFloor':('raqs-3','RAQS 3rd floor','RAQS',3,None),
+ 'Raqs_4thFloor':('raqs-4','RAQS 4th floor','RAQS',4,None),
+ 'Raqs_5thFloor':('raqs-5','RAQS 5th floor','RAQS',5,None),
+ 'Rizq_3rdFloor_1':('rizq-3','RIZQ 3rd floor','RIZQ',3,None),
+ 'Rizq_3rdFloor_2_RasConnection':('rizq-3-ras','RIZQ 3rd floor, link to RAS','RIZQ',3,None),
+}
+
+
+def odometry(src):
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", src, "-vf", f"fps={FPS},scale={W}:{H}",
+                          "-f", "rawvideo", "-pix_fmt", "gray", "-"], stdout=subprocess.PIPE)
+    frames = []
+    while True:
+        b = p.stdout.read(W * H)
+        if len(b) < W * H:
+            break
+        frames.append(np.frombuffer(b, np.uint8).reshape(H, W))
+    th = (np.arange(W) + 0.5) / W * 2 * np.pi
+    A = np.stack([np.ones(W), np.sin(th), np.cos(th)], 1)
+    rows = slice(int(H * 0.30), int(H * 0.48))  # just above the horizon, clear of the person filming
+    out = []
+    for i in range(1, len(frames)):
+        f = cv2.calcOpticalFlowFarneback(frames[i - 1], frames[i], None, 0.5, 5, 25, 3, 7, 1.5, 0)
+        um = np.median(f[rows, :, 0], axis=0)
+        w = np.ones(W)
+        for _ in range(4):
+            x, *_ = np.linalg.lstsq(A * w[:, None], um * w, rcond=None)
+            r = um - A @ x
+            s = np.median(np.abs(r)) * 1.5 + 1e-6
+            w = 1 / (1 + (r / s) ** 2)
+        c0, c1, c2 = x
+        out.append((c0 / W * 360, math.atan2(-c2, c1), math.hypot(c1, c2)))
+    return np.array(out)
+
+def track(o):
+    yaw, phi, mag = o[:, 0], o[:, 1], o[:, 2]
+    k = np.ones(8) / 8
+    sx = np.convolve(np.sin(phi) * mag, k, "same"); cx = np.convolve(np.cos(phi) * mag, k, "same")
+    R = -np.radians(np.cumsum(yaw))
+    psi = np.arctan2(sx, cx) + R
+    mov = np.clip(np.hypot(sx, cx) - 1.0, 0, 1)
+    x = np.r_[0, np.cumsum(np.cos(psi) * mov * STEP_M)]; z = np.r_[0, np.cumsum(np.sin(psi) * mov * STEP_M)]
+    R = np.r_[0, R]; length = float((mov * STEP_M).sum()); closure = float(math.hypot(x[-1], z[-1]))
+    loop = closure < 0.12 * length
+    if loop:
+        t = np.linspace(0, 1, len(x)); x -= t * x[-1]; z -= t * z[-1]
+    x -= x.mean(); z -= z.mean()
+    dist = np.r_[0, np.cumsum(mov * STEP_M)]
+    stops = [0]
+    for i in range(1, len(dist)):
+        if dist[i] - dist[stops[-1]] >= 4.0:
+            stops.append(i)
+    if dist[-1] - dist[stops[-1]] > 1.5:
+        stops.append(len(dist) - 1)
+    return dict(fps=FPS, length=round(length, 1), loop=bool(loop), R=[float(np.degrees(v)) for v in R],
+                x=x.tolist(), z=z.tolist(), stops=[i / FPS for i in stops])
+
+if __name__ == "__main__":
+    src = sys.argv[1]; work = sys.argv[2] if len(sys.argv) > 2 else "walk-tracks"
+    os.makedirs(work, exist_ok=True)
+    for name in META:
+        out = os.path.join(work, f"{name}.track.json")
+        if not os.path.exists(out):
+            json.dump(track(odometry(os.path.join(src, f"{name}_web.mp4"))), open(out, "w"))
+            print("tracked", name)
+    here = os.path.dirname(os.path.abspath(__file__))
+    os.chdir(work)
+    sys.argv = ["gen", os.path.join(here, "..", "src", "lib", "streetview", "walks.data.ts"),
+                os.path.join(here, "walk-placement.json")]
+    exec(compile(open(os.path.join(here, "walk-gen.py")).read(), "walk-gen.py", "exec"))

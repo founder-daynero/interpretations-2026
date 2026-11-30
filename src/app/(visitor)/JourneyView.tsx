@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import { CampusMap2D } from "@/components/CampusMap2D";
 import { floorName } from "@/lib/domain/campus";
 import { Mascot } from "@/components/Mascot";
-import { MediaViewer } from "@/components/map3d/MediaViewer";
 import { LazyCampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
 import { ButtonLink } from "@/components/ui";
 import type { Stop } from "@/lib/domain/routing";
@@ -49,8 +48,6 @@ function JourneyMap() {
   const [choice, setChoice] = useState<"2d" | "3d" | null>(null);
   const mode = choice ?? (webgl && ready ? "3d" : "2d");
   const [building, setBuilding] = useState<string | null>(null);
-  const [zone, setZone] = useState<string | null>(null);
-  const openZone = zone ? c.zones.find((z) => z.id === zone) : undefined;
   const next = stops[0];
   // Start the 3D view looking at the next stop, far enough out to see where you are too.
   const focus = useMemo(
@@ -70,12 +67,10 @@ function JourneyMap() {
             from={from}
             collected={s.collected}
             showAll={false}
-            showFloors
             focus={focus}
             selectedBuilding={building}
             onSelectBuilding={(id) => setBuilding(id || null)}
             onSelectProject={open}
-            onSelectZone={setZone}
           />
         </div>
       ) : (
@@ -109,7 +104,6 @@ function JourneyMap() {
         <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
         <span className="max-w-[46vw] truncate md:max-w-[30vw]">You are {from.label}</span>
       </Link>
-      {openZone && <MediaViewer zone={openZone} onClose={() => setZone(null)} />}
     </div>
   );
 }
@@ -303,7 +297,7 @@ function NextCard({ stop }: { stop: Stop }) {
           ))}
         </p>
         {project && c.zones.some((z) => z.buildingId === project.buildingId) && (
-          <p className="mt-2 text-sm">Tricky to find. The map has a 360° walk-through of the way in.</p>
+          <p className="mt-2 text-sm">Tricky to find. The map has a street view that walks you there.</p>
         )}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <ButtonLink variant="dark" className="min-h-10 px-2" href={project ? `/map?to=${project.id}` : "/map"}>

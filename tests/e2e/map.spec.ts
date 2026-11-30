@@ -13,15 +13,17 @@ test("map page shows the flat plan first and can switch to 3D", async ({ page })
   await expect(flat).toBeVisible();
 });
 
-test("360 walk-through opens with a placeholder", async ({ page }) => {
+test("street view opens where you are, with floors and a guide to a project", async ({ page }) => {
   await page.goto("/map");
-  await page.getByLabel("Open a 360° walk-through").selectOption("rizq-corridors");
-  const dialog = page.getByRole("dialog", { name: "RIZQ corridors" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByText("Placeholder until the footage arrives")).toBeVisible();
-  await dialog.getByRole("button", { name: "3D scan" }).click();
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Street view", exact: true }).click();
+  const sv = page.getByRole("dialog", { name: "Street view" });
+  await expect(sv).toBeVisible();
+  await expect(sv.getByTestId("sv-here")).toContainText("You are here:");
+  await expect(sv.getByRole("group", { name: "Floor" })).toBeVisible();
+  await sv.getByLabel("Find a project").selectOption("p10");
+  await expect(sv.getByTestId("sv-guide")).toContainText("Ghost of a Garden");
+  await sv.getByRole("button", { name: "Back to the map" }).click();
+  await expect(sv).toBeHidden();
 });
 
 test("the map shows where you are, following your last badge", async ({ page }) => {
