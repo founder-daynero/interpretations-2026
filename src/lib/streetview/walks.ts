@@ -159,8 +159,9 @@ export const DOORS: { a: DoorSide; b: DoorSide; label?: string }[] = [
  * move. Timestamps are Sidd's (courtyard walk 1:18 RIZQ, 2:35 RAAH, 2:58 Rooh reception, 4:16 RANG, 5:20 RTA).
  */
 export const ENTRANCES: (DoorSide & { label: string })[] = [
-  // 1:18, Sidd's still: past the RIZQ board, the steps and passage behind the tree.
-  { walk: "court-1", t: 78.5, at: 0.79, label: "RIZQ entrance" },
+  // 1:18, from Sidd's marked-up still: the path along the RIZQ wall, right of the tree, into the
+  // passage at the back (not the cream staircase left of the tree).
+  { walk: "court-1", t: 78.5, at: 0.855, label: "RIZQ entrance" },
   { walk: "court-2", t: 55.4, at: 0.25, label: "RAAH entrance" },
   { walk: "court-2", t: 77.65, at: 0.2, label: "Rooh reception" },
   { walk: "court-3", t: 60.05, at: 0.52, label: "RANG entrance" },
