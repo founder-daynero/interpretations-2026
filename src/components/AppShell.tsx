@@ -11,26 +11,42 @@ const TABS = [
   {
     href: "/",
     label: "Journey",
+    // A winding path between two points.
     icon: (
       <path d="M7.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.5M5 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM19 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
     ),
   },
-  { href: "/map", label: "Map", icon: <path d="M12 3 21 8l-9 5-9-5 9-5ZM3 13l9 5 9-5" /> },
+  {
+    href: "/map",
+    label: "Map",
+    // A folded paper map.
+    icon: <path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5L9 4ZM9 4v13.5M15 6.5V20" />,
+  },
   {
     href: "/scrapbook",
     label: "Scrapbook",
-    icon: <path d="M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM8.5 14 7 21l5-3 5 3-1.5-7" />,
+    // An open book.
+    icon: <path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5ZM12 6.5v14" />,
   },
-  { href: "/live", label: "Live", icon: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2" /> },
+  {
+    href: "/live",
+    label: "Live events",
+    // A dot broadcasting.
+    icon: (
+      <path d="M12 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
+    ),
+  },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const hydrated = useHydrated();
   const { points } = useProgress();
+  // The journey and map tabs are full-screen maps, so they drop the page padding and footer.
+  const fullBleed = path === "/" || path === "/map";
   return (
     <>
-      <header className="sticky top-0 z-20 flex items-center gap-4 border-b-2 border-ink bg-bg px-[max(3vw,16px)] py-2">
+      <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-4 border-b-2 border-ink bg-bg px-[max(3vw,16px)]">
         <Link
           href="/"
           className="mr-auto flex items-center gap-3 text-ink no-underline"
@@ -41,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav
           aria-label="Sections"
-          className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t-2 border-ink bg-bg px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom,0px))] md:static md:justify-end md:gap-1 md:border-0 md:p-0"
+          className="fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] justify-around border-t-2 border-ink bg-bg px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom,0px))] md:h-auto md:static md:justify-end md:gap-1 md:border-0 md:p-0"
         >
           {TABS.map((t) => {
             const on = t.href === "/" ? path === "/" : path.startsWith(t.href);
@@ -50,7 +66,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-control px-2 font-condensed text-[13px] font-semibold uppercase tracking-[0.06em] no-underline md:min-h-11 md:flex-row md:gap-2 md:px-3.5 md:text-[17px] ${on ? "bg-blue text-on-blue" : "text-ink"}`}
+                className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 font-condensed text-[12px] whitespace-nowrap md:flex-none font-semibold uppercase tracking-[0.06em] no-underline md:min-h-11 md:flex-row md:gap-2 md:px-3.5 md:text-[17px] ${on ? "bg-blue text-on-blue" : "text-ink"}`}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -77,11 +93,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       <VisitorSync />
       <EventReminders />
-      <main className="mx-auto max-w-[1440px] px-[max(3vw,16px)] pt-5 pb-6 md:pb-10">{children}</main>
-      <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-[max(3vw,16px)] pb-28 md:pb-10">
-        <SmiLogo className="w-[220px]" />
-        <p className="eyebrow text-muted">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
-      </footer>
+      {fullBleed ? (
+        <main>{children}</main>
+      ) : (
+        <main className="mx-auto max-w-[1440px] px-[max(3vw,16px)] pt-5 pb-6 md:pb-10">{children}</main>
+      )}
+      {!fullBleed && (
+        <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-[max(3vw,16px)] pb-28 md:pb-10">
+          <SmiLogo className="w-[220px]" />
+          <p className="eyebrow text-muted">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
+        </footer>
+      )}
     </>
   );
 }

@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-test("map page shows a map and switches to the flat plan", async ({ page }) => {
+test("map page shows the flat plan first and can switch to 3D", async ({ page }) => {
   await page.goto("/map");
-  await expect(page.getByRole("heading", { name: "Campus map" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Campus map" })).toBeAttached();
   const flat = page.getByRole("img", { name: /Campus plan/ });
-  const toFlat = page.getByRole("button", { name: "Flat map" });
-  if (await toFlat.isVisible()) {
-    await expect(page.getByTestId("map-3d")).toBeVisible();
-    await toFlat.click();
+  const to2d = page.getByRole("button", { name: "2D", exact: true });
+  if (await page.getByRole("group", { name: "Map view" }).isVisible()) {
+    // With WebGL the 3D campus loads behind the plan and takes over.
+    await expect(page.getByTestId("map-3d")).toBeVisible({ timeout: 15_000 });
+    await to2d.click();
   }
   await expect(flat).toBeVisible();
 });

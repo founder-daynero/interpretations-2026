@@ -1,227 +1,383 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CampusMap2D } from "@/components/CampusMap2D";
-import { ButtonLink, Card, Chip } from "@/components/ui";
-import { walkMinutes, projectPosition, buildingPoint } from "@/lib/domain/campus";
+import { Mascot } from "@/components/Mascot";
+import { MediaViewer } from "@/components/map3d/MediaViewer";
+import { LazyCampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
+import { ButtonLink } from "@/components/ui";
+import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
+import { useActions, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
+import { routeGeometry } from "@/lib/visitor/route-geometry";
 
+/**
+ * The home screen: the campus map fills most of the phone, the next stop sits underneath as one
+ * card (tap to open, tap again or the × to close), and the rest of the journey folds away in an
+ * accordion below it.
+ */
 export function JourneyView() {
-  const c = useCatalog();
   const s = useVisitor();
   const hydrated = useHydrated();
   const router = useRouter();
-  const { plan, from, live } = usePlan();
-  const { visitedPicks } = useProgress();
 
   useEffect(() => {
     if (hydrated && !s.onboarded) router.replace("/start");
   }, [hydrated, s.onboarded, router]);
 
-  if (!hydrated || !s.onboarded) return <p className="text-muted">Loading your journey…</p>;
+  if (!hydrated || !s.onboarded) return <p className="p-5 text-muted">Loading your journey…</p>;
+  return (
+    <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col md:flex-row">
+      <JourneyMap />
+      <JourneyPanel />
+    </div>
+  );
+}
 
-  const next = plan.stops[0];
-  const zoneFor = (b: string) => c.zones.find((z) => z.buildingId === b);
-  const whyChips = (id: string) => {
-    const w = s.why[id];
-    if (!w) return null;
-    if (w.kind === "discovery") return <Chip tone="discovery">Discovery pick</Chip>;
-    if (w.kind === "event") return <Chip tone="event">Next to your event</Chip>;
-    if (w.kind === "balance") return <Chip>Quieter right now</Chip>;
-    return w.clusters.map((k) => <Chip key={k}>{c.clusters.find((x) => x.id === k)?.name ?? k}</Chip>);
-  };
+/** The flat plan shows at once; the 3D campus loads behind it and takes over when ready. */
+function JourneyMap() {
+  const c = useCatalog();
+  const s = useVisitor();
+  const router = useRouter();
+  const { plan, from } = usePlan();
+  const { stops, legs } = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
+  const webgl = useWebgl();
+  const ready = usePreload3D(webgl === true);
+  const [choice, setChoice] = useState<"2d" | "3d" | null>(null);
+  const mode = choice ?? (webgl && ready ? "3d" : "2d");
+  const [building, setBuilding] = useState<string | null>(null);
+  const [zone, setZone] = useState<string | null>(null);
+  const openZone = zone ? c.zones.find((z) => z.id === zone) : undefined;
+  const next = stops[0];
+  // Start the 3D view looking at the next stop, far enough out to see where you are too.
+  const focus = useMemo(
+    () => (next ? { x: (next.x + from.x) / 2, z: (next.z + from.z) / 2, distance: 70, key: 1 } : null),
+    [next, from],
+  );
+  const open = (id: string) => router.push(`/projects/${c.byId.get(id)?.n}`);
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-      <div className="lg:sticky lg:top-[84px]">
-        <div className="overflow-hidden rounded-card border-2 border-ink">
-          <CampusMap2D onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)} />
+    <div className="relative min-h-0 flex-1 overflow-hidden bg-[#000]" data-testid="journey-map">
+      {mode === "3d" ? (
+        <div className="absolute inset-0 isolate z-0" data-testid="map-3d">
+          <LazyCampusScene
+            catalog={c}
+            stops={stops}
+            legs={legs}
+            from={from}
+            collected={s.collected}
+            showAll={false}
+            showFloors
+            focus={focus}
+            selectedBuilding={building}
+            onSelectBuilding={(id) => setBuilding(id || null)}
+            onSelectProject={open}
+            onSelectZone={setZone}
+          />
         </div>
-        <p className="mt-2 text-sm text-muted">
-          Turn and zoom the 3D campus on the <Link href="/map">Map</Link> tab.
-        </p>
-      </div>
-      <div className="grid gap-4">
-        {!next && (
-          <div className="relative isolate overflow-hidden rounded-card border-2 border-fixed-ink bg-coral p-[22px] text-fixed-ink">
-            <div
-              aria-hidden
-              className="brand-lines absolute -top-1/3 -right-1/3 -z-10 h-[170%] w-[110%] rotate-12 text-fixed-ink opacity-25"
-            />
-            <p className="eyebrow">Journey complete</p>
-            <h2 className="my-2 text-[clamp(34px,6vw,48px)]">You saw all seven</h2>
-            <p>
-              Your Journey&apos;s end badge is in the scrapbook. Keep exploring the other{" "}
-              {c.projects.length - s.collected.length} projects.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <ButtonLink variant="dark" href="/scrapbook">
-                Open scrapbook
-              </ButtonLink>
-            </div>
-          </div>
-        )}
-        {next?.kind === "event" && (
-          <div className="relative isolate overflow-hidden rounded-card border-2 border-fixed-ink bg-coral p-[22px] text-fixed-ink">
-            <div
-              aria-hidden
-              className="brand-lines absolute -top-1/3 -right-1/3 -z-10 h-[170%] w-[110%] rotate-12 text-fixed-ink opacity-25"
-            />
-            <p className="eyebrow">Next up, live at {formatHHMM(next.arrive)}</p>
-            <h2 className="my-2 text-[clamp(34px,6vw,48px)]">{next.event.title}</h2>
-            <p>{next.event.description}</p>
-            <p className="mt-1.5 text-sm opacity-80">
-              {c.buildingName(next.event.buildingId)}, {next.event.room}.{" "}
-              {walkMinutes(from, buildingPoint(next.event.buildingId, c.buildings), c.buildings, c.settings)} min walk.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <ButtonLink variant="dark" href="/map">
-                Show on map
-              </ButtonLink>
-            </div>
-          </div>
-        )}
-        {next?.kind === "project" && (
-          <div
-            className="relative isolate overflow-hidden rounded-card border-2 border-fixed-ink bg-coral p-[22px] text-fixed-ink"
-            data-testid="next-stop"
-          >
-            <div
-              aria-hidden
-              className="brand-lines absolute -top-1/3 -right-1/3 -z-10 h-[170%] w-[110%] rotate-12 text-fixed-ink opacity-25"
-            />
-            <p className="eyebrow">
-              Next up, stop {visitedPicks + 1} of {s.picks.length}
-            </p>
-            <h2 className="my-2 text-[clamp(34px,6vw,48px)]">{next.project.title}</h2>
-            <p>{next.project.oneLiner}</p>
-            <p className="mt-1.5 text-sm opacity-80">
-              Project {next.project.n},{" "}
-              {next.project.roomConfirmed ? `room ${next.project.room}` : c.buildingName(next.project.buildingId)}
-              {next.project.floor > 0 ? `, floor ${next.project.floor}` : ""}.{" "}
-              {walkMinutes(from, projectPosition(next.project, c), c.buildings, c.settings)} min walk
-              {live ? `, there by about ${formatHHMM(next.arrive)}` : ""}.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <ButtonLink variant="dark" href={`/map?to=${next.project.id}`}>
-                Walk me there
-              </ButtonLink>
-              <ButtonLink
-                variant="dark"
-                className="!bg-transparent !text-fixed-ink"
-                href={`/projects/${next.project.n}`}
-              >
-                About this project
-              </ButtonLink>
-            </div>
-            {zoneFor(next.project.buildingId) && (
-              <p className="mt-2.5 text-sm">
-                This one is in a confusing part of campus. The map has a 360° walk-through of the way in.
-              </p>
-            )}
-          </div>
-        )}
-        <Card>
-          <div className="flex items-baseline justify-between">
-            <h3 className="font-display text-2xl uppercase">Your journey</h3>
-            <span className="text-sm text-muted">
-              {visitedPicks} of {s.picks.length} visited
-            </span>
-          </div>
-          <div className="mt-2.5 mb-1 grid grid-cols-7 gap-1" aria-hidden>
-            {s.picks.map((id, i) => (
-              <i key={id} className={`h-2.5 rounded-control ${i < visitedPicks ? "bg-blue" : "bg-line"}`} />
-            ))}
-          </div>
-          {s.notes.map((n) => (
-            <p
-              key={n}
-              className="mt-3 rounded-none border-l-4 border-fixed-ink bg-coral px-3 py-2 text-[15px] text-fixed-ink"
+      ) : (
+        <div className="absolute inset-0 grid place-items-center p-2">
+          <CampusMap2D className="!h-full max-h-full" showAll={false} onSelectProject={open} />
+        </div>
+      )}
+      {webgl && (
+        <div
+          role="group"
+          aria-label="Map view"
+          className="absolute top-3 right-3 flex overflow-hidden rounded-control border-2 border-white bg-black font-condensed text-[15px] font-semibold tracking-[0.05em] uppercase"
+        >
+          {(["2d", "3d"] as const).map((m) => (
+            <button
+              key={m}
+              aria-pressed={mode === m}
+              onClick={() => setChoice(m)}
+              className={`min-h-10 min-w-12 px-3 ${mode === m ? "bg-yellow text-fixed-ink" : "text-white"}`}
             >
+              {m === "3d" && !ready ? "3D…" : m.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
+      <Link
+        href="/map"
+        className="absolute top-3 left-3 flex min-h-10 items-center gap-2 rounded-control border-2 border-white bg-black px-3 text-[13px] font-semibold text-white no-underline"
+        data-testid="here-chip"
+      >
+        <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
+        <span className="max-w-[46vw] truncate md:max-w-[30vw]">You are {from.label}</span>
+      </Link>
+      {openZone && <MediaViewer zone={openZone} onClose={() => setZone(null)} />}
+    </div>
+  );
+}
+
+function JourneyPanel() {
+  const c = useCatalog();
+  const s = useVisitor();
+  const { plan } = usePlan();
+  const { visitedPicks } = useProgress();
+  const [listOpen, setListOpen] = useState(false);
+  const next = plan.stops[0];
+  const seen = s.picks
+    .filter((id) => s.collected.includes(id))
+    .map((id) => c.byId.get(id))
+    .filter((p) => p !== undefined);
+  const messages = [...s.notes, ...plan.dropped.map((d) => `${d.project.title} is off today's route. ${d.reason}`)];
+
+  return (
+    <section
+      aria-label="Your journey"
+      className="relative z-10 flex max-h-[62%] flex-none flex-col border-t-2 border-ink bg-bg md:max-h-none md:w-[400px] md:border-t-0 md:border-l-2"
+    >
+      <div className="overflow-y-auto overscroll-contain p-3 md:p-4">
+        {next ? <NextCard stop={next} /> : <DoneCard />}
+
+        <button
+          className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-card border-2 border-ink px-3 text-left"
+          aria-expanded={listOpen}
+          aria-controls="journey-list"
+          onClick={() => setListOpen((o) => !o)}
+        >
+          <span className="font-condensed text-[17px] font-semibold tracking-[0.05em] uppercase">
+            Your full journey
+          </span>
+          <span className="flex flex-1 gap-1" aria-hidden>
+            {s.picks.map((id, i) => (
+              <i key={id} className={`h-2 flex-1 rounded-control ${i < visitedPicks ? "bg-blue" : "bg-line"}`} />
+            ))}
+          </span>
+          <span className="text-sm whitespace-nowrap text-muted">
+            {visitedPicks}/{s.picks.length}
+          </span>
+          <Chevron open={listOpen} />
+        </button>
+
+        <div id="journey-list" hidden={!listOpen} className="pt-1">
+          {messages.map((n) => (
+            <p key={n} className="mt-2 border-l-4 border-fixed-ink bg-coral px-3 py-2 text-sm text-fixed-ink">
               {n}
             </p>
           ))}
-          {plan.dropped.map((d) => (
-            <p
-              key={d.project.id}
-              className="mt-3 rounded-none border-l-4 border-fixed-ink bg-coral px-3 py-2 text-[15px] text-fixed-ink"
-            >
-              {d.project.title} is off today&apos;s route. {d.reason}
-            </p>
-          ))}
-          <ol className="mt-2" data-testid="timeline">
-            {plan.stops.map((st) => (
-              <li
-                key={st.kind === "project" ? st.project.id : st.event.id}
-                className="grid grid-cols-[4.2em_minmax(0,1fr)] gap-3 border-t border-line py-3"
-              >
-                <span className="font-display text-xl font-extrabold whitespace-nowrap">{formatHHMM(st.arrive)}</span>
+          <ol data-testid="timeline">
+            {plan.stops.map((st, i) => (
+              <li key={st.kind === "project" ? st.project.id : st.event.id} className="border-b border-line">
                 {st.kind === "project" ? (
-                  <div>
-                    <Link
-                      className="font-condensed text-[19px] leading-tight font-semibold text-ink uppercase no-underline"
-                      href={`/projects/${st.project.n}`}
-                    >
-                      {st.project.title}
-                    </Link>
-                    <p className="text-sm text-muted">
-                      {st.project.oneLiner} {c.buildingName(st.project.buildingId)}
-                      {st.project.roomConfirmed ? `, room ${st.project.room}` : ""}.
-                    </p>
-                    {whyChips(st.project.id)}
-                  </div>
+                  <Link
+                    href={`/projects/${st.project.n}`}
+                    className="flex items-center gap-3 py-2.5 text-ink no-underline"
+                  >
+                    <StopNumber n={i + 1} current={i === 0} />
+                    <Mascot project={st.project} size={40} className="flex-none" />
+                    <span className="min-w-0">
+                      <b className="block truncate font-condensed text-[17px] leading-tight font-semibold uppercase">
+                        {st.project.title}
+                      </b>
+                      <span className="block truncate text-sm text-muted">{c.buildingName(st.project.buildingId)}</span>
+                    </span>
+                  </Link>
                 ) : (
-                  <div>
-                    <Link
-                      className="font-condensed text-[19px] leading-tight font-semibold text-ink uppercase no-underline"
-                      href="/live"
-                    >
-                      {st.event.title}
-                    </Link>
-                    <p className="text-sm text-muted">
-                      {c.buildingName(st.event.buildingId)}, {st.event.room}.
-                      {st.late ? " You may arrive a few minutes late." : ""}
-                    </p>
-                    <Chip tone="event">Live event</Chip>
-                  </div>
+                  <Link href="/live" className="flex items-center gap-3 py-2.5 text-ink no-underline">
+                    <StopNumber n={i + 1} current={i === 0} />
+                    <span className="grid size-10 flex-none place-items-center bg-coral font-display text-sm text-fixed-ink">
+                      {formatHHMM(st.arrive)}
+                    </span>
+                    <span className="min-w-0">
+                      <b className="block truncate font-condensed text-[17px] leading-tight font-semibold uppercase">
+                        {st.event.title}
+                      </b>
+                      <span className="block truncate text-sm text-muted">
+                        Live event, {c.buildingName(st.event.buildingId)}
+                        {st.late ? ". You may be a few minutes late" : ""}
+                      </span>
+                    </span>
+                  </Link>
                 )}
               </li>
             ))}
-            {s.picks
-              .filter((id) => s.collected.includes(id))
-              .map((id) => c.byId.get(id))
-              .filter((p) => p !== undefined)
-              .map((p) => (
-                <li
-                  key={p.id}
-                  className="grid grid-cols-[4.2em_minmax(0,1fr)] gap-3 border-t border-line py-3 opacity-55"
-                >
-                  <span className="text-[15px] font-semibold">Seen</span>
-                  <div>
-                    <Link
-                      className="font-condensed text-[19px] leading-tight font-semibold text-ink uppercase no-underline"
-                      href={`/projects/${p.n}`}
-                    >
-                      {p.title}
-                    </Link>
-                    <p className="text-sm text-muted">Project {p.n}, badge collected</p>
-                  </div>
-                </li>
-              ))}
+            {seen.map((p) => (
+              <li key={p.id} className="border-b border-line opacity-55">
+                <Link href={`/projects/${p.n}`} className="flex items-center gap-3 py-2.5 text-ink no-underline">
+                  <span className="grid size-8 flex-none place-items-center text-lg" aria-label="Seen">
+                    ✓
+                  </span>
+                  <Mascot project={p} size={40} className="flex-none" />
+                  <b className="truncate font-condensed text-[17px] leading-tight font-semibold uppercase">{p.title}</b>
+                </Link>
+              </li>
+            ))}
           </ol>
           <div className="mt-3 flex flex-wrap gap-2">
-            <ButtonLink variant="ghost" href="/start">
-              Retake interests
+            <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-10 flex-1">
+              Change interests
             </ButtonLink>
-            <ButtonLink variant="ghost" href="/projects">
+            <ButtonLink variant="ghost" href="/projects" className="min-h-10 flex-1">
               All {c.projects.length} projects
             </ButtonLink>
           </div>
-        </Card>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The next stop, small by default. Tap it to see where it is and what to do; tap again to close. */
+function NextCard({ stop }: { stop: Stop }) {
+  const c = useCatalog();
+  const s = useVisitor();
+  const { from } = usePlan();
+  const { visitedPicks } = useProgress();
+  const { setHere } = useActions();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const project = stop.kind === "project" ? stop.project : null;
+  const buildingId = project ? project.buildingId : stop.kind === "event" ? stop.event.buildingId : "";
+  const atStop = from.source === "chosen" && from.buildingId === buildingId;
+  const why = project ? s.why[project.id] : undefined;
+
+  return (
+    <div className="rounded-card border-2 border-fixed-ink bg-coral text-fixed-ink" data-testid="next-stop">
+      <button
+        className="flex w-full items-center gap-3 p-3 text-left"
+        aria-expanded={open}
+        aria-controls="next-stop-more"
+        onClick={() => setOpen((o) => !o)}
+      >
+        {project ? (
+          <Mascot project={project} size={64} className="flex-none" />
+        ) : (
+          <span className="grid size-16 flex-none place-items-center bg-fixed-ink font-display text-xl text-yellow">
+            {formatHHMM(stop.arrive)}
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="eyebrow block">
+            {project
+              ? `Next · stop ${visitedPicks + 1} of ${s.picks.length}`
+              : `Next · live at ${formatHHMM(stop.arrive)}`}
+          </span>
+          <span className="block font-display text-[26px] leading-[0.95]">
+            {project ? project.title : stop.kind === "event" ? stop.event.title : ""}
+          </span>
+          <span className={`mt-0.5 text-[15px] leading-snug ${open ? "block" : "line-clamp-1"}`}>
+            {project ? project.oneLiner : stop.kind === "event" ? stop.event.description : ""}
+          </span>
+        </span>
+        <span className="sr-only">{open ? "Close" : "More"}</span>
+        <Chevron open={open} />
+      </button>
+      <div id="next-stop-more" hidden={!open} className="border-t-2 border-fixed-ink px-3 pt-2.5 pb-3">
+        <p className="text-sm">
+          {project
+            ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, room ${project.room}` : ""}${project.floor > 0 ? `, floor ${project.floor}` : ""}.`
+            : stop.kind === "event"
+              ? `${c.buildingName(stop.event.buildingId)}, ${stop.event.room}.`
+              : ""}
+        </p>
+        <p className="mt-1 flex flex-wrap gap-1">
+          {(why?.kind === "match"
+            ? why.clusters.map((k) => c.clusters.find((x) => x.id === k)?.name ?? k)
+            : why?.kind === "discovery"
+              ? ["Discovery pick"]
+              : why?.kind === "event"
+                ? ["Next to your event"]
+                : why?.kind === "balance"
+                  ? ["Quieter right now"]
+                  : []
+          ).map((label) => (
+            <span
+              key={label}
+              className="border border-fixed-ink px-2 py-0.5 font-condensed text-[13px] font-semibold tracking-[0.04em] uppercase"
+            >
+              {label}
+            </span>
+          ))}
+        </p>
+        {project && c.zones.some((z) => z.buildingId === project.buildingId) && (
+          <p className="mt-2 text-sm">Tricky to find. The map has a 360° walk-through of the way in.</p>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <ButtonLink variant="dark" className="min-h-10 px-2" href={project ? `/map?to=${project.id}` : "/map"}>
+            Show on map
+          </ButtonLink>
+          {project ? (
+            <ButtonLink
+              variant="dark"
+              className="min-h-10 !bg-transparent px-2 !text-fixed-ink"
+              href={`/projects/${project.n}`}
+            >
+              About it
+            </ButtonLink>
+          ) : (
+            <ButtonLink variant="dark" className="min-h-10 !bg-transparent px-2 !text-fixed-ink" href="/live">
+              Live events
+            </ButtonLink>
+          )}
+        </div>
+        {project &&
+          (atStop ? (
+            <p className="mt-2.5 text-sm font-semibold">
+              You&apos;re here. Tap the badge at the back of the room to collect it.
+            </p>
+          ) : (
+            <button
+              className="mt-2 min-h-10 w-full font-condensed text-[15px] font-semibold tracking-[0.05em] uppercase underline"
+              onClick={() => setHere(buildingId)}
+            >
+              I&apos;m at this stop
+            </button>
+          ))}
       </div>
     </div>
+  );
+}
+
+function DoneCard() {
+  const c = useCatalog();
+  const s = useVisitor();
+  return (
+    <div className="rounded-card border-2 border-fixed-ink bg-coral p-4 text-fixed-ink">
+      <p className="eyebrow">Journey complete</p>
+      <h2 className="my-1 text-[34px]">You saw all seven</h2>
+      <p className="text-[15px]">
+        Your badge is in the scrapbook. {c.projects.length - s.collected.length} more projects to explore.
+      </p>
+      <ButtonLink variant="dark" href="/scrapbook" className="mt-3 min-h-10">
+        Open scrapbook
+      </ButtonLink>
+    </div>
+  );
+}
+
+function StopNumber({ n, current }: { n: number; current: boolean }) {
+  return (
+    <span
+      className={`grid size-8 flex-none place-items-center font-display text-lg ${current ? "bg-yellow text-fixed-ink" : "border-2 border-ink"}`}
+    >
+      {n}
+    </span>
+  );
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`size-6 flex-none transition-transform ${open ? "rotate-180" : ""}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      aria-hidden
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   );
 }

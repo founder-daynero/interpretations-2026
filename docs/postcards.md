@@ -10,7 +10,7 @@
      move badges to another phone.
    - **Google or Apple** links the account to the visitor's session (badges carry over) and uses the
      account's email for the postcard.
-3. **Swipe** the interest cards, then the journey.
+3. **Pick interests** on one page, then the journey.
 
 Visitors can change or cancel the postcard address on the Account page.
 

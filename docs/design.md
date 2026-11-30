@@ -14,7 +14,7 @@ colours, fonts and corner sizes come from one place.
 | Acumin Variable Concept (Condensed, Regular) | **Acumin Variable Concept** from `src/fonts/`: Regular for text, Condensed (`font-stretch: 75%`) for subheads, buttons and labels. Trimmed to weights 300 to 800 and widths 60 to 100% (148 KB). Adobe Fonts licences don't cover self-hosting, so confirm the licence |
 | Logo: don't retype, stretch, fade or shadow  | The supplied artwork, cut from the guidelines PDF into `public/brand/` (`Logo` in `components/Brand.tsx`). Black 2026 block on light pages, white on dark, as the constraints page asks                                                                                |
 | SMI logo stays on every piece                | Site footer, welcome screen, posters and the postcard, always on white                                                                                                                                                                                                 |
-| Vector-line pattern                          | `public/brand/pattern-lines.png`, used as a tintable mask (`.brand-lines`) on the welcome screens, the next-stop card, swipe cards and posters                                                                                                                         |
+| Vector-line pattern                          | `public/brand/pattern-lines.png`, used as a tintable mask (`.brand-lines`) on the welcome screens, the next-stop card, interest tiles and posters                                                                                                                      |
 | Srishti map (black plate, white buildings)   | Both maps use a fixed black plate: white buildings with pink outlines, route in yellow, "You are here" in pink                                                                                                                                                         |
 | Cluster colours                              | Taken from the sister-show palettes (Interim pink, Intersections teal, gold and cyan, plus violet, orange and light pink)                                                                                                                                              |
 
@@ -48,7 +48,7 @@ Keep `globals.css` and `theme.ts` in step: a colour changed in one should change
    because the app's screens are wired to the database and the 3D map.
 3. Changes land as a normal PR with before and after screenshots of each screen.
 
-Screens to cover: start (onboarding and swipe cards), journey, map, project badge tap, scrapbook and
+Screens to cover: start (onboarding and interest picker), journey, map, project badge tap, scrapbook and
 poster share, account, and the admin (login, events, rooms, tags, team, reports).
 
 ## What doesn't need code

@@ -38,6 +38,17 @@
   --font-heading: var(--font-abolition), var(--font-anton), Impact, sans-serif;
   --font-sub: var(--font-acumin);
   --font-body: var(--font-acumin);
+
+  /* App chrome: the top bar, and the tab bar along the bottom on phones (in the top bar on wider screens). */
+  --header-h: 56px;
+  --tabbar-h: calc(62px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --header-h: 64px;
+    --tabbar-h: 0px;
+  }
 }
 
 @media (prefers-color-scheme: dark) {

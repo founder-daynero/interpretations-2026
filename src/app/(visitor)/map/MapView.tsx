@@ -1,35 +1,16 @@
 "use client";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { CampusMap2D } from "@/components/CampusMap2D";
 import { MediaViewer } from "@/components/map3d/MediaViewer";
+import { LazyCampusScene as CampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
 import type { Focus } from "@/components/map3d/CampusScene";
 import { Button } from "@/components/ui";
 import { projectPosition } from "@/lib/domain/campus";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
-
-const CampusScene = dynamic(() => import("@/components/map3d/CampusScene"), {
-  ssr: false,
-  loading: () => <p className="grid h-full place-items-center text-muted">Loading the 3D campus…</p>,
-});
-
-let webgl: boolean | undefined;
-function webglAvailable(): boolean {
-  if (webgl === undefined) {
-    try {
-      const c = document.createElement("canvas");
-      webgl = Boolean(c.getContext("webgl2") ?? c.getContext("webgl"));
-    } catch {
-      webgl = false;
-    }
-  }
-  return webgl;
-}
-const noSubscribe = () => () => {};
 
 export function MapView() {
   return (
@@ -47,21 +28,29 @@ function MapInner() {
   const { plan, from } = usePlan();
   const { setHere } = useActions();
   const { stops, legs } = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
-  const hasWebgl = useSyncExternalStore(noSubscribe, webglAvailable, () => null);
+  const hasWebgl = useWebgl();
   const [modeChoice, setMode] = useState<"3d" | "2d" | null>(null);
-  const mode = modeChoice ?? (hasWebgl === null ? null : hasWebgl ? "3d" : "2d");
-  const [showAll, setShowAll] = useState(true);
-  const [showFloors, setShowFloors] = useState(true);
+  // The flat plan shows at once; the 3D campus loads behind it and takes over when it is ready.
+  const ready3d = usePreload3D(hasWebgl === true);
+  const mode = modeChoice ?? (hasWebgl === null ? null : hasWebgl && ready3d ? "3d" : "2d");
+  // Your route only by default: the other projects are one tap away.
+  const [showAll, setShowAll] = useState(false);
   const [zone, setZone] = useState<string | null>(null);
 
   // ?to=p12 focuses a project, e.g. from "Walk me there".
   const to = params.get("to");
   const target = to ? c.byId.get(to) : undefined;
+  // ?b=<building> opens a building, e.g. "Take me there" on a live event.
+  const b = params.get("b");
   const initial = useMemo(() => {
-    if (!target) return { focus: null, building: null };
-    const q = projectPosition(target, c);
-    return { focus: { x: q.x, z: q.z, distance: 26, key: 0 }, building: target.buildingId };
-  }, [target, c]);
+    if (target) {
+      const q = projectPosition(target, c);
+      return { focus: { x: q.x, z: q.z, distance: 26, key: 0 }, building: target.buildingId };
+    }
+    const place = b ? c.buildings.find((x) => x.id === b) : undefined;
+    if (place) return { focus: { x: place.x, z: place.z, distance: 30, key: 0 }, building: place.id };
+    return { focus: null, building: null };
+  }, [target, b, c]);
   const [focusChoice, setFocus] = useState<Focus | null>(null);
   const [buildingChoice, setBuilding] = useState<string | null | undefined>(undefined);
   const focus = focusChoice ?? initial.focus;
@@ -74,113 +63,15 @@ function MapInner() {
   const openZone = zone ? c.zones.find((z) => z.id === zone) : undefined;
   const next = stops[0];
 
+  const select =
+    "min-h-11 min-w-0 flex-1 rounded-control border-2 border-ink bg-bg px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] text-ink uppercase";
+
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-[clamp(42px,7vw,68px)]">Campus map</h1>
-        <p className="text-sm text-muted">{stops.length} stops to go. Yellow is your route.</p>
-      </div>
-      <p className="mb-3 flex flex-wrap items-center gap-x-2 text-sm" data-testid="here-status">
-        <span className="inline-block size-3 rounded-full bg-[#e52e82]" aria-hidden />
-        <span>
-          <strong>You are here:</strong> {from.label}
-          {from.source === "unknown" && " (scan the gate QR code or tap a badge so we know where you are)"}
-          {from.source === "chosen" && " (you set this)"}
-        </span>
-        {from.source === "chosen" && (
-          <button className="font-semibold text-blue underline" onClick={() => setHere(null)}>
-            Undo
-          </button>
-        )}
-      </p>
-      {/* On phones the controls scroll sideways in one row, so the map itself stays on screen. */}
-      <div className="-mx-[max(3vw,16px)] mb-3 flex items-center gap-2 overflow-x-auto px-[max(3vw,16px)] pb-1 whitespace-nowrap md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&>*]:shrink-0">
-        {mode === "3d" && (
-          <>
-            <Button className="min-h-10" onClick={() => flyTo(0, 0, 90)}>
-              Overview
-            </Button>
-            <Button variant="ghost" className="min-h-10" onClick={() => flyTo(from.x, from.z, 45)}>
-              Where am I?
-            </Button>
-            <Button
-              variant="ghost"
-              className="min-h-10"
-              onClick={() => setFocus({ x: -4, z: 0, distance: 16, eyeLevel: true, key: Date.now() })}
-            >
-              Stand in the courtyard
-            </Button>
-            {next && (
-              <Button variant="coral" className="min-h-10" onClick={() => flyTo(next.x, next.z, 24)}>
-                Next stop
-              </Button>
-            )}
-            <select
-              aria-label="Go to building"
-              className="min-h-10 rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue bg-bg px-3 font-semibold text-blue"
-              value=""
-              onChange={(e) => {
-                const b = c.buildings.find((x) => x.id === e.target.value);
-                if (b) {
-                  flyTo(b.x, b.z, 30);
-                  setBuilding(b.id);
-                }
-              }}
-            >
-              <option value="">Go to building…</option>
-              {c.buildings.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-        <select
-          aria-label="Open a 360° walk-through"
-          className="min-h-10 rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue bg-bg px-3 font-semibold text-blue"
-          value=""
-          onChange={(e) => e.target.value && setZone(e.target.value)}
-        >
-          <option value="">360° walk-throughs…</option>
-          {c.zones.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.name}
-            </option>
-          ))}
-        </select>
-        <label className="flex min-h-11 items-center gap-2">
-          <input
-            type="checkbox"
-            className="size-5 accent-[var(--blue)]"
-            checked={showAll}
-            onChange={(e) => setShowAll(e.target.checked)}
-          />
-          All {c.projects.length} projects
-        </label>
-        {mode === "3d" && (
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              className="size-5 accent-[var(--blue)]"
-              checked={showFloors}
-              onChange={(e) => setShowFloors(e.target.checked)}
-            />
-            Upper floors
-          </label>
-        )}
-        <Button
-          variant="ghost"
-          className="min-h-10"
-          onClick={() => setMode(mode === "3d" ? "2d" : "3d")}
-          disabled={mode === null}
-        >
-          {mode === "3d" ? "Flat map" : "3D map"}
-        </Button>
-      </div>
-      <div className="relative overflow-hidden rounded-card border-2 border-ink bg-[#0b0b0b]">
+    <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col">
+      <h1 className="sr-only">Campus map</h1>
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-[#000]">
         {mode === "3d" ? (
-          <div className="h-[calc(100dvh-280px)] min-h-[380px] md:h-[calc(100dvh-240px)]" data-testid="map-3d">
+          <div className="absolute inset-0 isolate z-0" data-testid="map-3d">
             <CampusScene
               catalog={c}
               stops={stops}
@@ -188,7 +79,7 @@ function MapInner() {
               from={from}
               collected={s.collected}
               showAll={showAll}
-              showFloors={showFloors}
+              showFloors
               focus={focus}
               selectedBuilding={building}
               onSelectBuilding={(id) => setBuilding(id || null)}
@@ -197,17 +88,84 @@ function MapInner() {
             />
           </div>
         ) : mode === "2d" ? (
-          <CampusMap2D
-            className="max-h-[calc(100dvh-220px)] min-h-[380px]"
-            showAll={showAll}
-            onSelectBuilding={setBuilding}
-            onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
-          />
-        ) : (
-          <div className="h-[420px]" />
+          <div className="absolute inset-0 grid place-items-center p-2 pt-16 pb-12">
+            <CampusMap2D
+              className="!h-full max-h-full"
+              showAll={showAll}
+              onSelectBuilding={setBuilding}
+              onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
+            />
+          </div>
+        ) : null}
+        <div className="absolute inset-x-3 top-3 flex items-start gap-2">
+          <p
+            className="mr-auto flex min-h-10 min-w-0 items-center gap-2 rounded-control border-2 border-white bg-black px-3 text-[13px] text-white"
+            data-testid="here-status"
+          >
+            <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
+            <span className="truncate">
+              <strong>You are here:</strong> {from.label}
+            </span>
+            {from.source === "chosen" && (
+              <button className="flex-none font-semibold text-yellow underline" onClick={() => setHere(null)}>
+                Undo
+              </button>
+            )}
+          </p>
+          {hasWebgl && (
+            <div
+              role="group"
+              aria-label="Map view"
+              className="flex flex-none overflow-hidden rounded-control border-2 border-white bg-black font-condensed text-[15px] font-semibold tracking-[0.05em] uppercase"
+            >
+              {(["2d", "3d"] as const).map((m) => (
+                <button
+                  key={m}
+                  aria-pressed={mode === m}
+                  onClick={() => setMode(m)}
+                  className={`min-h-10 min-w-12 px-3 ${mode === m ? "bg-yellow text-fixed-ink" : "text-white"}`}
+                >
+                  {m === "3d" && !ready3d ? "3D…" : m.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {mode === "3d" && !selected && (
+          <div className="absolute right-3 bottom-12 flex flex-col items-end gap-2">
+            <MapButton label="Whole campus" onClick={() => flyTo(0, 0, 90)}>
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </MapButton>
+            <MapButton label="Me" onClick={() => flyTo(from.x, from.z, 40)}>
+              <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+            </MapButton>
+            {next && (
+              <MapButton label="Next stop" onClick={() => flyTo(next.x, next.z, 24)} highlight>
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </MapButton>
+            )}
+          </div>
         )}
+        <ul
+          aria-label="Key"
+          className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-black/80 px-3 py-2 text-[12px] text-white"
+        >
+          <li className="flex items-center gap-1.5">
+            <i className="inline-block size-2.5 rounded-full bg-[#e52e82]" /> You
+          </li>
+          <li className="flex items-center gap-1.5">
+            <i className="inline-block h-1 w-5 bg-yellow" /> Your route
+          </li>
+          <li className="flex items-center gap-1.5">
+            <i className="grid size-4 place-items-center bg-yellow text-[10px] font-bold text-fixed-ink not-italic">
+              1
+            </i>
+            Your stops
+          </li>
+          <li>Tap a building to look inside</li>
+        </ul>
         {selected && (
-          <div className="absolute bottom-3 left-3 w-[min(360px,calc(100%-24px))] rounded-card border-2 border-ink bg-bg p-4 shadow-[6px_6px_0_#fbed21]">
+          <div className="absolute bottom-3 left-3 z-10 w-[min(360px,calc(100%-24px))] rounded-card border-2 border-ink bg-bg p-4 shadow-[6px_6px_0_#fbed21]">
             <button
               className="absolute top-1.5 right-1.5 size-10 text-2xl text-muted"
               aria-label="Close"
@@ -247,7 +205,71 @@ function MapInner() {
           </div>
         )}
       </div>
+      <div className="flex flex-none gap-2 border-t-2 border-ink bg-bg p-2.5">
+        <select
+          aria-label="Find a building"
+          className={select}
+          value=""
+          onChange={(e) => {
+            const b = c.buildings.find((x) => x.id === e.target.value);
+            if (!b) return;
+            if (mode === "3d") flyTo(b.x, b.z, 30);
+            setBuilding(b.id);
+          }}
+        >
+          <option value="">Find a building</option>
+          {c.buildings.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Open a 360° walk-through"
+          className={select}
+          value=""
+          onChange={(e) => e.target.value && setZone(e.target.value)}
+        >
+          <option value="">360° tours</option>
+          {c.zones.map((z) => (
+            <option key={z.id} value={z.id}>
+              {z.name}
+            </option>
+          ))}
+        </select>
+        <button
+          aria-pressed={showAll}
+          onClick={() => setShowAll((v) => !v)}
+          className={`min-h-11 flex-none rounded-control border-2 border-ink px-2.5 font-condensed text-[15px] font-semibold tracking-[0.04em] uppercase ${showAll ? "bg-ink text-bg" : "text-ink"}`}
+        >
+          All {c.projects.length}
+        </button>
+      </div>
       {openZone && <MediaViewer zone={openZone} onClose={() => setZone(null)} />}
     </div>
+  );
+}
+
+function MapButton({
+  label,
+  onClick,
+  highlight,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  highlight?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex min-h-10 items-center gap-1.5 rounded-control border-2 px-2.5 font-condensed text-[14px] font-semibold tracking-[0.04em] uppercase ${highlight ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-white bg-black text-white"}`}
+    >
+      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+        {children}
+      </svg>
+      {label}
+    </button>
   );
 }
