@@ -49,6 +49,8 @@ export interface Link {
   bearing: number;
   kind: "forward" | "back" | "across" | "stairs";
   label: string;
+  /** Through a doorway: the plan bearing to face on arrival (away from the door you came through). */
+  face?: number;
 }
 
 /** The building id of walks filmed outdoors. They join the buildings through DOORS. */
@@ -121,21 +123,59 @@ export const CONNECTIONS: { a: string; b: string }[] = [
 
 /**
  * Doorways matched by eye in the footage: a moment in one walk where you can step into another.
- * Each works both ways and the view fades across. Without a label it reads "Out to the courtyard"
- * or "Into <building>".
+ * Each side gives the walk, the second of the stop, and where the doorway is in that frame of the
+ * 360° picture (`at`: 0 is the frame's left edge, 0.5 the middle, 1 the right edge), read off the
+ * stills, so the arrow sits on the real doorway. Each works both ways and the view fades across.
+ * Without a label it reads "Out to the courtyard" or "Into <building>".
  */
-export const DOORS: { a: { walk: string; t: number }; b: { walk: string; t: number }; label?: string }[] = [
-  // The RAS-RAQS ground-floor common area (staircase mural, rainbow mural): RAQS ground starts in
-  // it, RAS ground passes through it at 1:30, and the courtyard walk starts by walking out of it.
-  { a: { walk: "raqs-g", t: 3 }, b: { walk: "court-1", t: 4 } },
-  { a: { walk: "ras-g", t: 90 }, b: { walk: "court-1", t: 4 } },
-  { a: { walk: "ras-g", t: 90 }, b: { walk: "raqs-g", t: 3 } },
-  // RAS's courtyard entrance by the RAS board and the vending machines (courtyard 0:40).
-  { a: { walk: "ras-g", t: 46 }, b: { walk: "court-1", t: 40 } },
+export interface DoorSide {
+  walk: string;
+  t: number;
+  at: number;
+}
+export const DOORS: { a: DoorSide; b: DoorSide; label?: string }[] = [
+  // The RAS-RAQS ground-floor common area. RAQS ground starts at the foot of the mural staircase
+  // (courtyard to the left, the hall towards RAS and the rainbow mural to the right); RAS ground
+  // passes the rainbow mural at 1:31 (courtyard ahead-right, RAQS's mural staircase to the right);
+  // the courtyard walk starts outside it (0:05: RAQS's staircase, then RAS's rainbow mural).
+  { a: { walk: "raqs-g", t: 0, at: 0.12 }, b: { walk: "court-1", t: 5.25, at: 0.6 } },
+  { a: { walk: "ras-g", t: 91, at: 0.66 }, b: { walk: "court-1", t: 5.25, at: 0.8 } },
+  { a: { walk: "ras-g", t: 91, at: 0.9 }, b: { walk: "raqs-g", t: 0, at: 0.88 } },
+  // RAS's courtyard entrance by the RAS board (courtyard 0:41), and the opening opposite the
+  // vending machines inside (RAS ground 0:46).
+  { a: { walk: "ras-g", t: 45.75, at: 0.68 }, b: { walk: "court-1", t: 41, at: 0.86 } },
   // Straight across the courtyard, where the footage goes round its edge: the Rooh reception
-  // (2:58 into the courtyard walk) to the RAS-RAQS common area (0:08).
-  { a: { walk: "court-2", t: 178 - 99.099 }, b: { walk: "court-1", t: 8 }, label: "Across the courtyard" },
+  // (2:58 into the courtyard walk, facing away from the reception) to the RAS-RAQS common area
+  // (0:05, facing away from the building).
+  {
+    a: { walk: "court-2", t: 77.65, at: 0.72 },
+    b: { walk: "court-1", t: 5.25, at: 0.25 },
+    label: "Across the courtyard",
+  },
 ];
+
+/**
+ * Entrances seen in the courtyard footage of buildings with no footage inside yet: a sign, not a
+ * move. Timestamps are Sidd's (courtyard walk 2:35 RAAH, 2:58 Rooh reception, 4:16 RANG, 5:20 RTA).
+ */
+export const ENTRANCES: (DoorSide & { label: string })[] = [
+  { walk: "court-2", t: 55.4, at: 0.25, label: "RAAH entrance" },
+  { walk: "court-2", t: 77.65, at: 0.2, label: "Rooh reception" },
+  { walk: "court-3", t: 60.05, at: 0.52, label: "RANG entrance" },
+  { walk: "court-4", t: 22.45, at: 0.42, label: "RTA entrance" },
+];
+
+/** The plan bearing of a point `at` across the 360° frame shown at `stop`. */
+export const bearingInFrame = (stop: Stop, at: number) => at * 2 * Math.PI + headingOffset(stop.walk, stop.t);
+
+/** Entrance signs to show at a stop. */
+export function entrancesAt(stop: Stop, stops: Stop[]): { label: string; bearing: number }[] {
+  return ENTRANCES.filter((e) => e.walk === stop.walk.id && stopAt(stops, e.walk, e.t) === stop).map((e) => ({
+    label: e.label,
+    bearing: bearingInFrame(stop, e.at),
+  }));
+}
+
 const stopAt = (stops: Stop[], walk: string, t: number) => {
   let best: Stop | undefined;
   for (const s of stops) if (s.walk.id === walk && (!best || Math.abs(s.t - t) < Math.abs(best.t - t))) best = s;
@@ -205,7 +245,14 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
   }
   for (const s of near.values()) {
     const kind = s.walk.floorTo !== undefined ? "stairs" : "across";
-    add(s, kind, kind === "stairs" ? `Stairs to ${floorName(s.walk.floorTo ?? 0)}` : s.walk.label);
+    // Where the courtyard walk crosses its own path the hop needs no label: it's the same path.
+    const label =
+      kind === "stairs"
+        ? `Stairs to ${floorName(s.walk.floorTo ?? 0)}`
+        : s.walk.buildingId === OUTDOORS
+          ? ""
+          : s.walk.label;
+    add(s, kind, label);
   }
 
   for (const door of DOORS)
@@ -217,8 +264,14 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
       const to = stopAt(stops, other.walk, other.t);
       if (!to) continue;
       const label =
-        door.label ?? (to.walk.buildingId === OUTDOORS ? "Out to the courtyard" : `Into ${to.walk.buildingId}`);
-      add(to, "across", label);
+        door.label ?? (to.walk.buildingId === OUTDOORS ? "Out to the courtyard" : `Enter ${to.walk.buildingId}`);
+      links.push({
+        to,
+        kind: "across",
+        label,
+        bearing: bearingInFrame(stop, mine.at),
+        face: bearingInFrame(to, other.at) + Math.PI,
+      });
     }
 
   // Hops into a connected building.

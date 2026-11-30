@@ -87,10 +87,10 @@ describe("street view walks", () => {
 
   it("joins the RAS and RAQS ground floors in their common area, and walks out into the courtyard", () => {
     const from = (id: string) => stops.filter((s) => s.walk.id === id).flatMap((s) => linksFrom(s, stops));
-    expect(from("ras-g").map((l) => l.label)).toContain("Into RAQS");
-    expect(from("raqs-g").map((l) => l.label)).toContain("Into RAS");
+    expect(from("ras-g").map((l) => l.label)).toContain("Enter RAQS");
+    expect(from("raqs-g").map((l) => l.label)).toContain("Enter RAS");
     expect(from("raqs-g").map((l) => l.label)).toContain("Out to the courtyard");
-    expect(from("court-1").map((l) => l.label)).toEqual(expect.arrayContaining(["Into RAS", "Into RAQS"]));
+    expect(from("court-1").map((l) => l.label)).toEqual(expect.arrayContaining(["Enter RAS", "Enter RAQS"]));
   });
 
   it("finds the nearest footage on a floor, and lists floors with footage", () => {

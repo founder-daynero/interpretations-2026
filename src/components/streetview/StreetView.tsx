@@ -20,6 +20,7 @@ import type { Project } from "@/lib/domain/types";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import {
   aheadOnRoute,
+  entrancesAt,
   floorsWithWalks,
   goalStop,
   headingOffset,
@@ -43,6 +44,7 @@ const PINK = "#e52e82";
 const YELLOW = "#fbed21";
 
 const floorShort = (f: number) => (f === 0 ? "G" : String(f));
+const wrap0 = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const floorLong = (f: number) => (f === 0 ? "Ground floor" : `Floor ${f}`);
 
 /** One leg of a route in words: "Take the lift down to the ground floor", "Out to the courtyard", "Into RIZQ". */
@@ -190,8 +192,11 @@ function Chevron({
   highlight,
   disabled,
   onGo,
+  row = 0,
 }: {
   link: Link;
+  /** Labels of arrows that point nearly the same way are stacked, so they don't overlap. */
+  row?: number;
   highlight: boolean;
   disabled: boolean;
   onGo: () => void;
@@ -227,16 +232,31 @@ function Chevron({
         <circleGeometry args={[1.1, 16]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      {(link.kind === "across" || link.kind === "stairs" || highlight) && (
-        <Html position={[0.2, 0.5, 0]} center zIndexRange={[20, 10]} style={{ pointerEvents: "none" }}>
+      {(((link.kind === "across" || link.kind === "stairs") && link.label) || highlight) && (
+        <Html position={[0.2, 0.5 + row * 0.55, 0]} center zIndexRange={[20, 10]} style={{ pointerEvents: "none" }}>
           <span
             className={`block px-1.5 py-0.5 font-condensed text-[12px] font-bold tracking-[0.05em] whitespace-nowrap uppercase ${highlight ? "bg-[#e52e82] text-white" : "bg-black/85 text-white"}`}
           >
-            {highlight ? "This way" : link.label}
+            {highlight ? (link.kind === "across" ? `This way: ${link.label}` : "This way") : link.label}
           </span>
         </Html>
       )}
     </group>
+  );
+}
+
+/** A sign on a building entrance seen in the footage (no footage inside it yet). */
+function EntranceSign({ bearing, label }: { bearing: number; label: string }) {
+  const d = 9;
+  return (
+    <Html position={[Math.cos(bearing) * d, 0.2, Math.sin(bearing) * d]} center zIndexRange={[18, 8]}>
+      <span className="pointer-events-none flex flex-col items-center" data-testid="sv-entrance">
+        <span className="border-2 border-black bg-white px-1.5 py-0.5 font-condensed text-[12px] font-bold tracking-[0.05em] whitespace-nowrap text-black uppercase">
+          {label}
+        </span>
+        <span className="text-lg leading-none text-white drop-shadow-[0_1px_0_#000]">▼</span>
+      </span>
+    </Html>
   );
 }
 
@@ -474,6 +494,22 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
     arrive(start);
   }, [arrive, start]);
 
+  // Development only: jump to a stop and face a bearing, for checking arrows against the footage.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    (window as unknown as { __sv: unknown }).__sv = {
+      jumpTo: (id: string, yaw: number) => {
+        const s = stops.find((x) => x.id === id);
+        if (!s) return;
+        view.current.yaw = yaw;
+        setFade(true);
+        arrive(s);
+      },
+      links: (id: string) => linksFrom(stops.find((x) => x.id === id)!, stops),
+      entrances: (id: string) => entrancesAt(stops.find((x) => x.id === id)!, stops),
+    };
+  }, [arrive, stops]);
+
   const go = (l: Link) => {
     if (moving) return;
     if (l.kind === "forward" && l.to.walk === stop.walk && l.to.index === stop.index + 1) {
@@ -488,10 +524,27 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
         },
         () => jump(next),
       );
-    } else jump(l.to);
+    } else {
+      // Through a doorway: arrive facing away from the door you came through.
+      if (l.face !== undefined) view.current.yaw = l.face;
+      jump(l.to);
+    }
   };
 
   const links = useMemo(() => linksFrom(stop, stops), [stop, stops]);
+  const entrances = useMemo(() => entrancesAt(stop, stops), [stop, stops]);
+  // Stack the labels of arrows that point nearly the same way.
+  const rows = useMemo(() => {
+    const out = new Map<Link, number>();
+    const labelled = links
+      .filter((l) => (l.kind === "across" || l.kind === "stairs") && l.label)
+      .sort((a, b) => wrap0(a.bearing) - wrap0(b.bearing));
+    labelled.forEach((l, i) => {
+      const prev = labelled[i - 1];
+      out.set(l, prev && Math.abs(wrap0(l.bearing - prev.bearing)) < 0.6 ? (out.get(prev) ?? 0) + 1 : 0);
+    });
+    return out;
+  }, [links]);
   const floors = floorsWithWalks(walks, stop.walk.buildingId);
 
   // Wayfinding to the chosen project: a real route over the walks and lifts. Changing buildings goes down to
@@ -550,11 +603,13 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
                 <Chevron
                   key={`${l.kind}-${l.to.id}`}
                   link={l}
+                  row={rows.get(l) ?? 0}
                   highlight={guide?.best === l}
                   disabled={moving}
                   onGo={() => go(l)}
                 />
               ))}
+            {!moving && !fade && entrances.map((e) => <EntranceSign key={e.label} {...e} />)}
             {guide && !fade && (
               <TargetPin
                 bearing={guide.bearing}
