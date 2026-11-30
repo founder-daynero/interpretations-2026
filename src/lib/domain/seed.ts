@@ -108,10 +108,11 @@ export const BUILDINGS: Building[] = [
     hasLift: false,
   },
   {
+    // RAQS and RAS are one connected block (Block B(a)): RAS starts where RAQS ends.
     id: "RAS",
     name: "RAS",
-    x: 13.14,
-    z: -8.57,
+    x: 12.32,
+    z: -9.36,
     w: 17.14,
     d: 13.14,
     rotation: deg(-20),
@@ -132,11 +133,12 @@ export const BUILDINGS: Building[] = [
     hasLift: false,
   },
   {
+    // ROOH and RAAH are one connected block (Block C), with the reception where they meet.
     id: "ROOH",
     name: "ROOH",
-    x: -12.71,
+    x: -11.28,
     z: 14.14,
-    w: 17.43,
+    w: 20.29,
     d: 15,
     rotation: deg(0),
     height: 7,
@@ -183,12 +185,12 @@ export const COURTYARD = { x: 0, z: 0, rx: 17.5, rz: 5.6 };
  */
 export const GATES: Gate[] = [
   {
-    // Main entry: the reception on the outer side of Block C, between ROOH and RAAH.
+    // Main entry: the reception where ROOH and RAAH meet in Block C, through to the courtyard.
     id: "rooh",
     name: "Rooh reception",
     path: [
-      { x: -2.57, z: 26 },
-      { x: -2.57, z: 4.86 },
+      { x: -1.15, z: 26 },
+      { x: -1.15, z: 4.86 },
     ],
     confirmed: true,
     active: true,

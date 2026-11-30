@@ -15,15 +15,15 @@ on conflict (id) do nothing;
 insert into public.buildings (id, name, x, z, w, d, rotation, height, upper_floors, has_lift) values
   ('RTA', 'RTA', -31.43, -15.14, 16.43, 23.57, -0.069813, 7, 5, false),
   ('RAQS', 'RAQS', -5.43, -14.71, 20, 14.29, -0.244346, 7, 5, false),
-  ('RAS', 'RAS', 13.14, -8.57, 17.14, 13.14, -0.349066, 7, 5, false),
+  ('RAS', 'RAS', 12.32, -9.36, 17.14, 13.14, -0.349066, 7, 5, false),
   ('RANG', 'RANG', -30.71, 10, 17.86, 20.71, 0, 7, 5, false),
-  ('ROOH', 'ROOH', -12.71, 14.14, 17.43, 15, 0, 7, 5, false),
+  ('ROOH', 'ROOH', -11.28, 14.14, 20.29, 15, 0, 7, 5, false),
   ('RAAH', 'RAAH', 7.57, 14.14, 17.43, 15, 0, 7, 5, false),
   ('RIZQ', 'RIZQ', 30.43, 8.86, 14.29, 27.14, 0, 7, 5, false)
 on conflict (id) do nothing;
 
 insert into public.gates (id, name, path, confirmed, active) values
-  ('rooh', 'Rooh reception', '[{"x":-2.57,"z":26},{"x":-2.57,"z":4.86}]'::jsonb, true, true),
+  ('rooh', 'Rooh reception', '[{"x":-1.15,"z":26},{"x":-1.15,"z":4.86}]'::jsonb, true, true),
   ('rizq', 'Rizq gate', '[{"x":38.5,"z":18},{"x":21.43,"z":3.43}]'::jsonb, true, true),
   ('rang', 'Rang gate', '[{"x":-41,"z":21},{"x":-42.5,"z":-2},{"x":-21.14,"z":-2},{"x":-17.14,"z":-0.57}]'::jsonb, true, true),
   ('rta-raqs', 'RTA–RAQS gate', '[{"x":-21,"z":-29},{"x":-18.57,"z":-24},{"x":-18.14,"z":-5.14},{"x":-15,"z":-2}]'::jsonb, true, true)
