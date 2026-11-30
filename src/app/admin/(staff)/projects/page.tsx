@@ -1,6 +1,7 @@
 import { Check, Field, Flash, Input, Save, Section, field } from "@/components/admin/bits";
 import { requireStaff } from "@/lib/admin/auth";
 import { getCatalog } from "@/lib/catalog";
+import { floorName } from "@/lib/domain/campus";
 import { saveProject } from "../../actions";
 
 export const metadata = { title: "Projects and rooms" };
@@ -31,7 +32,7 @@ export default async function ProjectsAdmin({ searchParams }: PageProps<"/admin/
                 {p.n}. {p.title}{" "}
                 <span className="font-normal text-muted">
                   · {p.buildingId}, {p.room || "no room"}
-                  {p.floor ? `, floor ${p.floor}` : ""}
+                  {`, ${floorName(p.floor)}`}
                   {p.roomConfirmed ? "" : " · unconfirmed"}
                 </span>
               </summary>
@@ -51,8 +52,8 @@ export default async function ProjectsAdmin({ searchParams }: PageProps<"/admin/
                   <Field label="Room">
                     <Input name="room" maxLength={40} defaultValue={p.room} />
                   </Field>
-                  <Field label="Floor (0 = ground)">
-                    <Input name="floor" type="number" min={0} max={6} defaultValue={p.floor} />
+                  <Field label="Floor (0 = ground; a room number like 501 sets it)">
+                    <Input name="floor" type="number" min={0} max={5} defaultValue={p.floor} />
                   </Field>
                 </div>
                 <Field label="One-line description">

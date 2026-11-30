@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { floorName } from "@/lib/domain/campus";
 import { Mascot } from "@/components/Mascot";
 import { NfcScan } from "@/components/NfcScan";
 import { PosterShare } from "@/components/PosterShare";
@@ -36,7 +37,7 @@ export function ProjectDetail({ id }: { id: string }) {
         <dd>
           {c.buildingName(p.buildingId)}
           {p.roomConfirmed ? `, room ${p.room}` : " (room to be confirmed)"}
-          {p.floor > 0 ? `, floor ${p.floor}` : ", ground floor"}
+          {`, ${floorName(p.floor)}`}
         </dd>
         <dt className="text-muted">Access</dt>
         <dd>{p.stepFree ? "Step-free" : b?.hasLift ? "Lift available" : "Stairs only"}</dd>

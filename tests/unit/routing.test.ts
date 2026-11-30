@@ -6,7 +6,7 @@ import { parseHHMM } from "@/lib/domain/time";
 import type { CampusEvent } from "@/lib/domain/types";
 
 const cat = SEED_CATALOG;
-const main = gatePoint(cat.gates.find((g) => g.id === "main")!);
+const main = gatePoint(cat.gates.find((g) => g.id === "rooh")!);
 const seven = cat.projects.slice(0, 7);
 const start = (e: CampusEvent) => parseHHMM(e.startsAt.slice(11, 16));
 

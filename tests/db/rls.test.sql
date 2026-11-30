@@ -27,7 +27,7 @@ reset role;
 -- Visitor A
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-select public.log_gate_scan('main');
+select public.log_gate_scan('rooh');
 select pg_temp.check((select count(*) from public.gate_scans) = 1, 'visitor sees own gate scan');
 select pg_temp.check((select count(*) from public.badge_tags) = 0, 'visitor cannot read badge tokens');
 select public.save_journey(array['p1','p2','p3','p4','p5','p6','p7'], '{}'::jsonb, '{"sound":"love"}'::jsonb);
@@ -132,8 +132,8 @@ set role authenticated;
 
 -- Admin
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad', 'admin@example.com');
-update public.gates set confirmed = true where id = 'north';
-select pg_temp.check((select confirmed from public.gates where id = 'north'), 'admin confirms a gate');
+update public.gates set confirmed = false where id = 'rang';
+select pg_temp.check((select not confirmed from public.gates where id = 'rang'), 'admin edits a gate');
 select pg_temp.check((select count(*) from public.badge_tags) = 35, 'admin reads badge tags');
 select pg_temp.check((select badges from public.project_report('2000-01-01', '2100-01-01') where n = 1) = 1, 'admin report counts badges');
 update public.settings set data = data || '{"metresPerUnit": 1.2}'::jsonb;

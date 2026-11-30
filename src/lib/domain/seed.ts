@@ -92,7 +92,7 @@ export const BUILDINGS: Building[] = [
     d: 23.57,
     rotation: deg(-4),
     height: 7,
-    upperFloors: 0,
+    upperFloors: 5,
     hasLift: false,
   },
   {
@@ -104,7 +104,7 @@ export const BUILDINGS: Building[] = [
     d: 14.29,
     rotation: deg(-14),
     height: 7,
-    upperFloors: 0,
+    upperFloors: 5,
     hasLift: false,
   },
   {
@@ -116,7 +116,7 @@ export const BUILDINGS: Building[] = [
     d: 13.14,
     rotation: deg(-20),
     height: 7,
-    upperFloors: 0,
+    upperFloors: 5,
     hasLift: false,
   },
   {
@@ -128,7 +128,7 @@ export const BUILDINGS: Building[] = [
     d: 20.71,
     rotation: deg(0),
     height: 7,
-    upperFloors: 0,
+    upperFloors: 5,
     hasLift: false,
   },
   {
@@ -140,7 +140,7 @@ export const BUILDINGS: Building[] = [
     d: 15,
     rotation: deg(0),
     height: 7,
-    upperFloors: 0,
+    upperFloors: 5,
     hasLift: false,
   },
   {
@@ -152,7 +152,7 @@ export const BUILDINGS: Building[] = [
     d: 15,
     rotation: deg(0),
     height: 7,
-    upperFloors: 0,
+    upperFloors: 5,
     hasLift: false,
   },
   {
@@ -164,7 +164,7 @@ export const BUILDINGS: Building[] = [
     d: 27.14,
     rotation: deg(0),
     height: 7,
-    upperFloors: 0,
+    upperFloors: 5,
     hasLift: false,
   },
 ];
@@ -177,10 +177,15 @@ export const LANDMARKS = [
 /** The central courtyard, an ellipse in plan units. */
 export const COURTYARD = { x: 0, z: 0, rx: 17.5, rz: 5.6 };
 
+/**
+ * The real entrances, from Sidd's campus map (30 Nov). Each has its own QR code at /g/<id>. Ids are
+ * what the printed codes point at, so don't change them once printed.
+ */
 export const GATES: Gate[] = [
   {
-    id: "main",
-    name: "Main entrance",
+    // Main entry: the reception on the outer side of Block C, between ROOH and RAAH.
+    id: "rooh",
+    name: "Rooh reception",
     path: [
       { x: -2.57, z: 26 },
       { x: -2.57, z: 4.86 },
@@ -189,35 +194,40 @@ export const GATES: Gate[] = [
     active: true,
   },
   {
+    // By the outer corner of RIZQ (Block B(b)), through the building to the courtyard.
     id: "rizq",
-    name: "RIZQ side entrance",
+    name: "Rizq gate",
     path: [
-      { x: 41.71, z: 8.14 },
+      { x: 38.5, z: 18 },
       { x: 21.43, z: 3.43 },
     ],
     confirmed: true,
     active: true,
   },
   {
-    id: "north",
-    name: "North path",
+    // By the outer corner of RANG (Block A), round its end and in between RANG and RTA.
+    id: "rang",
+    name: "Rang gate",
     path: [
-      { x: -18.57, z: -30 },
-      { x: -18.14, z: -5.14 },
-      { x: -15, z: -2 },
-    ],
-    confirmed: false,
-    active: true,
-  },
-  {
-    id: "west",
-    name: "West path",
-    path: [
-      { x: -43.71, z: -2 },
+      { x: -41, z: 21 },
+      { x: -42.5, z: -2 },
       { x: -21.14, z: -2 },
       { x: -17.14, z: -0.57 },
     ],
-    confirmed: false,
+    confirmed: true,
+    active: true,
+  },
+  {
+    // Between RTA and RAQS, down the gap to the courtyard. Sidd asked us to name it.
+    id: "rta-raqs",
+    name: "RTA–RAQS gate",
+    path: [
+      { x: -21, z: -29 },
+      { x: -18.57, z: -24 },
+      { x: -18.14, z: -5.14 },
+      { x: -15, z: -2 },
+    ],
+    confirmed: true,
     active: true,
   },
 ];
@@ -397,7 +407,8 @@ export const PROJECTS: Project[] = (() => {
       oneLiner,
       clusters,
       buildingId,
-      room: `${buildingId} 00${perBuilding[buildingId]}`,
+      // Sample: ground-floor rooms 001, 002 and so on (rooms are numbered by floor: 501 is on the 5th).
+      room: `0${String(perBuilding[buildingId]).padStart(2, "0")}`,
       floor: 0,
       roomConfirmed: false,
       stepFree: true,

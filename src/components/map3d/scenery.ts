@@ -8,8 +8,8 @@ import type { Building, Point } from "@/lib/domain/types";
 /** Height of the terracotta ground floor, and of each upper storey, in plan units. */
 export const GROUND_HEIGHT = 3.4;
 export const STOREY_HEIGHT = 3.4;
-/** The real blocks are about five storeys: the ground floor plus four upper floors. */
-export const UPPER_STOREYS = 4;
+/** Every SMI block has the ground floor plus floors 1 to 5. */
+export const UPPER_STOREYS = 5;
 
 /** Plan pixels from the traced floor plan to plan units. */
 const px = (x: number, y: number): Point => ({ x: (x - 320) / 7, z: (y - 228) / 7 });

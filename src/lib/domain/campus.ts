@@ -86,3 +86,20 @@ export function walkMinutes(a: Placed, b: Placed, buildings: Building[], s: Sett
   const floors = a.buildingId === b.buildingId ? Math.abs(a.floor - b.floor) : a.floor + b.floor;
   return Math.max(1, Math.ceil(metres / s.walkMetresPerMinute + floors * s.minutesPerFloor));
 }
+
+/**
+ * The floor a room is on, from its number: SMI rooms are numbered by floor, so 501 is the first
+ * room on the 5th floor and 101 the first on the 1st. Ground-floor rooms (0xx or G01) are floor 0.
+ * Returns null when the room isn't a plain room number (for example "Main stage").
+ */
+export function floorFromRoom(room: string): number | null {
+  const r = room.trim();
+  if (/^(?:[a-z]+\s+)?g-?\d{1,2}$/i.test(r)) return 0;
+  const m = /^(?:[a-z]+\s+)?(\d)\d{2}$/i.exec(r);
+  return m ? Number(m[1]) : null;
+}
+
+/** "ground floor", "floor 1" up to "floor 5", as the building signs count them. */
+export function floorName(floor: number): string {
+  return floor === 0 ? "ground floor" : `floor ${floor}`;
+}

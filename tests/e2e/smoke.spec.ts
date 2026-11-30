@@ -19,7 +19,7 @@ test("a gate link starts onboarding and builds a 7-stop journey", async ({ page 
   await page.getByRole("button", { name: "Start my journey" }).click();
 
   // The scanned gate is already picked, so this is just a check.
-  await expect(page.getByRole("heading", { name: "You came in at RIZQ side entrance" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You came in at Rizq gate" })).toBeVisible();
   await page.getByRole("button", { name: "Yes, that's right" }).click();
 
   await expect(page.getByText("something special lands in your inbox")).toBeVisible();
