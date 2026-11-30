@@ -1,6 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { CLUSTER_IDS, type Catalog, type ClusterId, type Settings } from "@/lib/domain/types";
+import { asClips } from "@/lib/domain/clips";
 import { SEED_CATALOG } from "@/lib/domain/seed";
 import { supabasePublic } from "@/lib/supabase/server";
 import type {
@@ -100,6 +101,7 @@ async function loadFromDb(): Promise<LoadedCatalog> {
       panoUrl: z.pano_url,
       panoKind: z.pano_kind,
       splatUrl: z.splat_url,
+      clips: asClips(z.clips),
     })),
     settings: { ...SEED_CATALOG.settings, ...((settings.data?.data as Partial<Settings>) ?? {}) },
   };
