@@ -29,6 +29,19 @@ test("street view opens where you are, with a guide to a project", async ({ page
   await expect(sv).toBeHidden();
 });
 
+test("street view opens in the building and floor you picked", async ({ page }) => {
+  await page.goto("/map");
+  // Retry until the page has hydrated and the pick opens the building's panel.
+  await expect(async () => {
+    await page.getByRole("combobox").filter({ hasText: "Find a building" }).selectOption("RAS");
+    await expect(page.getByRole("button", { name: /Street view inside/ })).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.getByRole("button", { name: "Ground floor" }).click();
+  await page.getByRole("button", { name: "Street view", exact: true }).click();
+  const sv = page.getByRole("dialog", { name: "Street view" });
+  await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
+});
+
 test("the map shows where you are, following your last badge", async ({ page }) => {
   await page.goto("/map");
   await expect(page.getByTestId("here-status")).toContainText("You are here:");
