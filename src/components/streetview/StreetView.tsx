@@ -19,8 +19,14 @@ import { projectPosition } from "@/lib/domain/campus";
 import type { Project } from "@/lib/domain/types";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import {
+  aheadOnRoute,
   floorsWithWalks,
+  goalStop,
   headingOffset,
+  legsFrom,
+  routeGraph,
+  routeTo,
+  type Leg,
   linksFrom,
   nearestStop,
   OUTDOORS,
@@ -38,7 +44,17 @@ const YELLOW = "#fbed21";
 
 const floorShort = (f: number) => (f === 0 ? "G" : String(f));
 const floorLong = (f: number) => (f === 0 ? "Ground floor" : `Floor ${f}`);
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** One leg of a route in words: "Take the lift down to the ground floor", "Out to the courtyard", "Into RIZQ". */
+function legText(l: Leg, prev: string, c: ClientCatalog): string {
+  if (l.kind === "lift") {
+    const ride = `lift ${l.toFloor! < l.floor ? "down" : "up"} to ${floorLong(l.toFloor!).toLowerCase()}`;
+    return l.buildingId !== prev ? `Into ${c.buildingName(l.buildingId)}, ${ride}` : `Take the ${ride}`;
+  }
+  if (l.buildingId === OUTDOORS) return prev === OUTDOORS ? "Cross the courtyard" : "Out to the courtyard";
+  if (l.buildingId !== prev) return `Into ${c.buildingName(l.buildingId)}`;
+  return `Along the ${floorLong(l.floor).toLowerCase()}`;
+}
 
 interface View {
   /** Plan bearing you are looking along, radians. */
@@ -308,6 +324,7 @@ function MiniMap({
   here,
   yaw,
   target,
+  path,
 }: {
   catalog: ClientCatalog;
   walks: Walk[];
@@ -315,6 +332,8 @@ function MiniMap({
   here: { x: number; z: number };
   yaw: number;
   target: { x: number; z: number } | null;
+  /** The route there, as plan points (walking legs only). */
+  path?: { x: number; z: number }[];
 }) {
   const b = catalog.buildings.find((x) => x.id === stop.walk.buildingId);
   // Frame the current building and its neighbours, centred on you.
@@ -368,7 +387,17 @@ function MiniMap({
       ))}
       {target && (
         <>
-          <line x1={here.x} y1={here.z} x2={target.x} y2={target.z} stroke={YELLOW} strokeWidth={0.6} />
+          {path && path.length > 1 ? (
+            <polyline
+              points={[here, ...path].map((q) => `${q.x},${q.z}`).join(" ")}
+              fill="none"
+              stroke={YELLOW}
+              strokeWidth={0.6}
+              strokeLinejoin="round"
+            />
+          ) : (
+            <line x1={here.x} y1={here.z} x2={target.x} y2={target.z} stroke={YELLOW} strokeWidth={0.6} />
+          )}
           <circle cx={target.x} cy={target.z} r={1.4} fill={YELLOW} stroke="#000" strokeWidth={0.4} />
         </>
       )}
@@ -465,39 +494,40 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
   const links = useMemo(() => linksFrom(stop, stops), [stop, stops]);
   const floors = floorsWithWalks(walks, stop.walk.buildingId);
 
-  // Wayfinding to the chosen project.
+  // Wayfinding to the chosen project: a real route over the walks and lifts. Changing buildings goes down to
+  // the ground floor, out across the courtyard and in again, never straight through walls.
   const tp = target ? projectPosition(target, c) : null;
+  const graph = useMemo(() => routeGraph(stops), [stops]);
+  const goal = useMemo(
+    () => (target && tp ? goalStop(stops, tp, target.buildingId, target.floor) : undefined),
+    [stops, target, tp],
+  );
+  const route = useMemo(() => (goal ? routeTo(graph, stops, goal) : undefined), [graph, stops, goal]);
   const guide = useMemo(() => {
-    if (!target || !tp) return null;
-    const dx = tp.x - stop.x;
-    const dz = tp.z - stop.z;
-    const sameBuilding = target.buildingId === stop.walk.buildingId;
-    const floorDiff = target.floor - stop.floor;
-    const bearing = Math.atan2(dz, dx);
-    const m = Math.round(Math.hypot(dx, dz) * metres);
-    // The chevron that heads most nearly towards it: stairs first if it is on another floor.
-    let best: Link | undefined;
-    if (floorDiff !== 0 && sameBuilding) {
-      best = links.find((l) => l.kind === "stairs");
+    if (!target || !tp || !goal || !route) return null;
+    const hop = route.next.get(stop.id);
+    const legs = legsFrom(route, stop);
+    // Arrived: on the project's floor (or outside its building) and no further move is needed.
+    const here = !hop || (legs.length === 0 && stop.walk.buildingId === goal.walk.buildingId);
+    const aim = here ? tp : aheadOnRoute(route, stop);
+    const bearing = Math.atan2(aim.z - stop.z, aim.x - stop.x);
+    // Metres still to walk along the route (lifts don't count).
+    let m = 0;
+    const path: { x: number; z: number }[] = [];
+    for (let s: Stop = stop, i = 0; i < 400; i++) {
+      const h = route.next.get(s.id);
+      if (!h) break;
+      if (h.kind === "walk") m += Math.hypot(h.to.x - s.x, h.to.z - s.z);
+      path.push({ x: h.to.x, z: h.to.z });
+      s = h.to;
     }
-    if (!best) {
-      let score = Infinity;
-      for (const l of links) {
-        if (l.kind === "stairs") continue;
-        const s = Math.abs(wrap(l.bearing - bearing));
-        if (s < score && s < 1.4) {
-          score = s;
-          best = l;
-        }
-      }
-    }
-    const where = sameBuilding
-      ? floorDiff === 0
-        ? "on this floor"
-        : `${Math.abs(floorDiff)} floor${Math.abs(floorDiff) > 1 ? "s" : ""} ${floorDiff > 0 ? "up" : "down"}`
-      : `in ${c.buildingName(target.buildingId)}`;
-    return { bearing, m, where, best, floorDiff, sameBuilding };
-  }, [target, tp, stop, links, metres, c]);
+    m = Math.round(m * metres);
+    const lift = hop?.kind === "lift" ? hop : undefined;
+    const best = hop?.kind === "walk" ? links.find((l) => l.to.id === hop.to.id) : undefined;
+    const steps = legs.map((l, i) => legText(l, i ? legs[i - 1].buildingId : stop.walk.buildingId, c));
+    const indoorsElsewhere = goal.walk.buildingId === OUTDOORS && target.buildingId !== OUTDOORS;
+    return { bearing, m, here, lift, best, steps, indoorsElsewhere, path };
+  }, [target, tp, goal, route, stop, links, metres, c]);
 
   const nearby = c.projects.filter((p) => p.buildingId === stop.walk.buildingId && p.floor === stop.floor);
 
@@ -528,7 +558,7 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
             {guide && !fade && (
               <TargetPin
                 bearing={guide.bearing}
-                label={`${target!.n}. ${target!.title} · ${guide.m} m${guide.floorDiff && guide.sameBuilding ? ` · ${guide.where}` : ""}`}
+                label={`${target!.n}. ${target!.title}${guide.here ? "" : ` · ${guide.steps[0] ?? `${guide.m} m`}`}`}
               />
             )}
           </Canvas>
@@ -597,30 +627,54 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
             here={{ x: hud.x, z: hud.z }}
             yaw={hud.yaw}
             target={tp && guide ? { x: tp.x, z: tp.z } : null}
+            path={guide?.path}
           />
         </div>
 
-        {/* Guide arrow: always points at the project, relative to where you look. */}
+        {/* Guide: the arrow points along the route (a few steps ahead), with the next steps in words. */}
         {guide && (
           <div
-            className="pointer-events-none absolute right-3 bottom-3 flex max-w-[calc(100%-160px)] flex-col items-end gap-1 sm:right-1/2 sm:translate-x-1/2 sm:items-center"
+            className="absolute right-3 bottom-3 flex max-w-[calc(100%-160px)] flex-col items-end gap-1 sm:right-1/2 sm:translate-x-1/2 sm:items-center"
             data-testid="sv-guide"
           >
-            <svg
-              viewBox="-20 -20 40 40"
-              className="size-14 drop-shadow-[0_2px_0_#000]"
-              style={{ transform: `rotate(${((guide.bearing - hud.yaw) * 180) / Math.PI}deg)` }}
-              aria-hidden
-            >
-              <path d="M0,-17 L13,9 L0,3 L-13,9 Z" fill={YELLOW} stroke="#000" strokeWidth={2.5} />
-            </svg>
-            <span className="bg-black/85 px-2 py-0.5 text-right text-[12px] leading-tight sm:text-center">
+            {!guide.lift && (
+              <svg
+                viewBox="-20 -20 40 40"
+                className="pointer-events-none size-14 drop-shadow-[0_2px_0_#000]"
+                style={{ transform: `rotate(${((guide.bearing - hud.yaw) * 180) / Math.PI}deg)` }}
+                aria-hidden
+              >
+                <path d="M0,-17 L13,9 L0,3 L-13,9 Z" fill={YELLOW} stroke="#000" strokeWidth={2.5} />
+              </svg>
+            )}
+            <span className="pointer-events-none bg-black/85 px-2 py-0.5 text-right text-[12px] leading-tight sm:text-center">
               <strong className="font-condensed tracking-[0.04em] uppercase">
                 {target!.n}. {target!.title}
               </strong>
               <br />
-              {guide.m} m, {guide.where}
+              {guide.here ? (
+                guide.indoorsElsewhere ? (
+                  `${c.buildingName(target!.buildingId)} is here. Go in: it's on the ${floorLong(target!.floor).toLowerCase()}${target!.room ? `, room ${target!.room}` : ""}`
+                ) : (
+                  "It's here: look around"
+                )
+              ) : (
+                <span data-testid="sv-steps">
+                  <span className="font-semibold text-[#fbed21]">{guide.steps[0] ?? "Follow the arrows"}</span>
+                  {guide.steps[1] && <>, then {guide.steps[1][0].toLowerCase() + guide.steps[1].slice(1)}</>}
+                  {guide.m > 0 && <> · {guide.m} m to walk</>}
+                </span>
+              )}
             </span>
+            {guide.lift && (
+              <button
+                onClick={() => jump(guide.lift!.to)}
+                disabled={moving || fade}
+                className="min-h-11 border-2 border-black bg-[#fbed21] px-3 font-condensed text-[15px] font-semibold tracking-[0.04em] text-black uppercase disabled:opacity-40"
+              >
+                Take the lift to {floorLong(guide.lift.toFloor).toLowerCase()}
+              </button>
+            )}
           </div>
         )}
       </div>

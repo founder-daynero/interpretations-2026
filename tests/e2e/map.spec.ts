@@ -23,6 +23,8 @@ test("street view opens where you are, with a guide to a project", async ({ page
   await expect(sv.getByRole("group", { name: "Floor" })).toHaveCount(0);
   await sv.getByLabel("Find a project").selectOption("p10");
   await expect(sv.getByTestId("sv-guide")).toContainText("Ghost of a Garden");
+  // A route in steps, not a straight line: it crosses the courtyard and goes in by the door.
+  await expect(sv.getByTestId("sv-steps")).toContainText(/courtyard/i);
   await sv.getByRole("button", { name: "Back to the map" }).click();
   await expect(sv).toBeHidden();
 });

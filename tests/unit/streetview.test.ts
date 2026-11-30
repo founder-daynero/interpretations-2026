@@ -8,6 +8,10 @@ import {
   linksFrom,
   nearestStop,
   OUTDOORS,
+  goalStop,
+  legsFrom,
+  routeGraph,
+  routeTo,
 } from "@/lib/streetview/walks";
 
 const walks = buildWalks(BUILDINGS, 2);
@@ -100,5 +104,36 @@ describe("street view walks", () => {
       if (Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 1.6) jumps++;
     }
     expect(jumps).toBeLessThan(own.length / 4);
+  });
+
+  describe("routes to a project", () => {
+    const graph = routeGraph(stops);
+    const summary = (from: string, buildingId: string, floor: number) => {
+      const start = stops.find((x) => x.id === from)!;
+      const goal = goalStop(stops, start, buildingId, floor)!;
+      return legsFrom(routeTo(graph, stops, goal), start).map((l) =>
+        l.kind === "lift" ? `lift ${l.floor}>${l.toFloor}` : `${l.buildingId} ${l.floor}`,
+      );
+    };
+
+    it("goes down to the ground floor and across the courtyard to change buildings", () => {
+      const legs = summary("ras-4:2", "RIZQ", 3);
+      expect(legs[0]).toBe("lift 4>0");
+      expect(legs).toContain("COURTYARD 0");
+      expect(legs.at(-1)).toMatch(/RIZQ 3|lift 0>3/);
+      expect(legs.indexOf("COURTYARD 0")).toBeLessThan(legs.indexOf("lift 0>3"));
+    });
+
+    it("uses the lift within a building, without going outside", () => {
+      const legs = summary("raqs-2:1", "RAQS", 5);
+      expect(legs).toContain("lift 2>5");
+      expect(legs).not.toContain("COURTYARD 0");
+    });
+
+    it("reaches every stop from every other", () => {
+      const goal = stops.find((x) => x.id === "rizq-3:0")!;
+      const route = routeTo(graph, stops, goal);
+      for (const s of stops) expect(route.dist.has(s.id), s.id).toBe(true);
+    });
   });
 });

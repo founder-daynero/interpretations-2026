@@ -237,3 +237,151 @@ export function videoUrl(w: Walk, clipUrls: string[]): string {
     `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/media`;
   return `${base.replace(/\/$/, "")}/${w.file}`;
 }
+
+/** Walks that start at the lift doors (checked in the footage): their first stop is the lift on that floor. */
+export const LIFT_LOBBIES = ["raqs-2", "raqs-3", "raqs-4", "raqs-5", "ras-1", "ras-2", "ras-4", "ras-5", "rizq-3"];
+
+export type Hop = { kind: "walk"; to: Stop } | { kind: "lift"; to: Stop; fromFloor: number; toFloor: number };
+
+/** Every move you can make from each stop: the links, plus the lift between floors of a building. */
+export function routeGraph(stops: Stop[]): Map<string, { hop: Hop; cost: number }[]> {
+  const g = new Map<string, { hop: Hop; cost: number }[]>();
+  const add = (from: Stop, hop: Hop, cost: number) => {
+    const list = g.get(from.id) ?? [];
+    list.push({ hop, cost });
+    g.set(from.id, list);
+  };
+  for (const s of stops) {
+    for (const l of linksFrom(s, stops)) {
+      const d = Math.hypot(l.to.x - s.x, l.to.z - s.z);
+      // Changing buildings indoors (the 4th-floor bridge) is a last resort: go via the ground floor and courtyard.
+      const indoorsAcross =
+        s.walk.buildingId !== l.to.walk.buildingId &&
+        s.walk.buildingId !== OUTDOORS &&
+        l.to.walk.buildingId !== OUTDOORS;
+      add(s, { kind: "walk", to: l.to }, d + (indoorsAcross ? 200 : 0));
+    }
+  }
+  // Lifts: the first stop of each lift-lobby walk, and the ground-floor stop nearest that spot.
+  const byBuilding = new Map<string, Stop[]>();
+  for (const id of LIFT_LOBBIES) {
+    const s = stops.find((x) => x.walk.id === id && x.index === 0);
+    if (!s) continue;
+    byBuilding.set(s.walk.buildingId, [...(byBuilding.get(s.walk.buildingId) ?? []), s]);
+  }
+  for (const [bid, lobbies] of byBuilding) {
+    const at = lobbies[0];
+    const ground =
+      nearestStop(
+        stops.filter((s) => s.walk.floorTo === undefined),
+        at,
+        bid,
+        0,
+      ) ?? nearestStop(stops, at, OUTDOORS, 0);
+    const nodes = ground ? [ground, ...lobbies] : lobbies;
+    for (const a of nodes)
+      for (const b of nodes) {
+        if (a === b || a.floor === b.floor) continue;
+        add(a, { kind: "lift", to: b, fromFloor: a.floor, toFloor: b.floor }, 10 + 2 * Math.abs(a.floor - b.floor));
+      }
+  }
+  return g;
+}
+
+/** Where to stand to see a project: on its floor if there is footage there, else outside its building. */
+export function goalStop(stops: Stop[], at: Point, buildingId: string, floor: number): Stop | undefined {
+  return (
+    nearestStop(stops, at, buildingId, floor) ??
+    nearestStop(stops, at, buildingId, 0) ??
+    nearestStop(stops, at, OUTDOORS, 0)
+  );
+}
+
+/**
+ * The best next move from every stop towards `goal`: shortest path over the walks and lifts. Moves are
+ * reversible, so one search outward from the goal covers every starting point.
+ */
+export function routeTo(graph: Map<string, { hop: Hop; cost: number }[]>, stops: Stop[], goal: Stop) {
+  const byId = new Map(stops.map((s) => [s.id, s]));
+  // Reverse edges: for each a -> b, b can be reached from a.
+  const rev = new Map<string, { from: Stop; hop: Hop; cost: number }[]>();
+  for (const [id, list] of graph)
+    for (const e of list) {
+      const r = rev.get(e.hop.to.id) ?? [];
+      r.push({ from: byId.get(id)!, hop: e.hop, cost: e.cost });
+      rev.set(e.hop.to.id, r);
+    }
+  const dist = new Map<string, number>([[goal.id, 0]]);
+  const next = new Map<string, Hop>();
+  const done = new Set<string>();
+  for (;;) {
+    let cur: string | undefined;
+    let best = Infinity;
+    for (const [id, d] of dist)
+      if (!done.has(id) && d < best) {
+        best = d;
+        cur = id;
+      }
+    if (!cur) break;
+    done.add(cur);
+    for (const e of rev.get(cur) ?? []) {
+      const d = best + e.cost;
+      if (d < (dist.get(e.from.id) ?? Infinity)) {
+        dist.set(e.from.id, d);
+        next.set(e.from.id, e.hop);
+      }
+    }
+  }
+  return { dist, next };
+}
+
+export interface Leg {
+  /** "walk" along a floor or the courtyard, or a "lift" ride. */
+  kind: "walk" | "lift";
+  buildingId: string;
+  floor: number;
+  toFloor?: number;
+}
+
+/** The route from `from` as a short list of legs, e.g. lift down, courtyard, into RIZQ, lift up, walk. */
+export function legsFrom(route: ReturnType<typeof routeTo>, from: Stop, limit = 400): Leg[] {
+  const legs: Leg[] = [];
+  let s = from;
+  for (let i = 0; i < limit; i++) {
+    const hop = route.next.get(s.id);
+    if (!hop) break;
+    if (hop.kind === "lift")
+      legs.push({ kind: "lift", buildingId: hop.to.walk.buildingId, floor: hop.fromFloor, toFloor: hop.toFloor });
+    else {
+      const last = legs[legs.length - 1];
+      const place = hop.to.walk.buildingId;
+      if (!last || last.kind !== "walk" || last.buildingId !== place || last.floor !== hop.to.floor)
+        legs.push({ kind: "walk", buildingId: place, floor: hop.to.floor });
+    }
+    s = hop.to;
+  }
+  // A walk leg that only re-enters where you already are adds nothing.
+  if (
+    legs[0]?.kind === "walk" &&
+    legs[0].buildingId === from.walk.buildingId &&
+    legs[0].floor === from.floor &&
+    legs.length > 1 &&
+    legs[1].kind === "lift"
+  )
+    legs.shift();
+  return legs;
+}
+
+/** The stop a few steps ahead on the route (up to the next lift), to point the guide arrow at. */
+export function aheadOnRoute(route: ReturnType<typeof routeTo>, from: Stop, reach = 10): Stop {
+  let s = from;
+  let d = 0;
+  for (let i = 0; i < 50; i++) {
+    const hop = route.next.get(s.id);
+    if (!hop || hop.kind === "lift") break;
+    d += Math.hypot(hop.to.x - s.x, hop.to.z - s.z);
+    s = hop.to;
+    if (d >= reach) break;
+  }
+  return s;
+}
