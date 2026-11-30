@@ -10,7 +10,15 @@ export function GateEntry({ gate }: { gate: string }) {
   const hydrated = useHydrated();
   const router = useRouter();
   const { setGate } = useActions();
-  const known = c.gates.find((g) => g.id === gate && g.active);
+  // Tolerate how a phone or a printed code might change the link: /g/North, /g/north%20, /g/north/.
+  let id = gate;
+  try {
+    id = decodeURIComponent(gate);
+  } catch {
+    // A malformed escape: use the link as it is.
+  }
+  id = id.trim().toLowerCase();
+  const known = c.gates.find((g) => g.id === id && g.active);
 
   useEffect(() => {
     if (!hydrated) return;
