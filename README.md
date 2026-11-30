@@ -1,7 +1,7 @@
 # Interpretations 2026
 
 Website and backend for **Interpretations 2026**, the SMI Interim exhibition (18 and 19 December 2026).
-A phone-first web app: visitors scan a gate QR or NFC tag, swipe through interest cards, get a fair
+A phone-first web app: visitors scan a gate QR or NFC tag, pick their interests, get a fair
 7-project journey, follow it on a 3D campus map, and collect a badge at the back of each project.
 Class teams manage live events and rooms from a small admin.
 
@@ -42,7 +42,7 @@ tests/e2e/        Playwright
   ROOH, RAAH, RIZQ) and gates traced from last year's ground floor plan. Building and room assignments
   and events are **sample data** until organisers confirm them; once Supabase is linked they are edited
   in the admin.
-- **curation.ts**: picks 7 projects from the visitor's swipes. Interest is divided by the square root of
+- **curation.ts**: picks 7 projects from the interests the visitor picks. Interest is divided by the square root of
   a project's cluster count, clusters are balanced by size, a footfall term steers visitors away from
   projects already in many journeys, a variety term spreads picks, and the 7th stop is a Discovery pick.
 - **routing.ts**: orders stops as a short walk (nearest neighbour + 2-opt), fits attended events in

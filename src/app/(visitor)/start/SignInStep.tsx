@@ -47,7 +47,7 @@ export function SignInStep({ onDone }: { onDone: () => void }) {
       <div className="grid max-w-[420px] gap-3">
         <p className="rounded-card border-2 border-dashed border-yellow p-3.5 font-semibold">{T.surprise}</p>
         <OAuthButtons
-          next="/start?step=swipe&signedin=1"
+          next="/start?step=interests&signedin=1"
           link
           variant="onBlue"
           onStart={(method) => track({ name: "signin_chosen", method })}

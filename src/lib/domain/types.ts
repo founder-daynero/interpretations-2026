@@ -10,7 +10,7 @@ export type ClusterId = (typeof CLUSTER_IDS)[number];
 
 export interface Cluster {
   id: ClusterId;
-  /** Plain-words name shown on the swipe cards. */
+  /** Plain-words name shown on the interest picker. */
   name: string;
   /** Official cluster name from the sign-up book. */
   official: string;
