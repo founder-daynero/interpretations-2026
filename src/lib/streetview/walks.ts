@@ -119,7 +119,13 @@ export function buildStops(walks: Walk[]): Stop[] {
 export const CONNECTIONS: { a: string; b: string }[] = [
   // RAS and RAQS are joined on the 4th floor.
   { a: "ras-4", b: "raqs-4" },
+  // RANG's ground floor is an open arcade onto the courtyard (courtyard visible from start to end).
+  { a: "rang-g", b: "court" },
 ];
+
+/** Whether a walk is in a building: its own, or one it also covers (a take through two joined blocks). */
+export const inBuilding = (w: WalkData, buildingId: string) =>
+  w.buildingId === buildingId || (w.alsoIn?.includes(buildingId) ?? false);
 
 /**
  * Doorways matched by eye in the footage: a moment in one walk where you can step into another.
@@ -183,8 +189,8 @@ export const LIFT_DOORS: { a: DoorSide; b: DoorSide }[] = [
 ];
 
 /**
- * Entrances seen in the courtyard footage of buildings with no footage inside yet: a sign, not a
- * move. Timestamps are Sidd's (courtyard walk 2:35 RAAH, 2:58 Rooh reception, 4:16 RANG, 5:29 RTA). RIZQ has footage, so it's a door.
+ * Entrances seen in the courtyard footage: a sign, not a move. RANG, RTA and Rooh now have footage
+ * inside too, but their doorways haven't been matched to it yet, so they stay signs until they are. Timestamps are Sidd's (courtyard walk 2:35 RAAH, 2:58 Rooh reception, 4:16 RANG, 5:29 RTA). RIZQ has footage, so it's a door.
  */
 export const ENTRANCES: (DoorSide & { label: string })[] = [
   // The RIZQ passage opens onto the road at the Rizq gate, just past the lift (entrance clip 0:53).
@@ -450,7 +456,7 @@ export function nearestStop(stops: Stop[], at: Point, buildingId?: string, floor
   let best: Stop | undefined;
   let bestD = Infinity;
   for (const s of stops) {
-    if (buildingId && s.walk.buildingId !== buildingId) continue;
+    if (buildingId && !inBuilding(s.walk, buildingId)) continue;
     if (floor !== undefined && s.floor !== floor) continue;
     const d = Math.hypot(s.x - at.x, s.z - at.z) + (s.walk.floorTo !== undefined ? 50 : 0);
     if (d < bestD) {
@@ -469,7 +475,7 @@ export function placeName(buildingId: string, buildings: { id: string; name: str
 }
 
 export function floorsWithWalks(walks: Walk[], buildingId: string): number[] {
-  const set = new Set(walks.filter((w) => w.buildingId === buildingId && w.floorTo === undefined).map((w) => w.floor));
+  const set = new Set(walks.filter((w) => inBuilding(w, buildingId) && w.floorTo === undefined).map((w) => w.floor));
   return [...set].sort((a, b) => a - b);
 }
 
@@ -485,6 +491,18 @@ export function videoUrl(w: Walk, clipUrls: string[]): string {
 
 /** Walks that start at the lift doors (checked in the footage): their first stop is the lift on that floor. */
 export const LIFT_LOBBIES = ["raqs-2", "raqs-3", "raqs-4", "raqs-5", "ras-1", "ras-2", "ras-4", "ras-5", "rizq-3"];
+
+/**
+ * Lifts placed from the review frames of the RANG, RTA and Rooh walks, where most floors don't start at
+ * the lift: the moment a walk passes the lift doors (`t` in seconds, -1 for the end of the walk). The lift
+ * stands where the first one sits on the plan, and on every other floor of the building with footage it
+ * stops at the stop nearest that spot. Walks were pinned so these moments share one spot per building.
+ */
+export const LIFT_SPOTS: { building: string; walk: string; t: number }[] = [
+  { building: "RANG", walk: "rang-2", t: 0 },
+  { building: "RTA", walk: "rta-3", t: 0 },
+  { building: "ROOH", walk: "rooh-5", t: -1 },
+];
 
 export type Hop = { kind: "walk"; to: Stop } | { kind: "lift"; to: Stop; fromFloor: number; toFloor: number };
 
@@ -515,6 +533,24 @@ export function routeGraph(stops: Stop[]): Map<string, { hop: Hop; cost: number 
     const s = stops.find((x) => x.walk.id === id && x.index === 0);
     if (!s) continue;
     byBuilding.set(s.walk.buildingId, [...(byBuilding.get(s.walk.buildingId) ?? []), s]);
+  }
+  for (const spot of LIFT_SPOTS) {
+    const own = stops.filter((s) => s.walk.id === spot.walk);
+    const at = spot.t < 0 ? own.at(-1) : stopAt(stops, spot.walk, spot.t);
+    if (!at) continue;
+    const floors = new Set(stops.filter((s) => inBuilding(s.walk, spot.building)).map((s) => s.floor));
+    const lobbies = [...floors]
+      .filter((f) => f > 0)
+      .map((f) =>
+        nearestStop(
+          stops.filter((s) => s.walk.floorTo === undefined),
+          at,
+          spot.building,
+          f,
+        ),
+      )
+      .filter((s): s is Stop => !!s);
+    byBuilding.set(spot.building, [at, ...lobbies.filter((s) => s !== at)]);
   }
   for (const [bid, lobbies] of byBuilding) {
     const at = lobbies[0];

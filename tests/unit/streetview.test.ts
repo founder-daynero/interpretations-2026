@@ -6,6 +6,7 @@ import {
   entrancesAt,
   floorsWithWalks,
   headingOffset,
+  inBuilding,
   linksFrom,
   nearestStop,
   OUTDOORS,
@@ -20,7 +21,7 @@ const stops = buildStops(walks);
 
 describe("street view walks", () => {
   it("has a stop every few metres on every walk", () => {
-    expect(walks.length).toBe(19);
+    expect(walks.length).toBe(35);
     for (const w of walks) {
       expect(w.stops.length).toBeGreaterThan(3);
       expect(w.x.length).toBe(w.r.length);
@@ -34,12 +35,25 @@ describe("street view walks", () => {
         x.walk.floorTo === undefined &&
         !x.walk.id.endsWith("-ras") &&
         x.walk.id !== "rizq-g" &&
+        // Rooh's 1st floor walk starts out on the ramp and terrace above the courtyard.
+        x.walk.id !== "rooh-1" &&
         x.walk.buildingId !== OUTDOORS,
     )) {
-      const b = BUILDINGS.find((x) => x.id === s.walk.buildingId)!;
-      // Within the footprint's bounding circle, with a little slack for drift.
-      expect(Math.hypot(s.x - b.x, s.z - b.z)).toBeLessThan(Math.hypot(b.w, b.d) / 2 + 2);
+      // Within the footprint's bounding circle of its building (or one it also covers), with a little slack for drift.
+      const over = Math.min(
+        ...BUILDINGS.filter((b) => inBuilding(s.walk, b.id)).map(
+          (b) => Math.hypot(s.x - b.x, s.z - b.z) - (Math.hypot(b.w, b.d) / 2 + 2),
+        ),
+      );
+      expect(over).toBeLessThan(0);
     }
+  });
+
+  it("counts a take through RANG and RTA as footage in both", () => {
+    expect(floorsWithWalks(walks, "RANG")).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(floorsWithWalks(walks, "RTA")).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(floorsWithWalks(walks, "ROOH")).toEqual([1, 3, 4, 5]);
+    expect(nearestStop(stops, { x: -31, z: -15 }, "RTA", 0)?.walk.id).toBe("rang-g");
   });
 
   it("links each stop forward and back along its walk", () => {

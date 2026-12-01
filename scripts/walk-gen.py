@@ -1,5 +1,5 @@
 """Writes walks.data.ts from *.track.json and walk-placement.json. Run by walk-tracks.py."""
-import json,glob,sys
+import json,glob,re,sys
 META={
  'Ras_GroundFloor':('ras-g','RAS ground floor','RAS',0,None),
  'Ras_FirstGroundStaircase':('ras-stairs-g1','RAS stairs, ground to 1st','RAS',0,1),
@@ -20,17 +20,38 @@ META={
  'Courtyard_1_part2':('court-2','Courtyard walk, part 2','COURTYARD',0,None),
  'Courtyard_1_part3':('court-3','Courtyard walk, part 3','COURTYARD',0,None),
  'Courtyard_1_part4':('court-4','Courtyard walk, part 4','COURTYARD',0,None),
+ 'Rang_GroundFloor':('rang-g','RANG and RTA ground floor','RANG',0,None),
+ 'Rang_1stFloor':('rang-1','RANG 1st floor','RANG',1,None),
+ 'RangRta_1stFloorConnector':('rangrta-1','RANG to RTA, 1st floor','RANG',1,None),
+ 'Rang_2ndFloor':('rang-2','RANG 2nd floor','RANG',2,None),
+ 'Rang_3rdFloor':('rang-3','RANG 3rd floor','RANG',3,None),
+ 'Rang_4thFloor':('rang-4','RANG 4th floor','RANG',4,None),
+ 'RangRta_5thFloor_part1':('rangrta-5','RANG and RTA 5th floor','RTA',5,None),
+ 'RangRta_5thFloor_part2':('rangrta-5-p2','RANG and RTA 5th floor','RTA',5,None),
+ 'Rta_2ndFloor':('rta-2','RTA 2nd floor','RTA',2,None),
+ 'Rta_3rdFloor':('rta-3','RTA 3rd floor','RTA',3,None),
+ 'Rta_4thFloor':('rta-4','RTA 4th floor','RTA',4,None),
+ 'Rooh_1stFloor':('rooh-1','Rooh 1st floor','ROOH',1,None),
+ 'Rooh_1stFloorStaircase':('rooh-stairs-g1','Rooh stairs, ground to 1st','ROOH',0,1),
+ 'Rooh_3rdFloor':('rooh-3','Rooh 3rd floor','ROOH',3,None),
+ 'Rooh_4thFloor':('rooh-4','Rooh 4th floor','ROOH',4,None),
+ 'Rooh_5thFloor':('rooh-5','Rooh 5th floor','ROOH',5,None),
 }
+# One take through two joined blocks: the other block it also covers.
+ALSO={'Rang_GroundFloor':['RTA'],'RangRta_1stFloorConnector':['RTA'],'RangRta_5thFloor_part1':['RANG'],'RangRta_5thFloor_part2':['RANG']}
 place=json.load(open(sys.argv[2])) if len(sys.argv)>2 else {}
 out=[]
 for b,(id,label,bid,fl,ft) in META.items():
     d=json.load(open(f'{b}.track.json'))
     p=place.get(b,{})
     def arr(a,nd): return '['+','.join(('%.*f'%(nd,v)).rstrip('0').rstrip('.') if nd else str(int(round(v))) for v in a)+']'
-    fields=[f'id: "{id}"',f'file: "{b}_web.mp4"',f'label: "{label}"',f'buildingId: "{bid}"',f'floor: {fl}']
+    fields=[f'id: "{id}"',f'file: "{b}_web.mp4"',f'label: "{label}"',f'buildingId: "{bid}"']
+    if b in ALSO: fields.append('alsoIn: ['+', '.join(f'"{x}"' for x in ALSO[b])+']')
+    fields.append(f'floor: {fl}')
     if ft is not None: fields.append(f'floorTo: {ft}')
     # The long courtyard walk is split into parts (each under the 50 MB upload limit) that follow on.
-    if b.startswith('Courtyard_1_part') and b[-1] != '4': fields.append(f'next: "court-{int(b[-1]) + 1}"')
+    nxt=re.sub(r'_part(\d+)$',lambda m:f'_part{int(m.group(1))+1}',b) if re.search(r'_part\d+$',b) else None
+    if nxt in META: fields.append(f'next: "{META[nxt][0]}"')
     fields+= [f'loop: {str(d["loop"]).lower()}',f'fps: {d["fps"]}',f'length: {d["length"]}']
     for k in ('turn','dx','dz','scale'):
         if k in p: fields.append(f'{k}: {p[k]}')
@@ -50,6 +71,8 @@ export interface WalkData {
   file: string;
   label: string;
   buildingId: string;
+  /** Other buildings this walk also covers (one take through two joined blocks, such as RANG and RTA). */
+  alsoIn?: string[];
   floor: number;
   /** Set on stair walks: the floor they climb to. */
   floorTo?: number;
