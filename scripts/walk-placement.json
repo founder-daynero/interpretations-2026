@@ -97,5 +97,85 @@
     "turn": 300,
     "dx": 32.89,
     "dz": 9.76
+  },
+  "Rang_GroundFloor": {
+    "turn": 171,
+    "dx": -0.36,
+    "dz": -16.07
+  },
+  "Rang_1stFloor": {
+    "turn": 48,
+    "dx": -1.0,
+    "dz": 0.0
+  },
+  "RangRta_1stFloorConnector": {
+    "turn": 147,
+    "dx": -0.36,
+    "dz": -12.57
+  },
+  "Rang_2ndFloor": {
+    "turn": 258,
+    "dx": 0.44,
+    "dz": -5.1
+  },
+  "Rang_3rdFloor": {
+    "turn": 159,
+    "dx": 0.51,
+    "dz": -5.1
+  },
+  "Rang_4thFloor": {
+    "turn": 243,
+    "dx": 1.19,
+    "dz": -6.43
+  },
+  "RangRta_5thFloor_part1": {
+    "turn": 348,
+    "dx": 0.36,
+    "dz": 12.57
+  },
+  "RangRta_5thFloor_part2": {
+    "turn": 348,
+    "dx": 0.36,
+    "dz": 12.57
+  },
+  "Rta_2ndFloor": {
+    "turn": 0,
+    "dx": 0.0,
+    "dz": 0.0
+  },
+  "Rta_3rdFloor": {
+    "turn": 147,
+    "dx": -3.3,
+    "dz": -9.91
+  },
+  "Rta_4thFloor": {
+    "turn": 0,
+    "dx": 0.0,
+    "dz": 0.0
+  },
+  "Rooh_1stFloor": {
+    "turn": 339,
+    "dx": -0.5,
+    "dz": -1.5
+  },
+  "Rooh_1stFloorStaircase": {
+    "turn": 0,
+    "dx": 0.0,
+    "dz": 0.0
+  },
+  "Rooh_3rdFloor": {
+    "turn": 21,
+    "dx": 0.0,
+    "dz": 0.0
+  },
+  "Rooh_4thFloor": {
+    "turn": 0,
+    "dx": 0.0,
+    "dz": 0.0
+  },
+  "Rooh_5thFloor": {
+    "turn": 153,
+    "dx": -5.86,
+    "dz": -4.24
   }
 }

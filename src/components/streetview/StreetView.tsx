@@ -22,6 +22,7 @@ import {
   aheadOnRoute,
   entrancesAt,
   floorsWithWalks,
+  inBuilding,
   goalStop,
   headingOffset,
   legsFrom,
@@ -605,7 +606,7 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
     return { bearing, m, here, lift, best, steps, indoorsElsewhere, path };
   }, [target, tp, goal, route, stop, links, metres, c]);
 
-  const nearby = c.projects.filter((p) => p.buildingId === stop.walk.buildingId && p.floor === stop.floor);
+  const nearby = c.projects.filter((p) => inBuilding(stop.walk, p.buildingId) && p.floor === stop.floor);
 
   return (
     <div
