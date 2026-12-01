@@ -412,7 +412,8 @@ function FitOnMount({ at }: { at: Point }) {
     const tx = at.x * 0.5;
     const tz = at.z * 0.5;
     controls.target.set(tx, 0, tz);
-    camera.position.set(tx - 30 * k, 68 * k, tz + 60 * k);
+    // Looking down from high up: the courtyard and the paths between the blocks stay in view.
+    camera.position.set(tx - 14 * k, 92 * k, tz + 40 * k);
     controls.update();
     // Only on first mount; later framing is up to the visitor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -452,7 +453,7 @@ function CameraRig({ focus }: { focus: Focus | null }) {
     const toT = new THREE.Vector3(focus.x, focus.eyeLevel ? EYE : 0, focus.z);
     const dir = camera.position.clone().sub(controls.target).normalize();
     // Coming down from eye level, swing back to the default bird's-eye angle.
-    if (dir.y < 0.5) dir.set(-30, 55, 60).normalize();
+    if (dir.y < 0.5) dir.set(-14, 92, 40).normalize();
     const toP = focus.eyeLevel
       ? new THREE.Vector3(focus.x + focus.distance, EYE_CAMERA, focus.z)
       : toT.clone().add(dir.multiplyScalar(focus.distance));
@@ -538,6 +539,8 @@ export interface CampusSceneProps {
   walks?: Walk[];
   walkStops?: Stop[];
   onSelectStop?: (s: Stop) => void;
+  /** Tapping the courtyard (or its label) opens street view there. */
+  onSelectCourtyard?: () => void;
   focus: Focus | null;
   selectedBuilding: string | null;
   onSelectBuilding: (id: string) => void;
@@ -582,10 +585,30 @@ export default function CampusScene(props: CampusSceneProps) {
         rotation={[-Math.PI / 2, 0, 0]}
         position={[COURTYARD.x, 0.03, COURTYARD.z]}
         scale={[COURTYARD.rx + 2.5, COURTYARD.rz + 2.2, 1]}
+        onClick={(e) => {
+          if (!props.onSelectCourtyard) return;
+          e.stopPropagation();
+          props.onSelectCourtyard();
+        }}
       >
         <circleGeometry args={[1, 64]} />
         <meshStandardMaterial color={pal.court} />
       </mesh>
+      {props.onSelectCourtyard && (
+        <Html position={[COURTYARD.x, 1.2, COURTYARD.z]} center zIndexRange={[15, 5]}>
+          <button
+            onClick={props.onSelectCourtyard}
+            className="flex items-center gap-1.5 rounded-full border-2 border-fixed-ink bg-[#3bc0ce] px-2.5 py-1 font-condensed text-[13px] font-bold tracking-[0.04em] whitespace-nowrap text-fixed-ink uppercase"
+            data-testid="courtyard-street-view"
+          >
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+            </svg>
+            Courtyard street view
+          </button>
+        </Html>
+      )}
       <Scenery pal={pal} trees={trees} />
       {LANDMARKS.map((l) => (
         <group key={l.id}>
@@ -593,11 +616,6 @@ export default function CampusScene(props: CampusSceneProps) {
             <boxGeometry args={[l.w, l.height, l.d]} />
             <meshStandardMaterial color={pal.terra} />
           </mesh>
-          <Html position={[l.x, l.height + 1.2, l.z]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-            <span className="bg-black/80 px-1.5 py-0.5 font-condensed text-xs font-medium tracking-[0.04em] whitespace-nowrap text-white uppercase">
-              {l.name}
-            </span>
-          </Html>
         </group>
       ))}
       {c.buildings.map((b) => (
@@ -623,17 +641,6 @@ export default function CampusScene(props: CampusSceneProps) {
               dashSize={1}
               gapSize={1}
             />
-            <Html
-              position={[g.path[0].x, 1.5, g.path[0].z]}
-              center
-              zIndexRange={[10, 0]}
-              style={{ pointerEvents: "none" }}
-            >
-              <span className="bg-black/80 px-1.5 py-0.5 font-condensed text-xs font-medium tracking-[0.04em] whitespace-nowrap text-white uppercase">
-                {g.name}
-                {g.confirmed ? "" : " (?)"}
-              </span>
-            </Html>
           </group>
         ))}
       {showAll &&
@@ -662,39 +669,23 @@ export default function CampusScene(props: CampusSceneProps) {
             (p) => [p.x, (floor === null ? 0.25 : level + 0.2) + i * 0.01, p.z] as [number, number, number],
           )}
           color={pal.coral}
-          lineWidth={i === 0 ? 6 : 3.5}
+          lineWidth={i === 0 ? 6 : 3}
           transparent
-          opacity={i === 0 ? 1 : 0.6}
-          depthTest={false}
-          renderOrder={10}
+          opacity={i === 0 ? 1 : 0.45}
         />
       ))}
-      {stops.map((s) => {
-        const y = level + 1.5;
-        return (
-          <group key={s.id} position={[s.x, 0, s.z]}>
-            <Line
-              points={[
-                [0, 0.2, 0],
-                [0, y, 0],
-              ]}
-              color={pal.coral}
-              lineWidth={2}
-              depthTest={false}
-              renderOrder={10}
-            />
-            <Html position={[0, y + 0.8, 0]} center zIndexRange={[20, 10]}>
-              <button
-                className={`grid size-8 place-items-center rounded-full border-2 border-yellow font-display text-sm ${s.index === 1 ? "bg-yellow text-fixed-ink" : "bg-fixed-ink text-yellow"}`}
-                onClick={() => (s.kind === "project" ? props.onSelectProject(s.id) : undefined)}
-                aria-label={`Stop ${s.index}: ${s.label}`}
-              >
-                {s.kind === "event" ? "★" : s.index}
-              </button>
-            </Html>
-          </group>
-        );
-      })}
+      {stops.map((s) => (
+        // Sits on the roof (or the picked floor) of the stop's building: no stalks crossing the blocks.
+        <Html key={s.id} position={[s.x, level + 0.8, s.z]} center zIndexRange={[20, 10]}>
+          <button
+            className={`grid size-8 place-items-center rounded-full border-2 border-yellow font-display text-sm ${s.index === 1 ? "bg-yellow text-fixed-ink" : "bg-fixed-ink text-yellow"}`}
+            onClick={() => (s.kind === "project" ? props.onSelectProject(s.id) : undefined)}
+            aria-label={`Stop ${s.index}: ${s.label}`}
+          >
+            {s.kind === "event" ? "★" : s.index}
+          </button>
+        </Html>
+      ))}
       {floor !== null && props.walks && props.walkStops && props.onSelectStop && (
         <WalkPaths walks={props.walks} stops={props.walkStops} floor={floor} onSelectStop={props.onSelectStop} />
       )}
@@ -703,7 +694,8 @@ export default function CampusScene(props: CampusSceneProps) {
         makeDefault
         enableDamping
         minPolarAngle={0.3}
-        maxPolarAngle={1.2}
+        // No lower than this: from the side, the blocks hide each other and the route behind them.
+        maxPolarAngle={0.95}
         minDistance={12}
         maxDistance={170}
         screenSpacePanning={false}

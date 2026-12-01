@@ -1,22 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { CampusMap2D } from "@/components/CampusMap2D";
+import { useEffect, useState } from "react";
 import { floorName } from "@/lib/domain/campus";
 import { Mascot } from "@/components/Mascot";
-import { LazyCampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
 import { ButtonLink } from "@/components/ui";
 import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
-import { routeGeometry } from "@/lib/visitor/route-geometry";
 
 /**
- * The home screen: the campus map fills most of the phone, the next stop sits underneath as one
- * card (tap to open, tap again or the × to close), and the rest of the journey folds away in an
- * accordion below it.
+ * The home screen: where you are and a way to the map, the next stop as one card (tap to open, tap
+ * again or the × to close), and the rest of the journey folded away in an accordion below it.
  */
 export function JourneyView() {
   const s = useVisitor();
@@ -29,80 +25,43 @@ export function JourneyView() {
 
   if (!hydrated || !s.onboarded) return <p className="p-5 text-muted">Loading your journey…</p>;
   return (
-    <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col md:flex-row">
-      <JourneyMap />
+    <div className="mx-auto flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] w-full max-w-2xl flex-col">
+      <JourneyHere />
       <JourneyPanel />
     </div>
   );
 }
 
-/** The flat plan shows at once; the 3D campus loads behind it and takes over when ready. */
-function JourneyMap() {
+/**
+ * Where you are, and the way to the map. The map lives in one place, the Map tab, so Journey doesn't show a
+ * second copy of it: this is your list of stops, and "See it on the map" shows the route there.
+ */
+function JourneyHere() {
   const c = useCatalog();
-  const s = useVisitor();
-  const router = useRouter();
   const { plan, from } = usePlan();
-  const { stops, legs } = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
-  const webgl = useWebgl();
-  const ready = usePreload3D(webgl === true);
-  const [choice, setChoice] = useState<"2d" | "3d" | null>(null);
-  const mode = choice ?? (webgl && ready ? "3d" : "2d");
-  const [building, setBuilding] = useState<string | null>(null);
-  const next = stops[0];
-  // Start the 3D view looking at the next stop, far enough out to see where you are too.
-  const focus = useMemo(
-    () => (next ? { x: (next.x + from.x) / 2, z: (next.z + from.z) / 2, distance: 70, key: 1 } : null),
-    [next, from],
-  );
-  const open = (id: string) => router.push(`/projects/${c.byId.get(id)?.n}`);
-
+  const next = plan.stops[0];
+  const nextId = next?.kind === "project" ? next.project.id : undefined;
   return (
-    <div className="relative min-h-0 flex-1 overflow-hidden bg-[#000]" data-testid="journey-map">
-      {mode === "3d" ? (
-        <div className="absolute inset-0 isolate z-0" data-testid="map-3d">
-          <LazyCampusScene
-            catalog={c}
-            stops={stops}
-            legs={legs}
-            from={from}
-            collected={s.collected}
-            showAll={false}
-            focus={focus}
-            selectedBuilding={building}
-            onSelectBuilding={(id) => setBuilding(id || null)}
-            onSelectProject={open}
-          />
-        </div>
-      ) : (
-        <div className="absolute inset-0 grid place-items-center p-2">
-          <CampusMap2D className="!h-full max-h-full" showAll={false} onSelectProject={open} />
-        </div>
-      )}
-      {webgl && (
-        <div
-          role="group"
-          aria-label="Map view"
-          className="absolute top-3 right-3 flex overflow-hidden rounded-control border-2 border-white bg-black font-condensed text-[15px] font-semibold tracking-[0.05em] uppercase"
-        >
-          {(["2d", "3d"] as const).map((m) => (
-            <button
-              key={m}
-              aria-pressed={mode === m}
-              onClick={() => setChoice(m)}
-              className={`min-h-10 min-w-12 px-3 ${mode === m ? "bg-yellow text-fixed-ink" : "text-white"}`}
-            >
-              {m === "3d" && !ready ? "3D…" : m.toUpperCase()}
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-none items-center gap-2 border-b-2 border-ink bg-black p-2.5" data-testid="journey-here">
       <Link
         href="/map"
-        className="absolute top-3 left-3 flex min-h-10 items-center gap-2 rounded-control border-2 border-white bg-black px-3 text-[13px] font-semibold text-white no-underline"
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control border-2 border-white px-3 text-[13px] font-semibold text-white no-underline"
         data-testid="here-chip"
       >
         <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
-        <span className="max-w-[46vw] truncate md:max-w-[30vw]">You are {from.label}</span>
+        <span className="truncate">You are {from.label}</span>
+      </Link>
+      <Link
+        href={nextId ? `/map?to=${nextId}` : "/map"}
+        className="flex min-h-11 flex-none items-center gap-2 rounded-control border-2 border-fixed-ink bg-yellow px-3 font-condensed text-[15px] font-semibold tracking-[0.04em] text-fixed-ink uppercase no-underline"
+        aria-label={
+          next ? `See your route to ${c.byId.get(nextId ?? "")?.title ?? "your next stop"} on the map` : "Open the map"
+        }
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+          <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" />
+        </svg>
+        See it on the map
       </Link>
     </div>
   );
@@ -122,10 +81,7 @@ function JourneyPanel() {
   const messages = [...s.notes, ...plan.dropped.map((d) => `${d.project.title} is off today's route. ${d.reason}`)];
 
   return (
-    <section
-      aria-label="Your journey"
-      className="relative z-10 flex max-h-[62%] flex-none flex-col border-t-2 border-ink bg-bg md:max-h-none md:w-[400px] md:border-t-0 md:border-l-2"
-    >
+    <section aria-label="Your journey" className="relative z-10 flex min-h-0 flex-1 flex-col bg-bg">
       <div className="overflow-y-auto overscroll-contain p-3 md:p-4">
         {next ? <NextCard stop={next} /> : <DoneCard />}
 

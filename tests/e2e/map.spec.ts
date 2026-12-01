@@ -34,10 +34,13 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   // Retry until the page has hydrated and the pick opens the building's panel.
   await expect(async () => {
     await page.getByRole("combobox").filter({ hasText: "Find a building" }).selectOption("RAS");
-    await expect(page.getByRole("button", { name: /Street view inside/ })).toBeVisible({ timeout: 1000 });
+    await expect(page.getByTestId("floor-chips")).toBeVisible({ timeout: 1000 });
   }).toPass();
-  await page.getByRole("button", { name: "Ground floor" }).click();
-  await page.getByRole("button", { name: "Street view", exact: true }).click();
+  // Every floor is listed; the ones with no footage are there but can't be picked.
+  const chips = page.getByTestId("floor-chips");
+  await expect(chips.getByRole("button")).toHaveCount(6);
+  await expect(chips.getByRole("button", { name: "Floor 3, no footage yet" })).toBeDisabled();
+  await chips.getByRole("button", { name: "Ground floor", exact: true }).click();
   const sv = page.getByRole("dialog", { name: "Street view" });
   await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
 });
