@@ -11,7 +11,7 @@ import { projectPosition } from "@/lib/domain/campus";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
-import { buildStops, buildWalks, floorsWithWalks, nearestStop, type Stop } from "@/lib/streetview/walks";
+import { buildStops, buildWalks, floorsWithWalks, nearestStop, OUTDOORS, type Stop } from "@/lib/streetview/walks";
 
 const StreetView = dynamic(() => import("@/components/streetview/StreetView"), { ssr: false });
 
@@ -113,6 +113,10 @@ function MapInner() {
               walks={walks}
               walkStops={walkStops}
               onSelectStop={setStreet}
+              onSelectCourtyard={() => {
+                const s = nearestStop(walkStops, from, OUTDOORS, 0);
+                if (s) setStreet(s);
+              }}
               focus={focus}
               selectedBuilding={building}
               onSelectBuilding={(id) => setBuilding(id || null)}
@@ -222,9 +226,9 @@ function MapInner() {
             Your stops
           </li>
           <li className="flex items-center gap-1.5">
-            <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view spot
+            <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view
           </li>
-          <li>Tap a building or a spot</li>
+          <li>Tap a building for its floors and projects</li>
         </ul>
         {selected && (
           <div className="absolute bottom-3 left-3 z-10 w-[min(360px,calc(100%-24px))] rounded-card border-2 border-ink bg-bg p-4 shadow-[6px_6px_0_#fbed21]">
@@ -254,16 +258,37 @@ function MapInner() {
                 I&apos;m in this building
               </Button>
             )}
-            {selectedFloors.length > 0 && (
-              <Button
-                className="mt-2 min-h-10 w-full"
-                onClick={() => {
-                  openStreet(selected.id, floor !== null && selectedFloors.includes(floor) ? floor : undefined);
-                  setBuilding(null);
-                }}
-              >
-                Street view inside ({selectedFloors.map((f) => floorShort(f)).join(", ")})
-              </Button>
+            {selected.upperFloors > 0 && (
+              <div className="mt-3">
+                <p className="text-sm font-semibold">Street view inside</p>
+                <div className="mt-1 flex flex-wrap gap-1.5" data-testid="floor-chips">
+                  {Array.from({ length: selected.upperFloors + 1 }, (_, f) => f).map((f) => {
+                    const has = selectedFloors.includes(f);
+                    return (
+                      <button
+                        key={f}
+                        disabled={!has}
+                        aria-label={`${f === 0 ? "Ground floor" : `Floor ${f}`}${has ? "" : ", no footage yet"}`}
+                        title={has ? undefined : "No 360° footage of this floor yet"}
+                        onClick={() => {
+                          openStreet(selected.id, f);
+                          setBuilding(null);
+                        }}
+                        className={`grid size-10 place-items-center rounded-control border-2 font-display text-base ${has ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line text-muted line-through"}`}
+                      >
+                        {floorShort(f)}
+                      </button>
+                    );
+                  })}
+                </div>
+                {selectedFloors.length < selected.upperFloors + 1 && (
+                  <p className="mt-1 text-xs text-muted">
+                    {selectedFloors.length === 0
+                      ? "No 360° footage of this building yet."
+                      : "Crossed-out floors have no 360° footage yet."}
+                  </p>
+                )}
+              </div>
             )}
             <ul className="mt-2 max-h-48 overflow-auto">
               {inside.map((p) => (

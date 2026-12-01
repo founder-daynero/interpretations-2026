@@ -33,7 +33,8 @@ test("a gate link starts onboarding and builds a 7-stop journey", async ({ page 
   await page.getByRole("button", { name: "Start the journey" }).click();
 
   await expect(page.getByTestId("next-stop")).toBeVisible();
-  await expect(page.getByTestId("journey-map")).toBeVisible();
+  await expect(page.getByTestId("journey-here")).toBeVisible();
+  await expect(page.getByRole("link", { name: /on the map/ })).toBeVisible();
   // The rest of the journey folds away until asked for.
   const timeline = page.getByTestId("timeline");
   await expect(timeline).toBeHidden();
