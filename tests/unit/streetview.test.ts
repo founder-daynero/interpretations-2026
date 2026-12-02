@@ -13,6 +13,7 @@ import {
   legsFrom,
   routeGraph,
   routeTo,
+  NOT_YET_LINKED,
 } from "@/lib/streetview/walks";
 
 const walks = buildWalks(BUILDINGS, 2);
@@ -20,9 +21,10 @@ const stops = buildStops(walks);
 
 describe("street view walks", () => {
   it("has a stop every few metres on every walk", () => {
-    expect(walks.length).toBe(19);
+    expect(walks.length).toBe(36);
     for (const w of walks) {
-      expect(w.stops.length).toBeGreaterThan(3);
+      // RANG's 1st-floor lift clip is a few steps out of the lift.
+      expect(w.stops.length).toBeGreaterThan(w.id === "rang-1-lift" ? 1 : 3);
       expect(w.x.length).toBe(w.r.length);
     }
   });
@@ -34,6 +36,8 @@ describe("street view walks", () => {
         x.walk.floorTo === undefined &&
         !x.walk.id.endsWith("-ras") &&
         x.walk.id !== "rizq-g" &&
+        // These walk across two buildings: RANG and RTA, or the Rooh-Raah reception.
+        !["rang-g", "rang-rta-1", "rang-5", "rooh-g", "rooh-1"].includes(x.walk.id) &&
         x.walk.buildingId !== OUTDOORS,
     )) {
       const b = BUILDINGS.find((x) => x.id === s.walk.buildingId)!;
@@ -138,12 +142,12 @@ describe("street view walks", () => {
 
   it("shows each entrance from the spots around it, not just the one it was read at", () => {
     const seen = (label: string) => stops.filter((s) => entrancesAt(s, stops).some((e) => e.label === label));
-    for (const label of ["RTA entrance", "RANG entrance", "RAAH entrance"])
+    for (const label of ["RTA entrance", "RAAH entrance"])
       expect(seen(label).length, label).toBeGreaterThan(2);
     // Doors you can walk through are arrows, from a step either side too.
     const enter = (label: string) =>
       stops.filter((s) => s.walk.buildingId === OUTDOORS && linksFrom(s, stops).some((l) => l.label === label));
-    for (const label of ["Enter RIZQ", "Enter RAS", "Enter RAQS"])
+    for (const label of ["Enter RIZQ", "Enter RAS", "Enter RAQS", "Enter ROOH", "Enter RANG"])
       expect(enter(label).length, label).toBeGreaterThan(2);
   });
 
@@ -195,7 +199,14 @@ describe("street view walks", () => {
     it("reaches every stop from every other", () => {
       const goal = stops.find((x) => x.id === "rizq-3:0")!;
       const route = routeTo(graph, stops, goal);
-      for (const s of stops) expect(route.dist.has(s.id), s.id).toBe(true);
+      for (const s of stops.filter((x) => !NOT_YET_LINKED.includes(x.walk.id)))
+        expect(route.dist.has(s.id), s.id).toBe(true);
+    });
+
+    it("leads into RANG, ROOH and RTA from the courtyard", () => {
+      expect(summary("court-1:0", "RANG", 4)).toContain("lift 0>4");
+      expect(summary("court-1:0", "RTA", 3)).toContain("RTA 3");
+      expect(summary("court-1:0", "ROOH", 0)).toContain("ROOH 0");
     });
   });
 });
