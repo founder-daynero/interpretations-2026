@@ -37,7 +37,7 @@ describe("street view walks", () => {
         !x.walk.id.endsWith("-ras") &&
         x.walk.id !== "rizq-g" &&
         // These walk across two buildings: RANG and RTA, or the Rooh-Raah reception.
-        !["rang-g", "rang-rta-1", "rang-5", "rooh-g", "rooh-1"].includes(x.walk.id) &&
+        !["rang-rta-1", "rang-5", "rooh-g", "rooh-1"].includes(x.walk.id) &&
         x.walk.buildingId !== OUTDOORS,
     )) {
       const b = BUILDINGS.find((x) => x.id === s.walk.buildingId)!;
@@ -142,11 +142,11 @@ describe("street view walks", () => {
 
   it("shows each entrance from the spots around it, not just the one it was read at", () => {
     const seen = (label: string) => stops.filter((s) => entrancesAt(s, stops).some((e) => e.label === label));
-    for (const label of ["RTA entrance", "RAAH entrance"]) expect(seen(label).length, label).toBeGreaterThan(2);
+    for (const label of ["RANG entrance", "RAAH entrance"]) expect(seen(label).length, label).toBeGreaterThan(2);
     // Doors you can walk through are arrows, from a step either side too.
     const enter = (label: string) =>
       stops.filter((s) => s.walk.buildingId === OUTDOORS && linksFrom(s, stops).some((l) => l.label === label));
-    for (const label of ["Enter RIZQ", "Enter RAS", "Enter RAQS", "Enter ROOH", "Enter RANG"])
+    for (const label of ["Enter RIZQ", "Enter RAS", "Enter RAQS", "Enter ROOH", "Enter RTA"])
       expect(enter(label).length, label).toBeGreaterThan(2);
   });
 
