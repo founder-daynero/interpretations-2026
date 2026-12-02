@@ -39,12 +39,9 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   const chips = page.getByTestId("floor-chips");
   await expect(chips.getByRole("button")).toHaveCount(6);
   await expect(chips.getByRole("button", { name: "Floor 3, no footage yet" })).toBeDisabled();
+  await chips.getByRole("button", { name: "Ground floor", exact: true }).click();
   const sv = page.getByRole("dialog", { name: "Street view" });
-  // On a slow phone the 3D campus can take over the map mid-tap and swallow the click: tap until it opens.
-  await expect(async () => {
-    if (!(await sv.isVisible())) await chips.getByRole("button", { name: "Ground floor", exact: true }).click();
-    await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor", { timeout: 3000 });
-  }).toPass({ timeout: 20_000 });
+  await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
 });
 
 test("the map shows where you are, following your last badge", async ({ page }) => {

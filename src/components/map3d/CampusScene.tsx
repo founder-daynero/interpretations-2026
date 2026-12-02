@@ -541,6 +541,8 @@ export interface CampusSceneProps {
   onSelectStop?: (s: Stop) => void;
   /** Tapping the courtyard (or its label) opens street view there. */
   onSelectCourtyard?: () => void;
+  /** Stop drawing while something covers the map (street view): a phone can't run two 3D scenes at once. */
+  paused?: boolean;
   focus: Focus | null;
   selectedBuilding: string | null;
   onSelectBuilding: (id: string) => void;
@@ -569,6 +571,7 @@ export default function CampusScene(props: CampusSceneProps) {
     <Canvas
       camera={{ position: [-30, 55, 60], fov: 45, near: 0.5, far: 600 }}
       dpr={[1, 2]}
+      frameloop={props.paused ? "never" : "always"}
       style={{ touchAction: "none" }}
       onPointerMissed={() => props.onSelectBuilding("")}
     >
