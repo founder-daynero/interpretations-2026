@@ -150,6 +150,18 @@ describe("street view walks", () => {
       expect(enter(label).length, label).toBeGreaterThan(2);
   });
 
+  it("lets you out of the ROOH reception wherever its courtyard opening is in view", () => {
+    const hall = stops.filter((s) => s.walk.id === "rooh-g" && s.t >= 45 && s.t <= 75);
+    expect(hall.length).toBeGreaterThan(5);
+    for (const s of hall) {
+      const out = linksFrom(s, stops).find((l) => l.label === "Out to the courtyard");
+      expect(out?.to.walk.id, s.id).toBe("court-2");
+    }
+    // Not from the far end of the hall, where the opening is out of sight.
+    const start = stops.find((s) => s.walk.id === "rooh-g" && s.t > 20 && s.t < 40)!;
+    expect(linksFrom(start, stops).some((l) => l.label === "Out to the courtyard")).toBe(false);
+  });
+
   it("offers a way across the courtyard lawn from most of the loop round its edge", () => {
     const court = stops.filter((s) => s.walk.id.startsWith("court-"));
     const withAcross = court.filter((s) => linksFrom(s, stops).some((l) => l.label === "Across the courtyard"));
