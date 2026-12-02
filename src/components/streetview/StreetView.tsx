@@ -662,7 +662,10 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
           >
             <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
             <span className="truncate">
-              <strong>You are here:</strong> {placeName(stop.walk.buildingId, c.buildings)}
+              <strong>You are here:</strong>{" "}
+              {stop.walk.buildingId === OUTDOORS && !stop.walk.id.startsWith("court-")
+                ? stop.walk.label
+                : placeName(stop.walk.buildingId, c.buildings)}
               {stop.walk.buildingId === OUTDOORS ? "" : `, ${floorLong(stop.floor).toLowerCase()}`}
             </span>
           </p>

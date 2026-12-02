@@ -156,6 +156,14 @@ export const DOORS: { a: DoorSide; b: DoorSide; label?: string; labelBack?: stri
   // ROOH: the SMI reception clip (Sidd: it is ROOH's ground floor) starts in the reception undercroft, the
   // courtyard lawn and RANG's curved bridge to the left (0:00, at 0.15); the courtyard walk faces it at 2:58.
   { a: { walk: "court-2", t: 77.65, at: 0.2 }, b: { walk: "rooh-g", t: 0, at: 0.15 } },
+  // The walkway outside SMI, out through the far side of the reception from the courtyard. A guess: the footage
+  // doesn't show where the walkway meets the reception.
+  {
+    a: { walk: "rooh-g", t: 0, at: 0.65 },
+    b: { walk: "walkway-2", t: 0, at: 0.5 },
+    label: "Out to the walkway",
+    labelBack: "Into the SMI reception",
+  },
   // RANG: the courtyard walk faces the RANG doorway under the bridge at 4:16; the RANG-RTA ground-floor clip
   // starts in the canteen arcade with the courtyard garden and its lamp post on the left (0:00, at 0.08).
   { a: { walk: "court-3", t: 60.05, at: 0.52 }, b: { walk: "rang-g", t: 0, at: 0.08 } },
@@ -407,7 +415,8 @@ function courtyardLoop(stops: Stop[]) {
   let total = 0;
   let prev: Stop | undefined;
   // The parts follow on from one another through `next`, starting at the part nothing leads into.
-  const parts = stops.filter((s) => s.walk.buildingId === OUTDOORS && s.index === 0).map((s) => s.walk);
+  // Only the courtyard loop itself: other outdoor walks (the walkway outside SMI) aren't part of it.
+  const parts = stops.filter((s) => s.walk.id.startsWith("court-") && s.index === 0).map((s) => s.walk);
   let w = parts.find((p) => !parts.some((q) => q.next === p.id));
   const seen = new Set<string>();
   while (w && !seen.has(w.id)) {

@@ -21,7 +21,7 @@ const stops = buildStops(walks);
 
 describe("street view walks", () => {
   it("has a stop every few metres on every walk", () => {
-    expect(walks.length).toBe(36);
+    expect(walks.length).toBe(38);
     for (const w of walks) {
       // RANG's 1st-floor lift clip is a few steps out of the lift.
       expect(w.stops.length).toBeGreaterThan(w.id === "rang-1-lift" ? 1 : 3);
@@ -81,7 +81,7 @@ describe("street view walks", () => {
   });
 
   it("joins the courtyard to the Rizq entrance walk and to ground floors", () => {
-    const court = stops.filter((s) => s.walk.buildingId === OUTDOORS);
+    const court = stops.filter((s) => s.walk.id.startsWith("court-"));
     const hops = court.flatMap((s) => linksFrom(s, stops)).filter((l) => l.kind === "across");
     const to = new Set(hops.map((l) => l.to.walk.id));
     expect(to).toContain("rizq-g");
@@ -142,8 +142,7 @@ describe("street view walks", () => {
 
   it("shows each entrance from the spots around it, not just the one it was read at", () => {
     const seen = (label: string) => stops.filter((s) => entrancesAt(s, stops).some((e) => e.label === label));
-    for (const label of ["RTA entrance", "RAAH entrance"])
-      expect(seen(label).length, label).toBeGreaterThan(2);
+    for (const label of ["RTA entrance", "RAAH entrance"]) expect(seen(label).length, label).toBeGreaterThan(2);
     // Doors you can walk through are arrows, from a step either side too.
     const enter = (label: string) =>
       stops.filter((s) => s.walk.buildingId === OUTDOORS && linksFrom(s, stops).some((l) => l.label === label));
@@ -152,7 +151,7 @@ describe("street view walks", () => {
   });
 
   it("offers a way across the courtyard lawn from most of the loop round its edge", () => {
-    const court = stops.filter((s) => s.walk.buildingId === OUTDOORS);
+    const court = stops.filter((s) => s.walk.id.startsWith("court-"));
     const withAcross = court.filter((s) => linksFrom(s, stops).some((l) => l.label === "Across the courtyard"));
     expect(withAcross.length).toBeGreaterThan(court.length / 2);
     // Every courtyard spot can step both ways round the loop (or on into the next part).

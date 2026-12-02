@@ -104,14 +104,14 @@
     "dz": -14.67
   },
   "RangRta_Connector1stFloor": {
-    "turn": 0.0,
-    "dx": -3.07,
-    "dz": -15.58
+    "turn": 333.0,
+    "dx": -0.87,
+    "dz": 11.47
   },
   "RangRta_5thFloor": {
-    "turn": 0.0,
-    "dx": 0.14,
-    "dz": -14.44
+    "turn": 174.0,
+    "dx": -1.78,
+    "dz": -11.91
   },
   "Rang_1stFloor": {
     "turn": 120.0,
@@ -182,5 +182,15 @@
     "turn": 0.0,
     "dx": 6.08,
     "dz": -0.29
+  },
+  "Walkway_OutsideSMI_1": {
+    "turn": 0.0,
+    "dx": -1.15,
+    "dz": 40.0
+  },
+  "Walkway_OutsideSMI_2": {
+    "turn": 0.0,
+    "dx": -1.15,
+    "dz": 41.0
   }
 }
