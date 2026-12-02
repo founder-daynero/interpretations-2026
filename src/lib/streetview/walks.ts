@@ -188,6 +188,30 @@ export const DOORS: { a: DoorSide; b: DoorSide; label?: string; labelBack?: stri
 ];
 
 /**
+ * Doorways seen down a long stretch of a walk: from every stop between `from` and `to` seconds where the
+ * doorway is in view, a button aimed at it (the walk goes through it at `through.t`) that takes you to
+ * `dest`, turned to face `dest.at`: back at the doorway you came out of.
+ */
+export const DOORWAYS_IN_VIEW: {
+  through: { walk: string; t: number };
+  from: number;
+  to: number;
+  label: string;
+  dest: DoorSide;
+}[] = [
+  // ROOH reception, from Sidd's marked-up still: the big opening at the back of the hall onto the courtyard.
+  // The reception clip has it in view from 0:45 and walks out through it at 1:16; the courtyard walk faces it at
+  // 2:58 (at 0.2).
+  {
+    through: { walk: "rooh-g", t: 76.5 },
+    from: 45,
+    to: 75,
+    label: "Out to the courtyard",
+    dest: { walk: "court-2", t: 77.65, at: 0.2 },
+  },
+];
+
+/**
  * Lift doors seen in the footage, joined floor to floor: a move you can make without a route.
  * RIZQ: the lift by the floor directory in the ground-floor passage (entrance clip 0:53), and the
  * lift the 3rd-floor walk starts at.
@@ -381,6 +405,20 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
         face: bearingInFrame(to, other.at) + Math.PI,
       });
     }
+
+  for (const d of DOORWAYS_IN_VIEW) {
+    if (stop.walk.id !== d.through.walk || stop.t < d.from || stop.t > d.to) continue;
+    const to = stopAt(stops, d.dest.walk, d.dest.t);
+    if (!to || links.some((l) => l.label === d.label)) continue;
+    const p = positionAt(stop.walk, d.through.t);
+    links.push({
+      to,
+      kind: "across",
+      label: d.label,
+      bearing: Math.atan2(p.z - stop.z, p.x - stop.x),
+      face: bearingInFrame(to, d.dest.at),
+    });
+  }
 
   // Hops into a connected building.
   for (const c of CONNECTIONS) {
