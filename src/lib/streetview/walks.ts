@@ -153,6 +153,20 @@ export const DOORS: { a: DoorSide; b: DoorSide; label?: string; labelBack?: stri
     b: { walk: "court-1", t: 5.25, at: 0.25 },
     label: "Across the courtyard",
   },
+  // ROOH: the SMI reception clip (Sidd: it is ROOH's ground floor) starts in the reception undercroft, the
+  // courtyard lawn and RANG's curved bridge to the left (0:00, at 0.15); the courtyard walk faces it at 2:58.
+  { a: { walk: "court-2", t: 77.65, at: 0.2 }, b: { walk: "rooh-g", t: 0, at: 0.15 } },
+  // The walkway outside SMI, out through the far side of the reception from the courtyard. A guess: the footage
+  // doesn't show where the walkway meets the reception.
+  {
+    a: { walk: "rooh-g", t: 0, at: 0.65 },
+    b: { walk: "walkway-2", t: 0, at: 0.5 },
+    label: "Out to the walkway",
+    labelBack: "Into the SMI reception",
+  },
+  // RANG: the courtyard walk faces the RANG doorway under the bridge at 4:16; the RANG-RTA ground-floor clip
+  // starts in the canteen arcade with the courtyard garden and its lamp post on the left (0:00, at 0.08).
+  { a: { walk: "court-3", t: 60.05, at: 0.52 }, b: { walk: "rang-g", t: 0, at: 0.08 } },
   // RIZQ, from Sidd's marked-up still and the Rizq entrance clip: at 1:18 the courtyard walk passes the
   // path along RIZQ's terracotta wall; the clip walks that path (0:15) into the ground-floor passage.
   { a: { walk: "court-1", t: 78.5, at: 0.855 }, b: { walk: "rizq-g", t: 15.25, at: 0.65 } },
@@ -184,14 +198,12 @@ export const LIFT_DOORS: { a: DoorSide; b: DoorSide }[] = [
 
 /**
  * Entrances seen in the courtyard footage of buildings with no footage inside yet: a sign, not a
- * move. Timestamps are Sidd's (courtyard walk 2:35 RAAH, 2:58 Rooh reception, 4:16 RANG, 5:29 RTA). RIZQ has footage, so it's a door.
+ * move. Timestamps are Sidd's (courtyard walk 2:35 RAAH, 5:29 RTA). RIZQ, ROOH and RANG have footage, so they're doors.
  */
 export const ENTRANCES: (DoorSide & { label: string })[] = [
   // The RIZQ passage opens onto the road at the Rizq gate, just past the lift (entrance clip 0:53).
   { walk: "rizq-g", t: 53, at: 0.12, label: "Rizq gate" },
   { walk: "court-2", t: 55.4, at: 0.25, label: "RAAH entrance" },
-  { walk: "court-2", t: 77.65, at: 0.2, label: "Rooh reception" },
-  { walk: "court-3", t: 60.05, at: 0.52, label: "RANG entrance" },
   // 5:29, from Sidd's marked-up still: the open doorway right of the RTA board, where people sit on the step.
   { walk: "court-4", t: 33.7, at: 0.65, label: "RTA entrance" },
 ];
@@ -403,7 +415,8 @@ function courtyardLoop(stops: Stop[]) {
   let total = 0;
   let prev: Stop | undefined;
   // The parts follow on from one another through `next`, starting at the part nothing leads into.
-  const parts = stops.filter((s) => s.walk.buildingId === OUTDOORS && s.index === 0).map((s) => s.walk);
+  // Only the courtyard loop itself: other outdoor walks (the walkway outside SMI) aren't part of it.
+  const parts = stops.filter((s) => s.walk.id.startsWith("court-") && s.index === 0).map((s) => s.walk);
   let w = parts.find((p) => !parts.some((q) => q.next === p.id));
   const seen = new Set<string>();
   while (w && !seen.has(w.id)) {
@@ -484,7 +497,41 @@ export function videoUrl(w: Walk, clipUrls: string[]): string {
 }
 
 /** Walks that start at the lift doors (checked in the footage): their first stop is the lift on that floor. */
-export const LIFT_LOBBIES = ["raqs-2", "raqs-3", "raqs-4", "raqs-5", "ras-1", "ras-2", "ras-4", "ras-5", "rizq-3"];
+export const LIFT_LOBBIES = [
+  "raqs-2",
+  "raqs-3",
+  "raqs-4",
+  "raqs-5",
+  "ras-1",
+  "ras-2",
+  "ras-4",
+  "ras-5",
+  "rizq-3",
+  // RANG: the 1st, 2nd and 4th floor walks start facing the lift doors and the RANG floor sign; RTA's 3rd floor too.
+  "rang-1-lift",
+  "rang-2",
+  "rang-4",
+  "rta-3",
+];
+
+/** Lift lobbies a walk passes later on, not at its start: RANG's 3rd-floor walk ends at the lift (1:05). */
+export const LIFT_LOBBIES_AT: DoorSide[] = [{ walk: "rang-3", t: 65.5, at: 0.28 }];
+
+/**
+ * Walks where no lift, stairs or door to the rest of the campus shows in the footage yet. You reach them
+ * from the building's floor buttons; the route can't lead there until a link is found.
+ */
+export const NOT_YET_LINKED = [
+  "rang-5",
+  "rang-rta-1",
+  "rta-2",
+  "rta-4",
+  "rooh-1",
+  "rooh-stairs-1",
+  "rooh-3",
+  "rooh-4",
+  "rooh-5",
+];
 
 export type Hop = { kind: "walk"; to: Stop } | { kind: "lift"; to: Stop; fromFloor: number; toFloor: number };
 
@@ -511,8 +558,11 @@ export function routeGraph(stops: Stop[]): Map<string, { hop: Hop; cost: number 
   }
   // Lifts: the first stop of each lift-lobby walk, and the ground-floor stop nearest that spot.
   const byBuilding = new Map<string, Stop[]>();
-  for (const id of LIFT_LOBBIES) {
-    const s = stops.find((x) => x.walk.id === id && x.index === 0);
+  const lobbyStops = [
+    ...LIFT_LOBBIES.map((id) => stops.find((x) => x.walk.id === id && x.index === 0)),
+    ...LIFT_LOBBIES_AT.map((l) => stopAt(stops, l.walk, l.t)),
+  ];
+  for (const s of lobbyStops) {
     if (!s) continue;
     byBuilding.set(s.walk.buildingId, [...(byBuilding.get(s.walk.buildingId) ?? []), s]);
   }

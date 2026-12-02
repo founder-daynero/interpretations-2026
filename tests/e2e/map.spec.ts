@@ -18,9 +18,8 @@ test("street view opens where you are, with a guide to a project", async ({ page
   await page.getByRole("button", { name: "Street view", exact: true }).click();
   const sv = page.getByRole("dialog", { name: "Street view" });
   await expect(sv).toBeVisible();
-  // You start at the main gate, the Rooh reception, which is on the courtyard walk: one level, so no floor switch.
-  await expect(sv.getByTestId("sv-here")).toContainText("You are here: Courtyard");
-  await expect(sv.getByRole("group", { name: "Floor" })).toHaveCount(0);
+  // You start at the main gate, the Rooh reception: ROOH's ground floor, which has its own footage now.
+  await expect(sv.getByTestId("sv-here")).toContainText("You are here: ROOH, ground floor");
   await sv.getByLabel("Find a project").selectOption("p10");
   await expect(sv.getByTestId("sv-guide")).toContainText("Ghost of a Garden");
   // A route in steps, not a straight line: it crosses the courtyard and goes in by the door.
