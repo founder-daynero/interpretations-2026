@@ -22,6 +22,7 @@ import {
   nearestStop,
   OUTDOORS,
   routeGraph,
+  routePath,
   routeSteps,
   routeTo,
   type Stop,
@@ -120,7 +121,10 @@ function MapInner() {
     const pin = currentPin(guide);
     const goal = goalStop(walkStops, tp, guide.buildingId, guide.floor, pin);
     if (!startStop || !goal) return null;
-    const legs = routeSteps(routeTo(graph, walkStops, goal), startStop);
+    const route = routeTo(graph, walkStops, goal);
+    const legs = routeSteps(route, startStop);
+    // The walk itself, from where you are to the room, ending at the project's pin.
+    const path = [...routePath(route, startStop), { x: tp.x, z: tp.z }];
     const metres = c.settings.metresPerUnit;
     const views: StepView[] = legs.map((l, i) => ({
       title:
@@ -142,6 +146,7 @@ function MapInner() {
     });
     return {
       legs,
+      path,
       views,
       goal,
       tp,
@@ -174,6 +179,9 @@ function MapInner() {
     if (s) setStreet(s);
   };
   const showSteps = Boolean(directions && !selected && mode !== null);
+  // Draw the leg being guided along the real walks, not door to door, so the line matches the steps.
+  const guidingNext = guide && next?.kind === "project" && next.id === guide.id;
+  const shownLegs = directions ? [directions.path, ...(guidingNext ? legs.slice(1) : legs)] : legs;
 
   const select = "min-h-11 min-w-0 flex-1 rounded-control border border-line bg-bg px-2 text-[14px] text-ink";
 
@@ -186,7 +194,7 @@ function MapInner() {
             <CampusScene
               catalog={c}
               stops={stops}
-              legs={legs}
+              legs={shownLegs}
               from={from}
               collected={s.collected}
               showAll={showAll}

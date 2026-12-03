@@ -751,6 +751,19 @@ export function legsFrom(route: ReturnType<typeof routeTo>, from: Stop, limit = 
   return legs;
 }
 
+/** The route from `from` as points on the plan, stop by stop, for drawing it on the map. */
+export function routePath(route: ReturnType<typeof routeTo>, from: Stop, limit = 400): Point[] {
+  const pts: Point[] = [{ x: from.x, z: from.z }];
+  let s = from;
+  for (let i = 0; i < limit; i++) {
+    const hop = route.next.get(s.id);
+    if (!hop) break;
+    pts.push({ x: hop.to.x, z: hop.to.z });
+    s = hop.to;
+  }
+  return pts;
+}
+
 /** A leg with where it starts and ends on the plan, and how far it walks (plan units; lifts are 0). */
 export interface RouteStep extends Leg {
   start: Point;

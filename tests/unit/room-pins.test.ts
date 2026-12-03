@@ -2,7 +2,17 @@ import { describe, expect, it } from "vitest";
 import { projectPosition } from "@/lib/domain/campus";
 import { SEED_CATALOG } from "@/lib/domain/seed";
 import { currentPin, type Project, type RoomPin } from "@/lib/domain/types";
-import { buildStops, buildWalks, floorsShowing, floorsWithWalks, goalStop, pinnedStop } from "@/lib/streetview/walks";
+import {
+  buildStops,
+  buildWalks,
+  floorsShowing,
+  floorsWithWalks,
+  goalStop,
+  pinnedStop,
+  routeGraph,
+  routePath,
+  routeTo,
+} from "@/lib/streetview/walks";
 
 const c = SEED_CATALOG;
 const walks = buildWalks(c.buildings, 2);
@@ -36,5 +46,16 @@ describe("room pins", () => {
     expect(floorsWithWalks(walks, "RTA")).not.toContain(0);
     expect(floorsShowing(walks, "RTA")).toEqual(expect.arrayContaining([0, 1, 5]));
     expect(floorsShowing(walks, "RAAH")).toEqual([0, 1]);
+  });
+});
+
+describe("route path", () => {
+  it("runs stop by stop from where you are to the room's stop", () => {
+    const start = stops.find((s) => s.id === "court-1:0")!;
+    const route = routeTo(routeGraph(stops), stops, door);
+    const path = routePath(route, start);
+    expect(path[0]).toEqual({ x: start.x, z: start.z });
+    expect(path.at(-1)).toEqual({ x: door.x, z: door.z });
+    expect(path.length).toBeGreaterThan(3);
   });
 });
