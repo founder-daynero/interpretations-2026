@@ -566,6 +566,8 @@ export interface CampusSceneProps {
   selectedBuilding: string | null;
   onSelectBuilding: (id: string) => void;
   onSelectProject: (id: string) => void;
+  /** Stop drawing while something covers the map (street view), so the two scenes don't share the CPU. */
+  paused?: boolean;
 }
 
 export default function CampusScene(props: CampusSceneProps) {
@@ -602,6 +604,7 @@ export default function CampusScene(props: CampusSceneProps) {
       flat
       camera={{ position: [-30, 55, 60], fov: 45, near: 0.5, far: 600 }}
       dpr={[1, 2]}
+      frameloop={props.paused ? "never" : "always"}
       style={{ touchAction: "none" }}
       onPointerMissed={() => props.onSelectBuilding("")}
     >

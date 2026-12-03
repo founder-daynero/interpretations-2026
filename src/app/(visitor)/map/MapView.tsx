@@ -120,6 +120,7 @@ function MapInner() {
               selectedBuilding={building}
               onSelectBuilding={(id) => setBuilding(id || null)}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
+              paused={!!street}
             />
           </div>
         ) : mode === "2d" ? (
