@@ -524,6 +524,29 @@ export function floorsWithWalks(walks: Walk[], buildingId: string): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
+/**
+ * Walks filed under one building that also pass rooms of another: RANG's ground and 5th floor runs
+ * into RTA, the RTA bridge into RANG, and the Rooh reception walks into RAAH. Used when pinning rooms.
+ */
+export const ALSO_SHOWS: Record<string, string[]> = {
+  "rang-g": ["RTA"],
+  "rang-5": ["RTA"],
+  "rang-rta-1": ["RANG"],
+  "rooh-g": ["RAAH"],
+  "rooh-1": ["RAAH"],
+};
+
+/** True when a walk passes rooms of `buildingId`: its own building, or one it runs into. */
+export function showsBuilding(w: Pick<Walk, "id" | "buildingId">, buildingId: string): boolean {
+  return w.buildingId === buildingId || (ALSO_SHOWS[w.id]?.includes(buildingId) ?? false);
+}
+
+/** Floors of a building whose rooms can be seen in some walk, counting walks from next door. */
+export function floorsShowing(walks: Walk[], buildingId: string): number[] {
+  const set = new Set(walks.filter((w) => showsBuilding(w, buildingId) && w.floorTo === undefined).map((w) => w.floor));
+  return [...set].sort((a, b) => a - b);
+}
+
 /** Public URL of a walk's video: the catalogue's clip URL when it has one, else the media bucket. */
 export function videoUrl(w: Walk, clipUrls: string[]): string {
   const hit = clipUrls.find((u) => u.endsWith(`/${w.file}`));
@@ -626,9 +649,27 @@ export function routeGraph(stops: Stop[]): Map<string, { hop: Hop; cost: number 
   return g;
 }
 
-/** Where to stand to see a project: on its floor if there is footage there, else outside its building. */
-export function goalStop(stops: Stop[], at: Point, buildingId: string, floor: number): Stop | undefined {
+/** The stop a room was pinned at: the same walk, the stop nearest the pinned time. */
+export function pinnedStop(stops: Stop[], pin: { walk: string; t: number }): Stop | undefined {
+  let best: Stop | undefined;
+  for (const s of stops)
+    if (s.walk.id === pin.walk && (!best || Math.abs(s.t - pin.t) < Math.abs(best.t - pin.t))) best = s;
+  return best;
+}
+
+/**
+ * Where to stand to see a project: the stop its room was pinned at, else on its floor if there is
+ * footage there, else outside its building.
+ */
+export function goalStop(
+  stops: Stop[],
+  at: Point,
+  buildingId: string,
+  floor: number,
+  pin?: { walk: string; t: number } | null,
+): Stop | undefined {
   return (
+    (pin ? pinnedStop(stops, pin) : undefined) ??
     nearestStop(stops, at, buildingId, floor) ??
     nearestStop(stops, at, buildingId, 0) ??
     nearestStop(stops, at, OUTDOORS, 0)
