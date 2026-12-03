@@ -3,10 +3,10 @@
  * Low-poly 3D model of the campus, built from the same plan coordinates as the routing model:
  * buildings around the courtyard, gates, the visitor's route, numbered stops and a you-are-here ring.
  *
- * The look follows the courtyard walk footage: rounded, terracotta-tiled ground floors tucked under
- * cream upper floors that overhang them like a canopy, ribbon windows and balcony slabs with dark
- * railings on every storey, stone paving, green lawns, lamp posts and round-canopy trees, on the
- * brand's black map plate.
+ * The look follows the photos on the institute's campus page and the Rta walk footage: square white
+ * blocks on brick ground floors, black-framed windows and balconies, open corridors with railings
+ * towards the courtyard, roof terraces, a lawn courtyard with stone paths, lamp posts and
+ * round-canopy trees, lit by a low sun that casts shadows where the phone can afford it.
  *
  * Floors: pick one and every block is cut away just above it, like a doll's house, so you see that
  * floor's plate with its street-view walks (dotted lines; tap a dot to stand there) and its
@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { projectPosition } from "@/lib/domain/campus";
 import { COURTYARD, LANDMARKS } from "@/lib/domain/seed";
 import { GROUND_HEIGHT, LAMPS, LAWNS, STOREY_HEIGHT, UPPER_STOREYS, plantTrees } from "./scenery";
+import { ROOF_LIFT, blockGeometry, courtSides, type Part } from "./facade";
 import { positionAt, type Stop, type Walk } from "@/lib/streetview/walks";
 import type { Building, Point } from "@/lib/domain/types";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
@@ -46,11 +47,10 @@ interface Palette {
   court: string;
   paving: string;
   lawn: string;
+  earth: string;
   terra: string;
   floor: string;
   upper: string;
-  upperEdge: string;
-  window: string;
   tree: string;
   trunk: string;
   lamp: string;
@@ -61,28 +61,57 @@ interface Palette {
   coral: string;
   blue: string;
   ok: string;
+  /** Colours of the blocks' parts (see facade.ts). */
+  parts: Record<Part, string>;
+  /** Sun shadows, and the size of the shadow map; off on phones that would struggle with them. */
+  shadows: false | 1024 | 2048;
 }
 
 /**
- * The 3D map in the v1.11 guide's look: a pale sage plate in light mode and a deep green one in dark
- * mode, cream buildings on terracotta ground floors, pink for selection and "You are here", the route
- * in yellow.
+ * Whether this device gets sun shadows. They need a second render of the whole campus each frame,
+ * so they are left off where that would make the map stutter: few CPU cores, little memory, a
+ * save-data request or reduced motion. Touch screens get a smaller shadow map.
+ */
+function shadowQuality(): Palette["shadows"] {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  if ((nav.hardwareConcurrency ?? 8) <= 4) return false;
+  if ((nav.deviceMemory ?? 8) <= 3) return false;
+  if (nav.connection?.saveData) return false;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  return matchMedia("(pointer: coarse)").matches ? 1024 : 2048;
+}
+
+/**
+ * The 3D map's colours: a pale sage plate in light mode and a deep green one in dark mode; the blocks
+ * as in the institute's photos (white render, orange brick ground floor, black frames and railings),
+ * round a lawn courtyard; pink for selection and "You are here", the route in yellow.
  */
 function readPalette(): Palette {
   const dark = typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches;
   return {
+    parts: {
+      render: "#f8f8f5",
+      core: "#a9a7a0",
+      glass: "#2f3a44",
+      frame: "#18191b",
+      rail: "#3a3d40",
+      roof: "#d7d5cf",
+      // The brick is a texture; the colour only tints it.
+      brick: "#ffffff",
+    },
+    shadows: shadowQuality(),
     bg: dark ? "#202b25" : "#edf0e8",
     ground: dark ? "#2a352f" : "#dfe3d8",
-    // Grey-brown flagstone paving and bright lawns, as in the courtyard footage.
-    court: dark ? "#5d564e" : "#cfc8bb",
-    paving: dark ? "#6b645b" : "#d6cfc2",
+    // A lawn courtyard with stone paths and red earth planting circles.
+    court: dark ? "#3f6e2e" : "#6f9f45",
+    paving: dark ? "#8a8378" : "#d9d1c1",
     lawn: dark ? "#4f8a3c" : "#9cc28a",
-    // Orange terracotta tiles on the ground floors, cream render above.
-    terra: "#d0673f",
+    earth: "#a8532f",
+    // Orange brick for the ground floor's cut walls and the canteen; white render above.
+    terra: "#c25a2e",
     floor: "#d9d4cc",
-    upper: "#efe6d2",
-    upperEdge: "#3a3a3a",
-    window: "#39424c",
+    upper: "#f8f8f5",
     tree: dark ? "#3f7f3a" : "#8fb27c",
     trunk: "#5a4634",
     lamp: "#1e1e1e",
@@ -99,98 +128,56 @@ function readPalette(): Palette {
 /** Height of the top of floor `f`'s slab: ground is 0, floor 1 sits on the ground floor, and so on. */
 export const floorY = (f: number) => (f === 0 ? 0 : GROUND_HEIGHT + (f - 1) * STOREY_HEIGHT) + 0.3;
 
-let tiles: THREE.CanvasTexture | null = null;
-/** The ground floors' square terracotta tiles with pale grout, as a repeating texture. */
-function tileTexture(): THREE.CanvasTexture {
-  if (tiles) return tiles;
+let bricks: THREE.CanvasTexture | null = null;
+/**
+ * Orange brick in running bond, as on the ground floors in the institute's photos. One texture
+ * repeat is 1 by 1 plan units: 4 courses of 2 bricks, a little larger than life so it reads at map scale.
+ */
+function brickTexture(): THREE.CanvasTexture {
+  if (bricks) return bricks;
   const c = document.createElement("canvas");
-  c.width = c.height = 64;
+  c.width = c.height = 128;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#f3d9c8";
-  g.fillRect(0, 0, 64, 64);
-  g.fillStyle = "#ffffff";
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.fillRect(x * 16 + 1, y * 16 + 1, 14, 14);
-  tiles = new THREE.CanvasTexture(c);
-  tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping;
-  tiles.colorSpace = THREE.SRGBColorSpace;
-  return tiles;
+  g.fillStyle = "#e9d8c8";
+  g.fillRect(0, 0, 128, 128);
+  const shades = ["#c25a2e", "#b8522a", "#cc6634", "#b04c27", "#c9602f"];
+  for (let row = 0; row < 4; row++) {
+    for (let col = -1; col < 3; col++) {
+      const x = col * 64 + (row % 2 ? 32 : 0);
+      g.fillStyle = shades[(row * 3 + col + 5) % shades.length];
+      g.fillRect(x + 2, row * 32 + 2, 60, 28);
+    }
+  }
+  bricks = new THREE.CanvasTexture(c);
+  bricks.wrapS = bricks.wrapT = THREE.RepeatWrapping;
+  bricks.colorSpace = THREE.SRGBColorSpace;
+  bricks.anisotropy = 4;
+  return bricks;
 }
 
-/** How far the ground floor is tucked in under the floors above, and how round the corners are. */
-const TUCK = 1.1;
-const corner = (b: Building) => Math.min(b.w, b.d) * 0.16;
-
-const prisms = new Map<string, THREE.BufferGeometry>();
-/**
- * A block with rounded corners in plan and straight sides, `h` tall, standing on y = 0. Side UVs
- * run in plan units around the outline and up the height, so a texture tiles at a real size.
- */
-function prism(w: number, d: number, h: number, r: number): THREE.BufferGeometry {
-  const key = [w, d, h, r].map((v) => v.toFixed(2)).join(",");
-  const hit = prisms.get(key);
-  if (hit) return hit;
-  const rr = Math.max(0.01, Math.min(r, w / 2 - 0.01, d / 2 - 0.01));
-  const x = w / 2;
-  const z = d / 2;
-  const shape = new THREE.Shape();
-  shape.moveTo(-x + rr, -z);
-  shape.lineTo(x - rr, -z);
-  shape.quadraticCurveTo(x, -z, x, -z + rr);
-  shape.lineTo(x, z - rr);
-  shape.quadraticCurveTo(x, z, x - rr, z);
-  shape.lineTo(-x + rr, z);
-  shape.quadraticCurveTo(-x, z, -x, z - rr);
-  shape.lineTo(-x, -z + rr);
-  shape.quadraticCurveTo(-x, -z, -x + rr, -z);
-  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 6 });
-  // Extruded along +z: stand it up so the height runs along +y.
-  g.rotateX(-Math.PI / 2);
-  prisms.set(key, g);
-  return g;
-}
-
-/**
- * One storey of a block. The ground floor is rounded and tiled in terracotta, set back under the
- * floors above. Upper storeys are cream, with a ribbon of windows and a balcony slab with a railing.
- */
-function Storey({ b, k, pal }: { b: Building; k: number; pal: Palette }) {
-  const h = k === 0 ? GROUND_HEIGHT : STOREY_HEIGHT;
-  const y0 = k === 0 ? 0 : GROUND_HEIGHT + (k - 1) * STOREY_HEIGHT;
-  const r = corner(b);
-  const map = useMemo(() => {
-    if (k !== 0) return null;
-    const t = tileTexture().clone();
-    // Four tiles to a texture repeat, each tile about 0.45 units square.
-    t.repeat.set(1 / 1.8, 1 / 1.8);
-    t.needsUpdate = true;
-    return t;
-  }, [k]);
-  if (k === 0)
-    return (
-      <mesh geometry={prism(b.w - 2 * TUCK, b.d - 2 * TUCK, h, r - TUCK / 2)} raycast={() => null}>
-        <meshStandardMaterial color={pal.terra} map={map} roughness={0.8} />
-      </mesh>
-    );
+/** A block, `storeys` storeys tall: one mesh per material (see facade.ts). */
+function Block({ b, pal, storeys, whole }: { b: Building; pal: Palette; storeys: number; whole: boolean }) {
+  const court = courtSides(b);
+  const seed = b.id.split("").reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) >>> 0;
+  const parts = blockGeometry(b.w, b.d, storeys, whole, court, seed);
   return (
-    <group position={[0, y0, 0]}>
-      <mesh geometry={prism(b.w + 0.8, b.d + 0.8, 0.24, r + 0.4)} raycast={() => null}>
-        <meshStandardMaterial color={pal.upper} roughness={0.9} />
-      </mesh>
-      {/* Railing along the balcony edge. */}
-      <mesh position={[0, 0.24, 0]} geometry={prism(b.w + 0.7, b.d + 0.7, 0.8, r + 0.35)} raycast={() => null}>
-        <meshStandardMaterial color={pal.lamp} transparent opacity={0.35} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, 0.24, 0]} geometry={prism(b.w, b.d, h - 0.24, r)} raycast={() => null}>
-        <meshStandardMaterial color={pal.upper} roughness={0.85} />
-      </mesh>
-      <mesh
-        position={[0, h * 0.38, 0]}
-        geometry={prism(b.w + 0.06, b.d + 0.06, h * 0.34, r + 0.03)}
-        raycast={() => null}
-      >
-        <meshStandardMaterial color={pal.window} roughness={0.35} />
-      </mesh>
-    </group>
+    <>
+      {(Object.entries(parts) as [Part, THREE.BufferGeometry][]).map(([part, g]) => (
+        <mesh key={part} geometry={g} raycast={() => null} castShadow={part !== "rail"} receiveShadow>
+          {part === "rail" ? (
+            <meshStandardMaterial color={pal.parts.rail} transparent opacity={0.55} depthWrite={false} />
+          ) : part === "brick" ? (
+            <meshStandardMaterial map={brickTexture()} roughness={0.85} />
+          ) : (
+            <meshStandardMaterial
+              color={pal.parts[part]}
+              roughness={part === "glass" ? 0.3 : 0.9}
+              metalness={part === "glass" ? 0.2 : 0}
+            />
+          )}
+        </mesh>
+      ))}
+    </>
   );
 }
 
@@ -211,6 +198,8 @@ function BuildingBlock({
   const [hover, setHover] = useState(false);
   const storeys = 1 + b.upperFloors;
   const full = GROUND_HEIGHT + b.upperFloors * STOREY_HEIGHT;
+  // The roof parapet rises above the top storey: the pink roof edge and the tap target sit on it.
+  const lift = ROOF_LIFT;
   const cut = floor === null ? storeys : Math.min(floor, storeys - 1);
   const plate = floor === null ? null : floorY(cut);
   const outline = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w, full, b.d)), [b.w, b.d, full]);
@@ -225,9 +214,7 @@ function BuildingBlock({
   const top = plate === null ? full : plate + low;
   return (
     <group position={[b.x, 0, b.z]} rotation={[0, b.rotation, 0]}>
-      {Array.from({ length: cut }, (_, k) => (
-        <Storey key={k} b={b} k={k} pal={pal} />
-      ))}
+      <Block b={b} pal={pal} storeys={cut} whole={plate === null} />
       {plate !== null && (
         <>
           {/* The floor you picked: its plate, and walls cut off at waist height. */}
@@ -260,7 +247,7 @@ function BuildingBlock({
       )}
       {/* Tap target over the whole footprint. */}
       <mesh
-        position={[0, (plate ?? full) + 0.05, 0]}
+        position={[0, (plate ?? full + lift) + 0.05, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         onClick={(e) => {
           e.stopPropagation();
@@ -276,7 +263,7 @@ function BuildingBlock({
         <meshBasicMaterial color={pal.blue} transparent opacity={lit ? 0.28 : 0} depthWrite={false} />
       </mesh>
       {plate === null && !lit && (
-        <lineSegments geometry={roofEdge} position={[0, full + 0.02, 0]} raycast={() => null}>
+        <lineSegments geometry={roofEdge} position={[0, full + lift + 0.02, 0]} raycast={() => null}>
           <lineBasicMaterial color={pal.blue} />
         </lineSegments>
       )}
@@ -343,9 +330,23 @@ function WalkPaths({
   );
 }
 
+/** Red earth planting circles on the courtyard lawn, as in the institute's photos. */
+const EARTH = [
+  [-11, -2.2, 1.6],
+  [-4, 2.6, 1.3],
+  [5, -2.4, 1.5],
+  [12, 1.8, 1.2],
+] as const;
+
 function Scenery({ pal, trees }: { pal: Palette; trees: { x: number; z: number; scale: number }[] }) {
   return (
     <group>
+      {EARTH.map(([x, z, r], i) => (
+        <mesh key={i} position={[COURTYARD.x + x, 0.05, COURTYARD.z + z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <circleGeometry args={[r, 28]} />
+          <meshStandardMaterial color={pal.earth} />
+        </mesh>
+      ))}
       {LAWNS.map((l, i) => (
         <mesh key={i} position={[l.x, 0.06, l.z]} rotation={[-Math.PI / 2, 0, l.tilt]} scale={[l.rx, l.rz, 1]}>
           <circleGeometry args={[1, 40]} />
@@ -399,6 +400,24 @@ function PavedPath({ path, color }: { path: Point[]; color: string }) {
       })}
     </>
   );
+}
+
+/**
+ * Draws the sun's shadow map once, and again only when the blocks change (a floor is picked), not
+ * every frame: the sun and the blocks stand still, so the shadows do too. That keeps the cost of
+ * shadows to one extra render instead of doubling every frame.
+ */
+function ShadowsOnce({ deps }: { deps: unknown[] }) {
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    // Wait a frame so newly mounted blocks are in the scene before the map is drawn.
+    const id = requestAnimationFrame(() => {
+      get().gl.shadowMap.needsUpdate = true;
+    });
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [get, ...deps]);
+  return null;
 }
 
 /** Starts looking at "you are here" from the south-west, pulled back on narrow (portrait) screens. */
@@ -555,7 +574,14 @@ export default function CampusScene(props: CampusSceneProps) {
   const roof = GROUND_HEIGHT + UPPER_HEIGHT;
   // Height things sit at: on the picked floor's plate, or on the roofs when blocks are whole.
   const level = floor === null ? roof : floorY(floor);
-  const trees = useMemo(() => plantTrees(c.buildings), [c.buildings]);
+  const trees = useMemo(() => {
+    const t = plantTrees(c.buildings);
+    // Trees in the courtyard lawn, as in the institute's photos, kept off the middle where the paths cross.
+    const inner = [-0.75, -0.45, 0.45, 0.75].flatMap((u) =>
+      [-0.55, 0.55].map((v) => ({ x: COURTYARD.x + u * COURTYARD.rx, z: COURTYARD.z + v * COURTYARD.rz, scale: 1.5 })),
+    );
+    return [...t, ...inner];
+  }, [c.buildings]);
   const [pal, setPal] = useState<Palette | null>(null);
   useEffect(() => {
     const update = () => setPal(readPalette());
@@ -569,6 +595,11 @@ export default function CampusScene(props: CampusSceneProps) {
 
   return (
     <Canvas
+      // Shadows are drawn on demand (see ShadowsOnce), not every frame, and unfiltered: at map scale
+      // soft filtering looks the same and halved the frame rate in testing.
+      shadows={pal.shadows !== false && { autoUpdate: false, type: THREE.BasicShadowMap }}
+      // No filmic tone mapping: it turns the white render grey and the brick brown.
+      flat
       camera={{ position: [-30, 55, 60], fov: 45, near: 0.5, far: 600 }}
       dpr={[1, 2]}
       style={{ touchAction: "none" }}
@@ -577,9 +608,25 @@ export default function CampusScene(props: CampusSceneProps) {
       <color attach="background" args={[pal.bg]} />
       <fog attach="fog" args={[pal.bg, 110, 240]} />
       {/* Bright tropical sun, as in the footage: warm key light from high in the south, soft sky fill. */}
-      <hemisphereLight args={["#ffffff", "#8a7a6a", 1.5]} />
-      <directionalLight position={[20, 70, 45]} intensity={1.6} color="#fff6e8" />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -1]}>
+      <hemisphereLight args={["#ffffff", "#d8c8a8", 1.5]} />
+      <directionalLight
+        // A low afternoon sun, so the facades facing you are lit, not just the roofs.
+        position={[30, 50, 70]}
+        intensity={2.2}
+        color="#fff6e8"
+        castShadow={pal.shadows !== false}
+        shadow-mapSize={[pal.shadows || 1024, pal.shadows || 1024]}
+        shadow-bias={-0.001}
+        shadow-normalBias={0.06}
+        shadow-camera-left={-60}
+        shadow-camera-right={60}
+        shadow-camera-top={60}
+        shadow-camera-bottom={-60}
+        shadow-camera-near={10}
+        shadow-camera-far={200}
+      />
+      {pal.shadows !== false && <ShadowsOnce deps={[floor, c.buildings]} />}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -1]} receiveShadow>
         <planeGeometry args={[140, 110]} />
         <meshStandardMaterial color={pal.ground} />
       </mesh>
@@ -587,6 +634,7 @@ export default function CampusScene(props: CampusSceneProps) {
         rotation={[-Math.PI / 2, 0, 0]}
         position={[COURTYARD.x, 0.03, COURTYARD.z]}
         scale={[COURTYARD.rx + 2.5, COURTYARD.rz + 2.2, 1]}
+        receiveShadow
         onClick={(e) => {
           if (!props.onSelectCourtyard) return;
           e.stopPropagation();
