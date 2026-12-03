@@ -95,7 +95,7 @@ export function FindChild({
     const exhibits = person.projects.filter((id) => !MAKERS[id]);
     const makes = person.projects.filter((id) => MAKERS[id]);
     return (
-      <Frame label="Find your child’s project">
+      <Frame label="Find your child’s project" onBack={() => setView({ kind: "search", browse: true })}>
         <button className={textBtn} onClick={() => setView({ kind: "search", browse: true })}>
           Not who you&apos;re looking for?
         </button>
@@ -132,10 +132,7 @@ export function FindChild({
   if (view.kind === "year") {
     const years = [...new Set(view.list.map((p) => p.year))];
     return (
-      <Frame label="Find your child’s project">
-        <button className={textBtn} onClick={() => setView({ kind: "search", browse: true })}>
-          Back
-        </button>
+      <Frame label="Find your child’s project" onBack={() => setView({ kind: "search", browse: true })}>
         <p className="text-[12px] font-bold tracking-[0.13em] text-muted uppercase">One more check</p>
         <h1 className={h1}>Which year is your child in?</h1>
         {years.map((y) => (
@@ -159,10 +156,7 @@ export function FindChild({
 
   if (view.kind === "all") {
     return (
-      <Frame label="Find your child’s project">
-        <button className={textBtn} onClick={() => setView({ kind: "search", browse: true })}>
-          Back
-        </button>
+      <Frame label="Find your child’s project" onBack={() => setView({ kind: "search", browse: true })}>
         <p className="text-[12px] font-bold tracking-[0.13em] text-muted uppercase">All possible matches</p>
         <h1 className={h1}>Here are the projects these students are part of</h1>
         {view.list.map((p) => (
@@ -181,11 +175,8 @@ export function FindChild({
     byYear(same.length > 1 ? same : list);
   };
   return (
-    <Frame label="Find your child’s project">
-      <div className="flex justify-between gap-4">
-        <button className={textBtn} onClick={onBack}>
-          Back
-        </button>
+    <Frame label="Find your child’s project" onBack={onBack}>
+      <div className="flex justify-end gap-4">
         <button className={textBtn} onClick={onExplore}>
           Skip to the exhibition
         </button>

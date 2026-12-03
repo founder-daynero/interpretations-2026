@@ -18,16 +18,19 @@ export function Frame({
   label,
   step,
   steps = 3,
+  onBack,
   children,
 }: {
   label: string;
   step?: number;
   steps?: number;
+  onBack?: () => void;
   children: ReactNode;
 }) {
   return (
     <div className="min-h-full bg-bg text-ink">
-      <header className="flex h-[72px] items-center border-b border-line px-[max(4.5vw,16px)] md:h-[88px]">
+      <header className="flex h-[72px] items-center gap-3 border-b border-line px-[max(4.5vw,16px)] md:h-[88px] md:gap-5">
+        {onBack && <BackButton onClick={onBack} />}
         <Logo className="w-[112px] md:w-[150px]" />
         <p className="ml-auto hidden text-right text-[11px] leading-relaxed tracking-[0.12em] uppercase sm:block">
           Srishti Manipal Institute
@@ -49,6 +52,31 @@ export function Frame({
         {children}
       </div>
     </div>
+  );
+}
+
+/** The round back button from the v1.11 guide: a chevron in a thin circle. */
+export function BackButton({ onClick, className = "" }: { onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Back"
+      className={`grid size-11 flex-none place-items-center rounded-full border border-line text-ink hover:bg-yellow hover:text-fixed-ink ${className}`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="size-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+    </button>
   );
 }
 

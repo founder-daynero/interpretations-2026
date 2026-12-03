@@ -33,7 +33,8 @@ const onBlueBtn =
  */
 const panelColours = { "--blue": "#000000", "--on-blue": "#fbed21", "--muted": "#b3b3b3" } as CSSProperties;
 
-type Step = "welcome" | "who" | "child" | "interests" | "pace";
+const STEPS = ["welcome", "who", "child", "interests", "pace"] as const;
+type Step = (typeof STEPS)[number];
 
 /**
  * The welcome flow: who's visiting (parent, student or industry professional, each with its own
@@ -47,10 +48,12 @@ export function Onboarding() {
   const router = useRouter();
   const params = useSearchParams();
   const { setGate, buildJourney } = useActions();
-  const [step, setStep] = useState<Step>(
-    // "swipe" is the old name, still used by links that are already out there.
-    params.get("step") === "interests" || params.get("step") === "swipe" ? "interests" : "welcome",
-  );
+  // The step lives in the address (/start?step=who), so the back button and the phone's back
+  // gesture both go to the previous step. "swipe" is the old name for interests, still in old links.
+  const asked = params.get("step");
+  const step: Step = asked === "swipe" ? "interests" : STEPS.includes(asked as Step) ? (asked as Step) : "welcome";
+  const setStep = (next: Step) => router.push(next === "welcome" ? "/start" : `/start?step=${next}`, { scroll: false });
+  const back = () => router.back();
   const [prefs, setPrefs] = useState<Preferences>(s.prefs);
   // The child's project a Srishti parent found, kept for the route once interests are picked.
   const [child, setChild] = useState<string | null>(null);
@@ -86,6 +89,7 @@ export function Onboarding() {
             if (mode !== "child") setChild(null);
             setStep(mode === "child" ? "child" : "interests");
           }}
+          onBack={back}
           onSkip={() => {
             setPersona(null);
             setChild(null);
@@ -94,7 +98,7 @@ export function Onboarding() {
         />
       ) : step === "child" ? (
         <FindChild
-          onBack={() => setStep("who")}
+          onBack={back}
           onExplore={() => setStep("interests")}
           onPick={(projectId) => {
             setChild(projectId);
@@ -102,7 +106,7 @@ export function Onboarding() {
           }}
         />
       ) : step === "interests" ? (
-        <Frame label="A day of discovery" step={1}>
+        <Frame label="A day of discovery" step={1} onBack={back}>
           <button className={`${textBtn} mb-3`} onClick={() => setStep("who")}>
             Change who&apos;s visiting
           </button>
@@ -128,7 +132,7 @@ export function Onboarding() {
           gates={gates}
           gate={s.gate}
           onPick={(id) => setGate(id, false)}
-          onBack={() => setStep("interests")}
+          onBack={back}
           onDone={(count) => void go(prefs, { count, first: child ?? undefined })}
         />
       )}
@@ -198,7 +202,15 @@ const GROUPS: [VisitorGroup, string][] = [
 ];
 
 /** Who's visiting: a group, then which kind of parent or student. */
-function Who({ onNext, onSkip }: { onNext: (id: PersonaId, mode: "child" | "explore") => void; onSkip: () => void }) {
+function Who({
+  onBack,
+  onNext,
+  onSkip,
+}: {
+  onBack: () => void;
+  onNext: (id: PersonaId, mode: "child" | "explore") => void;
+  onSkip: () => void;
+}) {
   const [group, setGroup] = useState<VisitorGroup | null>(null);
   const [persona, setPersona] = useState<PersonaId | null>(null);
   const [mode, setMode] = useState<"child" | "explore" | null>(null);
@@ -206,7 +218,7 @@ function Who({ onNext, onSkip }: { onNext: (id: PersonaId, mode: "child" | "expl
   const ready = chosen !== null && (chosen !== "srishti-parent" || mode !== null);
 
   return (
-    <Frame label="Welcome" step={0}>
+    <Frame label="Welcome" step={0} onBack={onBack}>
       <Title lead="Who’s" word="visiting?" />
       <Intro>Tell us a little about you. We&apos;ll shape the guide around your visit.</Intro>
       <Label id="who-as" title="I’m visiting as a…" hint="Pick the one that fits best." />
@@ -343,10 +355,7 @@ function Pace({
   // A gate's QR code or NFC tag (/g/<gate>) has set it already; otherwise the visitor picks one.
   const start = gates.find((g) => g.id === gate) ? (gate ?? "") : "";
   return (
-    <Frame label="Set your pace" step={2}>
-      <button className={`${textBtn} mb-3`} onClick={onBack}>
-        Back to interests
-      </button>
+    <Frame label="Set your pace" step={2} onBack={onBack}>
       <Title lead="Make a little" word="time for it." />
       <Intro>A few stops, or a proper wander?</Intro>
       <Label id="pace-q" title="How long do you have?" />

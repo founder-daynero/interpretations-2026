@@ -115,6 +115,36 @@ test("a misspelt child's name suggests close matches", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add to my route and continue" })).toBeVisible();
 });
 
+test("back goes to the previous step, by button or by the phone's back gesture", async ({ page }) => {
+  await page.goto("/start");
+  const welcome = page.getByRole("dialog", { name: "Welcome" });
+  await page.getByRole("button", { name: "Get started" }).click();
+  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: /I’m thinking of joining Srishti/ }).click();
+  await page.getByRole("button", { name: "Continue as Future Srishti student" }).click();
+  await expect(page.getByRole("heading", { name: "What would you love to make?" })).toBeVisible();
+  await page.getByRole("button", { name: "I’m open to anything" }).click();
+  await expect(page.getByRole("heading", { name: /Make a little time for it/ })).toBeVisible();
+
+  await welcome.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { name: "What would you love to make?" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
+  await welcome.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome to Interpretations" })).toBeVisible();
+});
+
+test("every app screen has a back button", async ({ page }) => {
+  await page.goto("/projects");
+  await page
+    .getByRole("link", { name: /Space Fish/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/projects\/32$/);
+  await page.getByRole("banner").getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+});
+
 test("interests can be picked with the keyboard", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Get started" }).click();

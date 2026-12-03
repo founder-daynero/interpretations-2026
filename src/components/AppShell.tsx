@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useHydrated, useProgress } from "@/lib/visitor/hooks";
 import { VisitorSync } from "./VisitorSync";
 import { EventReminders } from "./EventReminders";
 import { Logo, SmiLogo } from "./Brand";
+import { BackButton } from "./OnboardingParts";
 
 const TABS = [
   {
@@ -40,13 +41,20 @@ const TABS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
+  /** Back to the previous screen; opened from a link or a QR code with nothing before it, up one level. */
+  const back = () => {
+    if (window.history.length > 1) router.back();
+    else router.push(path === "/" ? "/start" : path.startsWith("/projects/") ? "/projects" : "/");
+  };
   const hydrated = useHydrated();
   const { points } = useProgress();
   // The journey and map tabs are full-screen maps, so they drop the page padding and footer.
   const fullBleed = path === "/" || path === "/map";
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-4 border-b border-line bg-bg px-[max(4.5vw,16px)]">
+      <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-3 border-b border-line bg-bg px-[max(4.5vw,16px)] md:gap-4">
+        <BackButton onClick={back} className="size-10 md:size-11" />
         <Link
           href="/"
           className="mr-auto flex items-center gap-3 text-ink no-underline"
