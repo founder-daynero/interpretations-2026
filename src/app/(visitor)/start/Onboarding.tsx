@@ -19,7 +19,6 @@ import {
   Title,
   cardClass,
   primaryBtn,
-  secondaryBtn,
   textBtn,
 } from "@/components/OnboardingParts";
 import { FindChild } from "./FindChild";
@@ -39,7 +38,8 @@ type Step = "welcome" | "who" | "child" | "interests" | "pace";
 /**
  * The welcome flow: who's visiting (parent, student or industry professional, each with its own
  * follow-up), interests, then how long they have and where they came in. It builds the journey and
- * opens the 3D campus map. Srishti parents can find their child's project by name first.
+ * opens the 3D campus map. Every visitor picks interests before the map; Srishti parents can find
+ * their child's project by name first, and it becomes a stop on their route.
  */
 export function Onboarding() {
   const c = useCatalog();
@@ -52,6 +52,8 @@ export function Onboarding() {
     params.get("step") === "interests" || params.get("step") === "swipe" ? "interests" : "welcome",
   );
   const [prefs, setPrefs] = useState<Preferences>(s.prefs);
+  // The child's project a Srishti parent found, kept for the route once interests are picked.
+  const [child, setChild] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Each step starts at the top of the panel, not where the last one was scrolled to.
   const panel = useRef<HTMLDivElement>(null);
@@ -81,14 +83,12 @@ export function Onboarding() {
         <Who
           onNext={(id, mode) => {
             setPersona(id);
+            if (mode !== "child") setChild(null);
             setStep(mode === "child" ? "child" : "interests");
-          }}
-          onFast={(id) => {
-            setPersona(id);
-            void go({});
           }}
           onSkip={() => {
             setPersona(null);
+            setChild(null);
             setStep("interests");
           }}
         />
@@ -96,7 +96,10 @@ export function Onboarding() {
         <FindChild
           onBack={() => setStep("who")}
           onExplore={() => setStep("interests")}
-          onPick={(projectId) => void go({}, { first: projectId })}
+          onPick={(projectId) => {
+            setChild(projectId);
+            setStep("interests");
+          }}
         />
       ) : step === "interests" ? (
         <Frame label="A day of discovery" step={1}>
@@ -105,6 +108,12 @@ export function Onboarding() {
           </button>
           <Title lead="Follow your" word="curiosity." />
           <Intro>{persona?.intro ?? "There’s a lot to see. Let’s find your kind of thing."}</Intro>
+          {child && (
+            <p className="-mt-3 mb-6 rounded-card border border-line bg-panel px-4 py-3 text-sm">
+              <b>{c.byId.get(child)?.title ?? "Your child’s project"}</b> is on your route. Pick what else you&apos;d
+              like to see.
+            </p>
+          )}
           <InterestPicker
             initial={prefs}
             title={persona?.q ?? "What draws you in?"}
@@ -120,7 +129,7 @@ export function Onboarding() {
           gate={s.gate}
           onPick={(id) => setGate(id, false)}
           onBack={() => setStep("interests")}
-          onDone={(count) => void go(prefs, { count })}
+          onDone={(count) => void go(prefs, { count, first: child ?? undefined })}
         />
       )}
     </>
@@ -189,21 +198,12 @@ const GROUPS: [VisitorGroup, string][] = [
 ];
 
 /** Who's visiting: a group, then which kind of parent or student. */
-function Who({
-  onNext,
-  onFast,
-  onSkip,
-}: {
-  onNext: (id: PersonaId, mode: "child" | "explore") => void;
-  onFast: (id: PersonaId) => void;
-  onSkip: () => void;
-}) {
+function Who({ onNext, onSkip }: { onNext: (id: PersonaId, mode: "child" | "explore") => void; onSkip: () => void }) {
   const [group, setGroup] = useState<VisitorGroup | null>(null);
   const [persona, setPersona] = useState<PersonaId | null>(null);
   const [mode, setMode] = useState<"child" | "explore" | null>(null);
   const chosen: PersonaId | null = group === "industry" ? "industry" : persona;
   const ready = chosen !== null && (chosen !== "srishti-parent" || mode !== null);
-  const fast = chosen === "industry" || chosen === "srishti-student";
 
   return (
     <Frame label="Welcome" step={0}>
@@ -303,16 +303,6 @@ function Who({
             onClick={() => setPersona("prospective-student")}
           />
         </Sub>
-      )}
-      {fast && chosen && (
-        <div className="mt-[18px] flex flex-wrap items-center gap-3.5">
-          <button className={secondaryBtn} onClick={() => onFast(chosen)}>
-            Skip to the map
-          </button>
-          <span className="flex-[1_1_220px] text-[13px] text-muted">
-            Go straight to the campus map with a route through every theme. You can narrow it later.
-          </span>
-        </div>
       )}
       <button className={`${textBtn} mt-2`} onClick={onSkip}>
         Skip this step

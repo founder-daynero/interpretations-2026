@@ -16,7 +16,7 @@ type View =
 
 /**
  * Find my child: a Srishti parent types their child's full name and gets the child's project, which
- * becomes the first stop on the map. Close spellings are suggested; the year narrows shared names.
+ * becomes a stop on their route; they then pick interests for the rest. Close spellings are suggested; the year narrows shared names.
  */
 export function FindChild({
   onBack,
@@ -82,7 +82,7 @@ export function FindChild({
               </p>
             )}
             <button className={bigBtn} onClick={() => onPick(id)}>
-              Show me the way
+              Add to my route and continue
             </button>
           </>
         )}
@@ -122,7 +122,7 @@ export function FindChild({
         ))}
         {!exhibits.length && (
           <button className={bigBtn} onClick={onExplore}>
-            Explore the exhibition
+            Continue to interests
           </button>
         )}
       </Frame>

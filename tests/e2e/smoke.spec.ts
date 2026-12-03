@@ -63,11 +63,14 @@ test("the time picked sets the number of stops", async ({ page }) => {
   await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(3);
 });
 
-test("an industry professional can skip straight to the map", async ({ page }) => {
-  await page.goto("/start");
+test("an industry professional goes through interests to the map", async ({ page }) => {
+  await page.goto("/g/rooh");
   await page.getByRole("button", { name: "Get started" }).click();
   await page.getByRole("button", { name: "Industry professional", exact: true }).click();
-  await page.getByRole("button", { name: "Skip to the map" }).click();
+  await expect(page.getByRole("button", { name: "Skip to the map" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue as Industry professional" }).click();
+  await pickInterests(page, "Which fields are you scouting?", ["Sound and machines"]);
+  await page.getByRole("button", { name: "Find my route" }).click();
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "Journey" }).click();
   await expect(page.getByTestId("next-stop")).toBeVisible();
@@ -84,8 +87,18 @@ test("a Srishti parent finds their child's project and is taken to it on the map
   await page.getByRole("searchbox", { name: "Child's full name" }).fill("aadhithan karthik");
   await page.getByRole("button", { name: "Find", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Aadhithan Karthik/ })).toBeVisible();
-  await page.getByRole("button", { name: "Show me the way" }).click();
+  await page.getByRole("button", { name: "Add to my route and continue" }).click();
+
+  // Then interests, time and entrance, like everyone else, with the child's project kept on the route.
+  await expect(page.getByText(/is on your route/)).toBeVisible();
+  await pickInterests(page, "What draws you in?", ["Nature and climate"]);
+  await page.getByRole("radio", { name: /A quick look/ }).click();
+  await page.getByRole("button", { name: "Find my route" }).click();
   await expect(page).toHaveURL(/\/map\?to=p32$/);
+  await page.getByRole("link", { name: "Journey", exact: true }).click();
+  await page.getByRole("button", { name: /Your full journey/ }).click();
+  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(3);
+  await expect(page.getByTestId("timeline")).toContainText("Space Fish");
 });
 
 test("a misspelt child's name suggests close matches", async ({ page }) => {
@@ -99,7 +112,7 @@ test("a misspelt child's name suggests close matches", async ({ page }) => {
   await page.getByRole("button", { name: "Find", exact: true }).click();
   await expect(page.getByText(/No exact match/)).toBeVisible();
   await page.getByRole("button", { name: /Aadhithan Karthik/ }).click();
-  await expect(page.getByRole("button", { name: "Show me the way" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to my route and continue" })).toBeVisible();
 });
 
 test("interests can be picked with the keyboard", async ({ page }) => {
