@@ -10,5 +10,5 @@ export function legText(l: Leg, prev: string, c: { buildingName: (id: string) =>
   }
   if (l.buildingId === OUTDOORS) return prev === OUTDOORS ? "Cross the courtyard" : "Out to the courtyard";
   if (l.buildingId !== prev) return `Into ${c.buildingName(l.buildingId)}`;
-  return `Along the ${floorLong(l.floor).toLowerCase()}`;
+  return l.floor === 0 ? "Along the ground floor" : `Along floor ${l.floor}`;
 }

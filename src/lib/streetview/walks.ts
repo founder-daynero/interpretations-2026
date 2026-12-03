@@ -751,6 +751,59 @@ export function legsFrom(route: ReturnType<typeof routeTo>, from: Stop, limit = 
   return legs;
 }
 
+/** A leg with where it starts and ends on the plan, and how far it walks (plan units; lifts are 0). */
+export interface RouteStep extends Leg {
+  start: Point;
+  end: Point;
+  units: number;
+}
+
+/**
+ * The route from `from` as legs with their positions, for the map's step list. Same grouping as
+ * `legsFrom`: one step per stretch of floor or courtyard, one per lift ride.
+ */
+export function routeSteps(route: ReturnType<typeof routeTo>, from: Stop, limit = 400): RouteStep[] {
+  const steps: RouteStep[] = [];
+  let s = from;
+  for (let i = 0; i < limit; i++) {
+    const hop = route.next.get(s.id);
+    if (!hop) break;
+    const here = { x: s.x, z: s.z };
+    const there = { x: hop.to.x, z: hop.to.z };
+    if (hop.kind === "lift")
+      steps.push({
+        kind: "lift",
+        buildingId: hop.to.walk.buildingId,
+        floor: hop.fromFloor,
+        toFloor: hop.toFloor,
+        start: here,
+        end: there,
+        units: 0,
+      });
+    else {
+      const last = steps[steps.length - 1];
+      const place = hop.to.walk.buildingId;
+      const d = Math.hypot(there.x - here.x, there.z - here.z);
+      if (!last || last.kind !== "walk" || last.buildingId !== place || last.floor !== hop.to.floor)
+        steps.push({ kind: "walk", buildingId: place, floor: hop.to.floor, start: here, end: there, units: d });
+      else {
+        last.end = there;
+        last.units += d;
+      }
+    }
+    s = hop.to;
+  }
+  if (
+    steps[0]?.kind === "walk" &&
+    steps[0].buildingId === from.walk.buildingId &&
+    steps[0].floor === from.floor &&
+    steps.length > 1 &&
+    steps[1].kind === "lift"
+  )
+    steps.shift();
+  return steps;
+}
+
 /** The stop a few steps ahead on the route (up to the next lift), to point the guide arrow at. */
 export function aheadOnRoute(route: ReturnType<typeof routeTo>, from: Stop, reach = 10): Stop {
   let s = from;
