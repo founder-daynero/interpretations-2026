@@ -93,13 +93,12 @@ function MapInner() {
     if (s) setStreet(s);
   };
 
-  const select =
-    "min-h-11 min-w-0 flex-1 rounded-control border-2 border-ink bg-bg px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] text-ink uppercase";
+  const select = "min-h-11 min-w-0 flex-1 rounded-control border border-line bg-bg px-2 text-[14px] text-ink";
 
   return (
     <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col">
       <h1 className="sr-only">Campus map</h1>
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-[#000]">
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-[#edf0e8] dark:bg-[#202b25]">
         {mode === "3d" ? (
           <div className="absolute inset-0 isolate z-0" data-testid="map-3d">
             <CampusScene
@@ -135,7 +134,7 @@ function MapInner() {
         ) : null}
         <div className="absolute inset-x-3 top-3 flex items-start gap-2">
           <p
-            className="mr-auto flex min-h-10 min-w-0 items-center gap-2 rounded-control border-2 border-white bg-black px-3 text-[13px] text-white"
+            className="mr-auto flex min-h-10 min-w-0 items-center gap-2 rounded-full border border-line bg-bg px-3 text-[13px] text-ink shadow-sm"
             data-testid="here-status"
           >
             <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
@@ -143,7 +142,7 @@ function MapInner() {
               <strong>You are here:</strong> {from.label}
             </span>
             {from.source === "chosen" && (
-              <button className="flex-none font-semibold text-yellow underline" onClick={() => setHere(null)}>
+              <button className="flex-none font-semibold underline" onClick={() => setHere(null)}>
                 Undo
               </button>
             )}
@@ -152,14 +151,14 @@ function MapInner() {
             <div
               role="group"
               aria-label="Map view"
-              className="flex flex-none overflow-hidden rounded-control border-2 border-white bg-black font-condensed text-[15px] font-semibold tracking-[0.05em] uppercase"
+              className="flex flex-none overflow-hidden rounded-full border border-line bg-bg p-1 text-[14px] font-semibold shadow-sm"
             >
               {(["2d", "3d"] as const).map((m) => (
                 <button
                   key={m}
                   aria-pressed={mode === m}
                   onClick={() => setMode(m)}
-                  className={`min-h-10 min-w-12 px-3 ${mode === m ? "bg-yellow text-fixed-ink" : "text-white"}`}
+                  className={`min-h-9 min-w-12 rounded-full px-3 ${mode === m ? "bg-yellow text-fixed-ink" : "text-ink"}`}
                 >
                   {m === "3d" && !ready3d ? "3D…" : m.toUpperCase()}
                 </button>
@@ -171,13 +170,13 @@ function MapInner() {
           <div
             role="group"
             aria-label="Floor"
-            className="absolute top-16 right-3 flex flex-col overflow-hidden rounded-control border-2 border-white bg-black font-display text-lg"
+            className="absolute top-16 right-3 flex flex-col overflow-hidden rounded-card border border-line bg-bg text-[15px] font-semibold shadow-sm"
           >
             <button
               aria-pressed={floor === null}
               aria-label="Whole buildings"
               onClick={() => setFloor(null)}
-              className={`h-10 w-10 font-condensed text-[13px] font-bold tracking-[0.04em] uppercase ${floor === null ? "bg-yellow text-fixed-ink" : "text-white"}`}
+              className={`h-10 w-10 text-[12px] font-bold ${floor === null ? "bg-yellow text-fixed-ink" : "text-ink"}`}
             >
               All
             </button>
@@ -187,7 +186,7 @@ function MapInner() {
                 aria-pressed={floor === f}
                 aria-label={f === 0 ? "Ground floor" : `Floor ${f}`}
                 onClick={() => setFloor(f)}
-                className={`size-10 ${floor === f ? "bg-yellow text-fixed-ink" : "text-white"}`}
+                className={`size-10 ${floor === f ? "bg-yellow text-fixed-ink" : "text-ink"}`}
               >
                 {floorShort(f)}
               </button>
@@ -211,7 +210,7 @@ function MapInner() {
         )}
         <ul
           aria-label="Key"
-          className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-black/80 px-3 py-2 text-[12px] text-white"
+          className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-line bg-bg/90 px-3 py-2 text-[12px] text-ink"
         >
           <li className="flex items-center gap-1.5">
             <i className="inline-block size-2.5 rounded-full bg-[#e52e82]" /> You
@@ -231,7 +230,7 @@ function MapInner() {
           <li>Tap a building for its floors and projects</li>
         </ul>
         {selected && (
-          <div className="absolute bottom-3 left-3 z-10 w-[min(360px,calc(100%-24px))] rounded-card border-2 border-ink bg-bg p-4 shadow-[6px_6px_0_#fbed21]">
+          <div className="absolute bottom-3 left-3 z-10 w-[min(360px,calc(100%-24px))] rounded-card border border-line bg-bg p-4 shadow-[0_8px_30px_#0002]">
             <button
               className="absolute top-1.5 right-1.5 size-10 text-2xl text-muted"
               aria-label="Close"
@@ -239,7 +238,7 @@ function MapInner() {
             >
               ×
             </button>
-            <h3 className="text-[21px] font-semibold uppercase">{selected.name}</h3>
+            <h3 className="text-[24px] font-bold">{selected.name}</h3>
             <p className="text-sm text-muted">
               {inside.length} projects{selected.upperFloors > 0 ? `, ${selected.upperFloors + 1} floors` : ""}
               {selected.hasLift ? ", lift" : ""}
@@ -274,7 +273,7 @@ function MapInner() {
                           openStreet(selected.id, f);
                           setBuilding(null);
                         }}
-                        className={`grid size-10 place-items-center rounded-control border-2 font-display text-base ${has ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line text-muted line-through"}`}
+                        className={`grid size-10 place-items-center rounded-control border text-sm font-semibold ${has ? "border-yellow bg-yellow text-fixed-ink" : "border-line text-muted line-through"}`}
                       >
                         {floorShort(f)}
                       </button>
@@ -303,7 +302,7 @@ function MapInner() {
           </div>
         )}
       </div>
-      <div className="flex flex-none gap-2 border-t-2 border-ink bg-bg p-2.5">
+      <div className="flex flex-none gap-2 border-t border-line bg-bg p-2.5">
         <select
           aria-label="Find a building"
           className={select}
@@ -331,7 +330,7 @@ function MapInner() {
             const fl = floor !== null && pick && floorsWithWalks(walks, pick).includes(floor) ? floor : undefined;
             openStreet(pick, fl);
           }}
-          className="min-h-11 min-w-0 flex-1 rounded-control border-2 border-fixed-ink bg-yellow px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] text-fixed-ink uppercase"
+          className="min-h-11 min-w-0 flex-1 rounded-control bg-blue px-2 text-[14px] font-semibold text-on-blue"
           disabled={walkStops.length === 0}
         >
           Street view
@@ -339,7 +338,7 @@ function MapInner() {
         <button
           aria-pressed={showAll}
           onClick={() => setShowAll((v) => !v)}
-          className={`min-h-11 flex-none rounded-control border-2 border-ink px-2.5 font-condensed text-[15px] font-semibold tracking-[0.04em] uppercase ${showAll ? "bg-ink text-bg" : "text-ink"}`}
+          className={`min-h-11 flex-none rounded-control border px-3 text-[14px] font-semibold ${showAll ? "border-yellow bg-yellow text-fixed-ink" : "border-line bg-panel text-ink"}`}
         >
           All {c.projects.length}
         </button>
@@ -373,7 +372,7 @@ function MapButton({
   return (
     <button
       onClick={onClick}
-      className={`flex min-h-10 items-center gap-1.5 rounded-control border-2 px-2.5 font-condensed text-[14px] font-semibold tracking-[0.04em] uppercase ${highlight ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-white bg-black text-white"}`}
+      className={`flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold shadow-sm ${highlight ? "border-yellow bg-yellow text-fixed-ink" : "border-line bg-bg text-ink"}`}
     >
       <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
         {children}

@@ -202,9 +202,9 @@ export function PosterShare({ project: p, onClose }: { project: Project; onClose
       aria-modal="true"
       aria-label="Your poster"
     >
-      <div className="relative max-h-[calc(100%-32px)] w-full max-w-[560px] overflow-auto rounded-card border-2 border-ink bg-bg p-5">
+      <div className="relative max-h-[calc(100%-32px)] w-full max-w-[560px] overflow-auto rounded-card border border-line bg-bg p-5">
         <button
-          className="absolute top-2.5 right-2.5 size-11 rounded-control border-2 border-ink bg-coral text-2xl text-fixed-ink"
+          className="absolute top-2.5 right-2.5 size-11 rounded-control border border-line bg-coral text-2xl text-fixed-ink"
           onClick={onClose}
           aria-label="Close"
           autoFocus

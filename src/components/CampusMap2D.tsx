@@ -13,19 +13,20 @@ import { routeGeometry } from "@/lib/visitor/route-geometry";
 const toDeg = (r: number) => (-r * 180) / Math.PI;
 
 /**
- * The campus plan is always the brand's black map plate (as in the guidelines' Srishti map), in light
- * and dark mode: white buildings with pink outlines, the route in yellow, "You are here" in pink.
- * The shared tokens are re-pointed for this drawing only.
+ * The campus plan in the v1.11 guide's look: a pale sage plate with white buildings with pink
+ * outlines, the route in yellow on a dark green casing so it reads on the light ground, "You are
+ * here" in pink. The shared tokens are re-pointed for this drawing only.
  */
 export const MAP_COLOURS = {
-  "--panel": "#111111",
-  "--line": "#2c2c2c",
-  "--muted": "#9a9a9a",
-  "--ink": "#ffffff",
-  "--bg": "#000000",
+  "--panel": "#edf0e8",
+  "--line": "#d4d9cc",
+  "--muted": "#666660",
+  "--ink": "#111111",
+  "--bg": "#ffffff",
   "--coral": "#fbed21",
-  "--ok": "#4ad08a",
+  "--ok": "#0f7a45",
   "--here": "#e52e82",
+  "--casing": "#18352b",
 } as CSSProperties;
 
 export function CampusMap2D({
@@ -144,6 +145,18 @@ export function CampusMap2D({
               </circle>
             );
           })}
+      {legs.map((leg, i) => (
+        <polyline
+          key={`casing-${i}`}
+          points={leg.map((p) => `${p.x},${p.z}`).join(" ")}
+          fill="none"
+          stroke="var(--casing)"
+          strokeWidth={i === 0 ? 1.6 : 1.2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          opacity={i === 0 ? 1 : 0.55}
+        />
+      ))}
       {legs.map((leg, i) => (
         <polyline
           key={i}

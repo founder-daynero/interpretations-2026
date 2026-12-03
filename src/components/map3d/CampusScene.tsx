@@ -64,33 +64,35 @@ interface Palette {
 }
 
 /**
- * The 3D map uses the brand's black map plate in both colour schemes (see the Srishti map page of
- * the guidelines): white buildings, pink for selection and "You are here", the route in yellow.
+ * The 3D map in the v1.11 guide's look: a pale sage plate in light mode and a deep green one in dark
+ * mode, cream buildings on terracotta ground floors, pink for selection and "You are here", the route
+ * in yellow.
  */
 function readPalette(): Palette {
+  const dark = typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches;
   return {
-    bg: "#0b0b0b",
-    ground: "#151515",
+    bg: dark ? "#202b25" : "#edf0e8",
+    ground: dark ? "#2a352f" : "#dfe3d8",
     // Grey-brown flagstone paving and bright lawns, as in the courtyard footage.
-    court: "#7d7268",
-    paving: "#8a8076",
-    lawn: "#4f8a3c",
+    court: dark ? "#5d564e" : "#cfc8bb",
+    paving: dark ? "#6b645b" : "#d6cfc2",
+    lawn: dark ? "#4f8a3c" : "#9cc28a",
     // Orange terracotta tiles on the ground floors, cream render above.
     terra: "#d0673f",
     floor: "#d9d4cc",
     upper: "#efe6d2",
     upperEdge: "#3a3a3a",
     window: "#39424c",
-    tree: "#3f7f3a",
+    tree: dark ? "#3f7f3a" : "#8fb27c",
     trunk: "#5a4634",
     lamp: "#1e1e1e",
     glow: "#fbed21",
-    dark: true,
-    ink: "#ffffff",
-    muted: "#8c8c8c",
+    dark,
+    ink: dark ? "#f4f4ec" : "#111111",
+    muted: dark ? "#8c8c8c" : "#8a8a80",
     coral: "#fbed21",
     blue: "#e52e82",
-    ok: "#4ad08a",
+    ok: dark ? "#4ad08a" : "#0f7a45",
   };
 }
 

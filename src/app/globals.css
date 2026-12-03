@@ -42,7 +42,8 @@
 
   /* App chrome: the top bar, and the tab bar along the bottom on phones (in the top bar on wider screens). */
   --header-h: 56px;
-  --tabbar-h: calc(62px + env(safe-area-inset-bottom, 0px));
+  /* The floating tab pill on phones: its height plus the gap below it. */
+  --tabbar-h: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 48rem) {
