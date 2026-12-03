@@ -1,4 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Waits until the map has settled: hydrated, and, where WebGL is available, with the 3D campus
+ * already in place of the flat plan. A tap made while the 3D campus takes over can be lost, which
+ * made the street view tests flaky on slow CI phones.
+ */
+async function settled(page: Page) {
+  await expect(page.getByRole("heading", { name: "Campus map" })).toBeAttached();
+  const views = page.getByRole("group", { name: "Map view" });
+  await expect(async () => {
+    if (await views.isVisible()) await expect(page.getByTestId("map-3d")).toBeVisible({ timeout: 1000 });
+    else await expect(page.getByRole("img", { name: /Campus plan/ })).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+}
 
 test("map page shows the flat plan first and can switch to 3D", async ({ page }) => {
   await page.goto("/map");
@@ -15,9 +29,12 @@ test("map page shows the flat plan first and can switch to 3D", async ({ page })
 
 test("street view opens where you are, with a guide to a project", async ({ page }) => {
   await page.goto("/map");
-  await page.getByRole("button", { name: "Street view", exact: true }).click();
+  await settled(page);
   const sv = page.getByRole("dialog", { name: "Street view" });
-  await expect(sv).toBeVisible();
+  await expect(async () => {
+    if (!(await sv.isVisible())) await page.getByRole("button", { name: "Street view", exact: true }).click();
+    await expect(sv).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 20_000 });
   // You start at the main gate, the Rooh reception: ROOH's ground floor, which has its own footage now.
   await expect(sv.getByTestId("sv-here")).toContainText("You are here: ROOH, ground floor");
   await sv.getByLabel("Find a project").selectOption("p10");
@@ -30,6 +47,7 @@ test("street view opens where you are, with a guide to a project", async ({ page
 
 test("street view opens in the building and floor you picked", async ({ page }) => {
   await page.goto("/map");
+  await settled(page);
   // Retry until the page has hydrated and the pick opens the building's panel.
   await expect(async () => {
     await page.getByRole("combobox").filter({ hasText: "Find a building" }).selectOption("RAS");

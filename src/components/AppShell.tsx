@@ -57,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav
           aria-label="Sections"
-          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 grid w-[500px] max-w-[calc(100%-24px)] -translate-x-1/2 grid-cols-4 rounded-full border border-[#333] bg-[#171717f5] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] backdrop-blur-xl md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none md:backdrop-blur-none"
+          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 grid w-[500px] max-w-[calc(100%-24px)] -translate-x-1/2 grid-cols-4 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
         >
           {TABS.map((t) => {
             const on = t.href === "/" ? path === "/" : path.startsWith(t.href);
