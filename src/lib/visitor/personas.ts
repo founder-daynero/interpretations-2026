@@ -61,7 +61,7 @@ export const isPersona = (x: unknown): x is PersonaId => typeof x === "string" &
 
 /** How long the visitor has: the number of stops in their journey. */
 export const PACES = [
-  { stops: 3, title: "A quick look", line: "About 30 minutes · 3 projects" },
-  { stops: 5, title: "A little exploring", line: "About an hour · 5 projects" },
-  { stops: 7, title: "Time to wander", line: "About 90 minutes · 7 projects" },
+  { stops: 3, title: "A quick look", line: "About 30 minutes" },
+  { stops: 5, title: "A little exploring", line: "About an hour" },
+  { stops: 7, title: "Time to wander", line: "About 90 minutes" },
 ] as const;
