@@ -86,13 +86,10 @@ export function Onboarding() {
               tell us what you&apos;re into and we&apos;ll plan seven stops for you.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button
-                autoFocus
-                className={`${onBlueBtn} border-yellow bg-yellow text-fixed-ink`}
-                onClick={() => setStep("intro")}
-              >
+              {/* The onboarding flows live in the standalone guide page (public/guide), so this is a full page load. */}
+              <a autoFocus href="/guide" className={`${onBlueBtn} border-yellow bg-yellow text-fixed-ink`}>
                 Get started
-              </button>
+              </a>
               {s.onboarded && (
                 <button className={`${onBlueBtn} border-white text-white`} onClick={() => router.push("/")}>
                   Back to my journey
