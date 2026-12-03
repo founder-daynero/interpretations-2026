@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { InterestPicker } from "@/components/InterestPicker";
 import { Logo, SmiLogo } from "@/components/Brand";
 import type { Preferences } from "@/lib/domain/types";
@@ -8,13 +8,24 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, useVisitor } from "@/lib/visitor/hooks";
 import { PACES, PERSONAS, type PersonaId, type VisitorGroup } from "@/lib/visitor/personas";
 import { visitorStore } from "@/lib/visitor/state";
+import {
+  Check,
+  Choice,
+  Footer,
+  Frame,
+  GROUP_ICONS,
+  Intro,
+  Label,
+  Title,
+  cardClass,
+  primaryBtn,
+  secondaryBtn,
+  textBtn,
+} from "@/components/OnboardingParts";
 import { FindChild } from "./FindChild";
 
 const onBlueBtn =
   "inline-flex min-h-11 items-center justify-center rounded-control border-2 font-condensed text-[17px] uppercase tracking-[0.05em] px-[18px] font-semibold";
-const bigBtn =
-  "flex min-h-14 w-full items-center justify-center border-2 border-yellow bg-yellow px-5 font-condensed text-[19px] font-semibold tracking-[0.05em] text-fixed-ink uppercase disabled:opacity-40";
-const textBtn = "min-h-11 self-start text-sm text-white/80 underline";
 
 /**
  * The welcome screens are always the brand's black panel, whatever the phone's colour scheme. The
@@ -60,6 +71,74 @@ export function Onboarding() {
     router.push(opts.first ? `/map?to=${opts.first}` : "/map");
   };
 
+  const steps = (
+    <>
+      {busy ? (
+        <Frame label="Your route">
+          <p className="font-display text-3xl">Planning your route…</p>
+        </Frame>
+      ) : step === "who" ? (
+        <Who
+          onNext={(id, mode) => {
+            setPersona(id);
+            setStep(mode === "child" ? "child" : "interests");
+          }}
+          onFast={(id) => {
+            setPersona(id);
+            void go({});
+          }}
+          onSkip={() => {
+            setPersona(null);
+            setStep("interests");
+          }}
+        />
+      ) : step === "child" ? (
+        <FindChild
+          onBack={() => setStep("who")}
+          onExplore={() => setStep("interests")}
+          onPick={(projectId) => void go({}, { first: projectId })}
+        />
+      ) : step === "interests" ? (
+        <Frame label="A day of discovery" step={1}>
+          <button className={`${textBtn} mb-3`} onClick={() => setStep("who")}>
+            Change who&apos;s visiting
+          </button>
+          <Title lead="Follow your" word="curiosity." />
+          <Intro>{persona?.intro ?? "There’s a lot to see. Let’s find your kind of thing."}</Intro>
+          <InterestPicker
+            initial={prefs}
+            title={persona?.q ?? "What draws you in?"}
+            onDone={(p) => {
+              setPrefs(p);
+              setStep("pace");
+            }}
+          />
+        </Frame>
+      ) : (
+        <Pace
+          gates={gates}
+          gate={s.gate}
+          onPick={(id) => setGate(id, false)}
+          onBack={() => setStep("interests")}
+          onDone={(count) => void go(prefs, { count })}
+        />
+      )}
+    </>
+  );
+
+  if (step !== "welcome" || busy)
+    return (
+      <div
+        ref={panel}
+        className="fixed inset-0 z-50 overflow-auto bg-bg"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Welcome"
+      >
+        {steps}
+      </div>
+    );
+
   return (
     <div
       ref={panel}
@@ -74,124 +153,31 @@ export function Onboarding() {
         className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]"
       />
       <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col gap-5 px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
-        {busy ? (
-          <p className="font-display text-3xl">Planning your route…</p>
-        ) : step === "welcome" ? (
-          <>
-            <SmiLogo className="w-[min(280px,70vw)] self-start" />
-            <Logo tone="dark" className="mt-4 w-[min(420px,82vw)]" priority />
-            <p className="eyebrow text-yellow">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
-            <h1 className="text-[clamp(44px,9vw,96px)]">
-              Welcome to <span className="highlight">Interpretations</span>
-            </h1>
-            <p className="max-w-[44ch] text-[19px]">
-              {c.projects.length} projects are showing work across the campus. Seeing them all takes a whole day, so
-              tell us what you&apos;re into and we&apos;ll plan seven stops for you.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                autoFocus
-                className={`${onBlueBtn} border-yellow bg-yellow text-fixed-ink`}
-                onClick={() => setStep("who")}
-              >
-                Get started
-              </button>
-              {s.onboarded && (
-                <button className={`${onBlueBtn} border-white text-white`} onClick={() => router.push("/")}>
-                  Back to my journey
-                </button>
-              )}
-            </div>
-          </>
-        ) : step === "who" ? (
-          <Who
-            onNext={(id, mode) => {
-              setPersona(id);
-              setStep(mode === "child" ? "child" : "interests");
-            }}
-            onFast={(id) => {
-              setPersona(id);
-              void go({});
-            }}
-            onSkip={() => {
-              setPersona(null);
-              setStep("interests");
-            }}
-          />
-        ) : step === "child" ? (
-          <FindChild
-            onBack={() => setStep("who")}
-            onExplore={() => setStep("interests")}
-            onPick={(projectId) => void go({}, { first: projectId })}
-          />
-        ) : step === "interests" ? (
-          <>
-            <button className={textBtn} onClick={() => setStep("who")}>
-              Change who&apos;s visiting
+        <SmiLogo className="w-[min(280px,70vw)] self-start" />
+        <Logo tone="dark" className="mt-4 w-[min(420px,82vw)]" priority />
+        <p className="eyebrow text-yellow">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
+        <h1 className="text-[clamp(44px,9vw,96px)]">
+          Welcome to <span className="highlight">Interpretations</span>
+        </h1>
+        <p className="max-w-[44ch] text-[19px]">
+          {c.projects.length} projects are showing work across the campus. Seeing them all takes a whole day, so tell us
+          what you&apos;re into and we&apos;ll plan seven stops for you.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            autoFocus
+            className={`${onBlueBtn} border-yellow bg-yellow text-fixed-ink`}
+            onClick={() => setStep("who")}
+          >
+            Get started
+          </button>
+          {s.onboarded && (
+            <button className={`${onBlueBtn} border-white text-white`} onClick={() => router.push("/")}>
+              Back to my journey
             </button>
-            <h1 className="text-[clamp(44px,9vw,88px)]">
-              Follow your <span className="highlight">curiosity.</span>
-            </h1>
-            <p className="max-w-[44ch] text-[19px]">
-              {persona?.intro ?? "There’s a lot to see. Let’s find your kind of thing."}
-            </p>
-            <InterestPicker
-              initial={prefs}
-              title={persona?.q ?? "What draws you in?"}
-              intro="Pick a few. You can change them later."
-              cta="Continue"
-              surprise="I’m open to anything"
-              onDone={(p) => {
-                setPrefs(p);
-                setStep("pace");
-              }}
-            />
-          </>
-        ) : (
-          <Pace
-            gates={gates}
-            gate={s.gate}
-            onPick={(id) => setGate(id, false)}
-            onBack={() => setStep("interests")}
-            onDone={(count) => void go(prefs, { count })}
-          />
-        )}
+          )}
+        </div>
       </div>
-    </div>
-  );
-}
-
-function Choice({
-  pressed,
-  onClick,
-  title,
-  line,
-}: {
-  pressed: boolean;
-  onClick: () => void;
-  title: string;
-  line?: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={`flex min-h-16 w-full flex-col items-start gap-0.5 rounded-card border-2 px-4 py-3 text-left ${
-        pressed ? "border-yellow bg-yellow text-fixed-ink" : "border-white/30"
-      }`}
-    >
-      <b className="font-condensed text-[19px] leading-tight font-semibold uppercase">{title}</b>
-      {line && <span className={`text-sm ${pressed ? "text-fixed-ink/75" : "text-white/70"}`}>{line}</span>}
-    </button>
-  );
-}
-
-function Question({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2.5" role="group" aria-label={title}>
-      <h2 className="text-[clamp(26px,5vw,36px)]">{title}</h2>
-      {children}
     </div>
   );
 }
@@ -220,31 +206,49 @@ function Who({
   const fast = chosen === "industry" || chosen === "srishti-student";
 
   return (
-    <>
-      <h1 className="text-[clamp(44px,9vw,88px)]">
-        Who&apos;s <span className="highlight">visiting?</span>
-      </h1>
-      <p className="max-w-[44ch] text-[19px]">
-        Tell us a little about you. We&apos;ll shape the guide around your visit.
-      </p>
-      <Question title="I’m visiting as a…">
-        {GROUPS.map(([id, label]) => (
-          <Choice
-            key={id}
-            title={label}
-            pressed={group === id}
-            onClick={() => {
-              if (group !== id) {
-                setGroup(id);
-                setPersona(null);
-                setMode(null);
-              }
-            }}
-          />
-        ))}
-      </Question>
+    <Frame label="Welcome" step={0}>
+      <Title lead="Who’s" word="visiting?" />
+      <Intro>Tell us a little about you. We&apos;ll shape the guide around your visit.</Intro>
+      <Label id="who-as" title="I’m visiting as a…" hint="Pick the one that fits best." />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-[9px]" role="group" aria-labelledby="who-as">
+        {GROUPS.map(([id, label]) => {
+          const on = group === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                if (group !== id) {
+                  setGroup(id);
+                  setPersona(null);
+                  setMode(null);
+                }
+              }}
+              className={`${cardClass(on)} min-h-[62px] items-center gap-2.5 p-3 sm:min-h-[104px] sm:flex-col sm:items-start`}
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                className="size-[30px] flex-none"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.7}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                {GROUP_ICONS[id]}
+              </svg>
+              <span className="flex-1 text-[15px] leading-tight font-medium">{label}</span>
+              <span className="sm:absolute sm:top-2.5 sm:right-2.5">
+                <Check on={on} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
       {group === "parent" && (
-        <Question title="Which describes you?">
+        <Sub title="Which describes you?">
           <Choice
             title="My child studies at Srishti"
             line="Here to see their work and the exhibition"
@@ -260,10 +264,10 @@ function Who({
               setMode(null);
             }}
           />
-        </Question>
+        </Sub>
       )}
       {persona === "srishti-parent" && (
-        <Question title="How would you like to start?">
+        <Sub title="How would you like to start?">
           <Choice
             title="See my child’s project first"
             line="Find it by your child’s name, then explore"
@@ -276,10 +280,10 @@ function Who({
             pressed={mode === "explore"}
             onClick={() => setMode("explore")}
           />
-        </Question>
+        </Sub>
       )}
       {group === "student" && (
-        <Question title="Which describes you?">
+        <Sub title="Which describes you?">
           <Choice
             title="I study at Srishti"
             line="I know the campus. Just show me where the exhibits are"
@@ -298,25 +302,36 @@ function Who({
             pressed={persona === "prospective-student"}
             onClick={() => setPersona("prospective-student")}
           />
-        </Question>
+        </Sub>
       )}
       {fast && chosen && (
-        <div className="flex flex-wrap items-center gap-3">
-          <button className={`${onBlueBtn} border-white text-white`} onClick={() => onFast(chosen)}>
+        <div className="mt-[18px] flex flex-wrap items-center gap-3.5">
+          <button className={secondaryBtn} onClick={() => onFast(chosen)}>
             Skip to the map
           </button>
-          <span className="flex-[1_1_220px] text-sm text-white/70">
+          <span className="flex-[1_1_220px] text-[13px] text-muted">
             Go straight to the campus map with a route through every theme. You can narrow it later.
           </span>
         </div>
       )}
-      <button className={bigBtn} disabled={!ready} onClick={() => chosen && onNext(chosen, mode ?? "explore")}>
-        {chosen ? `Continue as ${PERSONAS[chosen].label}` : "Continue"}
-      </button>
-      <button className={textBtn} onClick={onSkip}>
+      <button className={`${textBtn} mt-2`} onClick={onSkip}>
         Skip this step
       </button>
-    </>
+      <Footer status={chosen ? `Visiting as: ${PERSONAS[chosen].label}` : "Your day. Your way."}>
+        <button className={primaryBtn} disabled={!ready} onClick={() => chosen && onNext(chosen, mode ?? "explore")}>
+          {chosen ? `Continue as ${PERSONAS[chosen].label}` : "Continue"}
+        </button>
+      </Footer>
+    </Frame>
+  );
+}
+
+function Sub({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-[22px]" role="group" aria-label={title}>
+      <h3 className="mb-3 font-condensed text-[22px] font-bold">{title}</h3>
+      {children}
+    </div>
   );
 }
 
@@ -338,38 +353,31 @@ function Pace({
   // A gate's QR code or NFC tag (/g/<gate>) has set it already; otherwise the visitor picks one.
   const start = gates.find((g) => g.id === gate) ? (gate ?? "") : "";
   return (
-    <>
-      <button className={textBtn} onClick={onBack}>
+    <Frame label="Set your pace" step={2}>
+      <button className={`${textBtn} mb-3`} onClick={onBack}>
         Back to interests
       </button>
-      <h1 className="text-[clamp(44px,9vw,88px)]">
-        Make a little <span className="highlight">time for it.</span>
-      </h1>
-      <p className="max-w-[44ch] text-[19px]">A few stops, or a proper wander?</p>
-      <div role="radiogroup" aria-label="How long do you have?" className="flex flex-col gap-2.5">
-        <h2 className="text-[clamp(26px,5vw,36px)]">How long do you have?</h2>
+      <Title lead="Make a little" word="time for it." />
+      <Intro>A few stops, or a proper wander?</Intro>
+      <Label id="pace-q" title="How long do you have?" />
+      <div role="radiogroup" aria-labelledby="pace-q" className="flex flex-col">
         {PACES.map((p) => (
-          <button
+          <Choice
             key={p.stops}
-            type="button"
             role="radio"
-            aria-checked={count === p.stops}
+            title={p.title}
+            line={p.line}
+            pressed={count === p.stops}
             onClick={() => setCount(p.stops)}
-            className={`flex min-h-16 w-full flex-col items-start gap-0.5 rounded-card border-2 px-4 py-3 text-left ${
-              count === p.stops ? "border-yellow bg-yellow text-fixed-ink" : "border-white/30"
-            }`}
-          >
-            <b className="font-condensed text-[19px] leading-tight font-semibold uppercase">{p.title}</b>
-            <span className="text-sm opacity-75">{p.line}</span>
-          </button>
+          />
         ))}
       </div>
-      <label className="flex flex-col gap-2">
-        <span className="font-display text-[clamp(26px,5vw,36px)]">Where are you starting?</span>
+      <label className="mt-5 flex flex-col">
+        <span className="mb-3 font-condensed text-[27px] leading-none font-bold">Where are you starting?</span>
         <select
           value={start}
           onChange={(e) => onPick(e.target.value)}
-          className="min-h-12 rounded-control border-2 border-white bg-fixed-ink px-3 font-condensed text-[18px] font-semibold text-white uppercase"
+          className="min-h-12 rounded-card border border-line bg-bg px-3 text-ink"
         >
           {!start && (
             <option value="" disabled>
@@ -383,10 +391,12 @@ function Pace({
           ))}
         </select>
       </label>
-      <p className="text-sm text-white/70">These are relaxed visit estimates. Stay longer wherever you like.</p>
-      <button className={bigBtn} disabled={!start} onClick={() => onDone(count)}>
-        Find my route
-      </button>
-    </>
+      <p className="mt-3 text-[13px] text-muted">These are relaxed visit estimates. Stay longer wherever you like.</p>
+      <Footer status="You can wander off the path.">
+        <button className={primaryBtn} disabled={!start} onClick={() => onDone(count)}>
+          Find my route
+        </button>
+      </Footer>
+    </Frame>
   );
 }

@@ -109,7 +109,7 @@ test("interests can be picked with the keyboard", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await page.getByRole("button", { name: /^Sound and machines/ }).focus();
   await page.keyboard.press("Space");
-  await expect(page.getByText("1 picked")).toBeVisible();
+  await expect(page.getByText("1 interest picked")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: /Make a little time for it/ })).toBeVisible();

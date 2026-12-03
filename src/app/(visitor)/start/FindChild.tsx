@@ -1,13 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useCatalog } from "@/lib/visitor/catalog-context";
+import { Frame, cardClass, primaryBtn, secondaryBtn, textBtn } from "@/components/OnboardingParts";
 import { exact, MAKERS, suggest, words, yearLabel, type Student } from "@/lib/visitor/students";
 
-const bigBtn =
-  "flex min-h-14 w-full items-center justify-center border-2 border-yellow bg-yellow px-5 font-condensed text-[19px] font-semibold tracking-[0.05em] text-fixed-ink uppercase";
-const ghostBtn =
-  "flex min-h-12 w-full items-center justify-center border-2 border-white px-5 font-condensed text-[17px] font-semibold tracking-[0.05em] text-white uppercase";
-const textBtn = "min-h-11 self-start text-sm text-white/80 underline";
+const bigBtn = `${primaryBtn} w-full`;
+const ghostBtn = `${secondaryBtn} mb-[9px] w-full`;
+const h1 = "text-[clamp(36px,7vw,60px)] leading-[0.98]";
 
 type View =
   | { kind: "search"; browse: boolean }
@@ -58,10 +57,10 @@ export function FindChild({
     <button
       type="button"
       onClick={() => setView({ kind: "result", person: p })}
-      className="flex min-h-14 w-full flex-col items-start rounded-card border-2 border-white/30 px-4 py-2.5 text-left"
+      className={`${cardClass(false)} mb-[9px] min-h-14 flex-col items-start px-4 py-3`}
     >
-      <b className="font-condensed text-[19px] leading-tight font-semibold uppercase">{p.name}</b>
-      <span className="text-sm text-white/70">
+      <b className="font-semibold">{p.name}</b>
+      <span className="text-sm text-muted">
         {yearLabel(p.year)} · {p.projects.map(title).join(" · ")}
       </span>
     </button>
@@ -70,14 +69,14 @@ export function FindChild({
   const ProjectBlock = ({ id }: { id: string }) => {
     const p = c.byId.get(id);
     return (
-      <div className="flex flex-col gap-2 border-t border-white/25 pt-3">
-        <p className="font-condensed text-[21px] leading-tight font-semibold uppercase">{p?.fullTitle ?? id}</p>
+      <div className="flex flex-col gap-2 border-t border-line pt-3">
+        <p className="font-condensed text-[22px] leading-tight font-bold">{p?.fullTitle ?? id}</p>
         {MAKERS[id] ? (
-          <p className="text-white/80">{MAKERS[id]}</p>
+          <p className="text-muted">{MAKERS[id]}</p>
         ) : (
           <>
             {p && (
-              <p className="text-sm text-white/70">
+              <p className="text-sm text-muted">
                 {c.buildingName(p.buildingId)}
                 {p.roomConfirmed ? `, room ${p.room}` : " · room to be confirmed"}
               </p>
@@ -96,12 +95,12 @@ export function FindChild({
     const exhibits = person.projects.filter((id) => !MAKERS[id]);
     const makes = person.projects.filter((id) => MAKERS[id]);
     return (
-      <>
+      <Frame label="Find your child’s project">
         <button className={textBtn} onClick={() => setView({ kind: "search", browse: true })}>
           Not who you&apos;re looking for?
         </button>
-        <p className="eyebrow text-yellow">{yearLabel(person.year)}</p>
-        <h1 className="text-[clamp(36px,7vw,64px)]">
+        <p className="text-[12px] font-bold tracking-[0.13em] text-muted uppercase">{yearLabel(person.year)}</p>
+        <h1 className={h1}>
           {exhibits.length ? (
             <>
               Here&apos;s how to get to <span className="highlight">{person.name}</span>&apos;s project
@@ -116,7 +115,7 @@ export function FindChild({
           <ProjectBlock key={id} id={id} />
         ))}
         {makes.length > 0 && exhibits.length > 0 && (
-          <p className="text-white/80">{person.name.split(" ")[0]} also helped make the exhibition itself:</p>
+          <p className="text-muted">{person.name.split(" ")[0]} also helped make the exhibition itself:</p>
         )}
         {makes.map((id) => (
           <ProjectBlock key={id} id={id} />
@@ -126,19 +125,19 @@ export function FindChild({
             Explore the exhibition
           </button>
         )}
-      </>
+      </Frame>
     );
   }
 
   if (view.kind === "year") {
     const years = [...new Set(view.list.map((p) => p.year))];
     return (
-      <>
+      <Frame label="Find your child’s project">
         <button className={textBtn} onClick={() => setView({ kind: "search", browse: true })}>
           Back
         </button>
-        <p className="eyebrow text-yellow">One more check</p>
-        <h1 className="text-[clamp(36px,7vw,64px)]">Which year is your child in?</h1>
+        <p className="text-[12px] font-bold tracking-[0.13em] text-muted uppercase">One more check</p>
+        <h1 className={h1}>Which year is your child in?</h1>
         {years.map((y) => (
           <button
             key={y}
@@ -154,22 +153,22 @@ export function FindChild({
         <button className={textBtn} onClick={() => setView({ kind: "all", list: view.list })}>
           I&apos;m not sure
         </button>
-      </>
+      </Frame>
     );
   }
 
   if (view.kind === "all") {
     return (
-      <>
+      <Frame label="Find your child’s project">
         <button className={textBtn} onClick={() => setView({ kind: "search", browse: true })}>
           Back
         </button>
-        <p className="eyebrow text-yellow">All possible matches</p>
-        <h1 className="text-[clamp(36px,7vw,64px)]">Here are the projects these students are part of</h1>
+        <p className="text-[12px] font-bold tracking-[0.13em] text-muted uppercase">All possible matches</p>
+        <h1 className={h1}>Here are the projects these students are part of</h1>
         {view.list.map((p) => (
           <Row key={p.i} p={p} />
         ))}
-      </>
+      </Frame>
     );
   }
 
@@ -182,7 +181,7 @@ export function FindChild({
     byYear(same.length > 1 ? same : list);
   };
   return (
-    <>
+    <Frame label="Find your child’s project">
       <div className="flex justify-between gap-4">
         <button className={textBtn} onClick={onBack}>
           Back
@@ -191,9 +190,9 @@ export function FindChild({
           Skip to the exhibition
         </button>
       </div>
-      <p className="eyebrow text-yellow">Find your child&apos;s project</p>
-      <h1 className="text-[clamp(36px,7vw,64px)]">What&apos;s your child&apos;s full name?</h1>
-      <form onSubmit={search} className="flex gap-2" autoComplete="off">
+      <p className="text-[12px] font-bold tracking-[0.13em] text-muted uppercase">Find your child&apos;s project</p>
+      <h1 className={h1}>What&apos;s your child&apos;s full name?</h1>
+      <form onSubmit={search} className="my-5 flex gap-2" autoComplete="off">
         <label className="sr-only" htmlFor="child-name">
           Child&apos;s full name
         </label>
@@ -205,11 +204,9 @@ export function FindChild({
           onChange={(e) => setQ(e.target.value)}
           placeholder="First name and surname"
           enterKeyHint="search"
-          className="min-h-12 min-w-0 flex-1 rounded-control border-2 border-white bg-fixed-ink px-3 text-[17px] text-white placeholder:text-white/50"
+          className="min-h-12 min-w-0 flex-1 rounded-card border border-line bg-bg px-3 text-[17px] text-ink placeholder:text-muted"
         />
-        <button className="min-h-12 border-2 border-yellow bg-yellow px-5 font-condensed text-[17px] font-semibold tracking-[0.05em] text-fixed-ink uppercase">
-          Find
-        </button>
+        <button className={primaryBtn}>Find</button>
       </form>
       <div aria-live="polite" className="flex flex-col gap-2.5">
         {asked && !list.length && (
@@ -220,7 +217,7 @@ export function FindChild({
         )}
         {asked && list.length > 0 && (
           <>
-            <p className="text-white/80">
+            <p className="text-muted">
               {view.browse
                 ? "Pick the right student, or change the name above."
                 : hits.length > 1
@@ -236,6 +233,6 @@ export function FindChild({
           </>
         )}
       </div>
-    </>
+    </Frame>
   );
 }
