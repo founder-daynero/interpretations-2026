@@ -10,7 +10,7 @@ export interface Progress {
 }
 
 export const SPECIAL_BADGES = [
-  { id: "journey", name: "Journey's end", description: "Visit all seven stops in your journey." },
+  { id: "journey", name: "Journey's end", description: "Visit every stop in your journey." },
   { id: "all", name: "Completionist", description: "Visit every project in the show." },
   { id: "share", name: "Hype crew", description: "Share a ready-made Instagram poster." },
 ] as const;

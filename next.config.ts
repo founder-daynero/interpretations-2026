@@ -17,9 +17,6 @@ const nextConfig: NextConfig = {
   // PostHog through our own domain so ad blockers on visitors' phones don't drop show-day data.
   async rewrites() {
     return [
-      // The visitor onboarding (parent / student / professional flows and its 3D campus map) is a
-      // standalone page in public/guide. "Get started" on /start leads here.
-      { source: "/guide", destination: "/guide/index.html" },
       { source: "/ingest/static/:path*", destination: `${posthogAssets}/static/:path*` },
       { source: "/ingest/:path*", destination: `${posthogHost}/:path*` },
     ];

@@ -22,7 +22,21 @@ function TileArt({ id }: { id: string }) {
  * Every interest on one page. Tap the ones you like and they light up, then build the journey.
  * Untouched interests stay neutral, so the journey can still add a discovery pick from them.
  */
-export function InterestPicker({ initial, onDone }: { initial?: Preferences; onDone: (prefs: Preferences) => void }) {
+export function InterestPicker({
+  initial,
+  onDone,
+  title = "What are you into?",
+  intro = "Tap everything that sounds good. Pick as many as you like.",
+  cta = "Build my journey",
+  surprise = "Surprise me",
+}: {
+  initial?: Preferences;
+  onDone: (prefs: Preferences) => void;
+  title?: string;
+  intro?: string;
+  cta?: string;
+  surprise?: string;
+}) {
   const c = useCatalog();
   const [picked, setPicked] = useState<Set<ClusterId>>(
     () =>
@@ -43,8 +57,8 @@ export function InterestPicker({ initial, onDone }: { initial?: Preferences; onD
 
   return (
     <div className="flex flex-col gap-4 pb-28">
-      <h2 className="text-[clamp(36px,7vw,56px)]">What are you into?</h2>
-      <p className="max-w-[52ch] text-white/80">Tap everything that sounds good. Pick as many as you like.</p>
+      <h2 className="text-[clamp(36px,7vw,56px)]">{title}</h2>
+      <p className="max-w-[52ch] text-white/80">{intro}</p>
       <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3.5">
         {c.clusters.map((t) => {
           const on = picked.has(t.id);
@@ -101,7 +115,7 @@ export function InterestPicker({ initial, onDone }: { initial?: Preferences; onD
               className="min-h-11 px-2 font-condensed text-[15px] font-semibold tracking-[0.05em] text-white uppercase underline"
               onClick={() => onDone({})}
             >
-              Surprise me
+              {surprise}
             </button>
           )}
           <button
@@ -110,7 +124,7 @@ export function InterestPicker({ initial, onDone }: { initial?: Preferences; onD
             onClick={build}
             className="min-h-12 rounded-control border-2 border-yellow bg-yellow px-5 font-condensed text-[17px] font-semibold tracking-[0.05em] text-fixed-ink uppercase disabled:opacity-40"
           >
-            Build my journey
+            {cta}
           </button>
         </div>
       </div>

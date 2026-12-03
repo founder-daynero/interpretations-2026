@@ -297,7 +297,7 @@ function DoneCard() {
   return (
     <div className="rounded-card border-2 border-fixed-ink bg-coral p-4 text-fixed-ink">
       <p className="eyebrow">Journey complete</p>
-      <h2 className="my-1 text-[34px]">You saw all seven</h2>
+      <h2 className="my-1 text-[34px]">You saw every stop</h2>
       <p className="text-[15px]">
         Your badge is in the scrapbook. {c.projects.length - s.collected.length} more projects to explore.
       </p>

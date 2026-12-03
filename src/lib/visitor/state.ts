@@ -4,6 +4,7 @@
  */
 import type { PickReason } from "@/lib/domain/curation";
 import type { Preferences } from "@/lib/domain/types";
+import type { PersonaId } from "./personas";
 
 export interface VisitorState {
   version: 1;
@@ -31,6 +32,8 @@ export interface VisitorState {
    * until the next badge tap or gate scan, which clear it.
    */
   here: string | null;
+  /** Who's visiting, from the first question of the welcome flow; null until answered or skipped. */
+  persona: PersonaId | null;
 }
 
 export const EMPTY_STATE: VisitorState = {
@@ -48,6 +51,7 @@ export const EMPTY_STATE: VisitorState = {
   postcardEmail: null,
   signinDone: false,
   here: null,
+  persona: null,
 };
 
 const KEY = "interp26-visitor";

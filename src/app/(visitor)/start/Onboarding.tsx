@@ -1,20 +1,20 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { InterestPicker } from "@/components/InterestPicker";
-import { formatHHMM } from "@/lib/domain/time";
+import { Logo, SmiLogo } from "@/components/Brand";
 import type { Preferences } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
+import { useActions, useVisitor } from "@/lib/visitor/hooks";
+import { PACES, PERSONAS, type PersonaId, type VisitorGroup } from "@/lib/visitor/personas";
 import { visitorStore } from "@/lib/visitor/state";
-import { setPostcard } from "@/lib/visitor/sync";
-import { SignInStep } from "./SignInStep";
-import { Logo, SmiLogo } from "@/components/Brand";
-import { Mascot } from "@/components/Mascot";
-import type { CSSProperties } from "react";
+import { FindChild } from "./FindChild";
 
 const onBlueBtn =
   "inline-flex min-h-11 items-center justify-center rounded-control border-2 font-condensed text-[17px] uppercase tracking-[0.05em] px-[18px] font-semibold";
+const bigBtn =
+  "flex min-h-14 w-full items-center justify-center border-2 border-yellow bg-yellow px-5 font-condensed text-[19px] font-semibold tracking-[0.05em] text-fixed-ink uppercase disabled:opacity-40";
+const textBtn = "min-h-11 self-start text-sm text-white/80 underline";
 
 /**
  * The welcome screens are always the brand's black panel, whatever the phone's colour scheme. The
@@ -23,16 +23,24 @@ const onBlueBtn =
  */
 const panelColours = { "--blue": "#000000", "--on-blue": "#fbed21", "--muted": "#b3b3b3" } as CSSProperties;
 
+type Step = "welcome" | "who" | "child" | "interests" | "pace";
+
+/**
+ * The welcome flow: who's visiting (parent, student or industry professional, each with its own
+ * follow-up), interests, then how long they have and where they came in. It builds the journey and
+ * opens the 3D campus map. Srishti parents can find their child's project by name first.
+ */
 export function Onboarding() {
   const c = useCatalog();
   const s = useVisitor();
   const router = useRouter();
   const params = useSearchParams();
   const { setGate, buildJourney } = useActions();
-  const [step, setStep] = useState<"welcome" | "intro" | "entrance" | "signin" | "interests" | "result">(
-    // "swipe" is the old name, still used by sign-in links that are already out there.
+  const [step, setStep] = useState<Step>(
+    // "swipe" is the old name, still used by links that are already out there.
     params.get("step") === "interests" || params.get("step") === "swipe" ? "interests" : "welcome",
   );
+  const [prefs, setPrefs] = useState<Preferences>(s.prefs);
   const [busy, setBusy] = useState(false);
   // Each step starts at the top of the panel, not where the last one was scrolled to.
   const panel = useRef<HTMLDivElement>(null);
@@ -40,23 +48,16 @@ export function Onboarding() {
     panel.current?.scrollTo(0, 0);
   }, [step]);
   const gates = c.gates.filter((g) => g.active);
-  const gate = s.gate ?? gates[0]?.id ?? "";
+  const persona = s.persona ? PERSONAS[s.persona] : null;
 
-  // Back from Google or Apple: save the account's email for the postcard, then carry on to the interests.
-  const signedIn = params.get("signedin") === "1";
-  useEffect(() => {
-    if (!signedIn) return;
-    void setPostcard().then((email) =>
-      visitorStore.set((st) => ({ ...st, signinDone: true, postcardEmail: email ?? st.postcardEmail })),
-    );
-  }, [signedIn]);
+  const setPersona = (id: PersonaId | null) => visitorStore.set((st) => ({ ...st, persona: id }));
 
-  const finish = async (prefs: Preferences) => {
+  /** Builds the journey and opens the 3D map, on the given project if there is one. */
+  const go = async (p: Preferences, opts: { count?: number; first?: string } = {}) => {
     setBusy(true);
-    if (!s.gate && gate) setGate(gate, false);
-    await buildJourney(prefs);
-    setBusy(false);
-    setStep("result");
+    if (!visitorStore.get().gate && gates[0]) setGate(gates[0].id, false);
+    await buildJourney(p, opts);
+    router.push(opts.first ? `/map?to=${opts.first}` : "/map");
   };
 
   return (
@@ -73,7 +74,9 @@ export function Onboarding() {
         className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]"
       />
       <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col gap-5 px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
-        {step === "welcome" && (
+        {busy ? (
+          <p className="font-display text-3xl">Planning your route…</p>
+        ) : step === "welcome" ? (
           <>
             <SmiLogo className="w-[min(280px,70vw)] self-start" />
             <Logo tone="dark" className="mt-4 w-[min(420px,82vw)]" priority />
@@ -86,10 +89,13 @@ export function Onboarding() {
               tell us what you&apos;re into and we&apos;ll plan seven stops for you.
             </p>
             <div className="flex flex-wrap gap-2">
-              {/* The onboarding flows live in the standalone guide page (public/guide), so this is a full page load. */}
-              <a autoFocus href="/guide" className={`${onBlueBtn} border-yellow bg-yellow text-fixed-ink`}>
+              <button
+                autoFocus
+                className={`${onBlueBtn} border-yellow bg-yellow text-fixed-ink`}
+                onClick={() => setStep("who")}
+              >
                 Get started
-              </a>
+              </button>
               {s.onboarded && (
                 <button className={`${onBlueBtn} border-white text-white`} onClick={() => router.push("/")}>
                   Back to my journey
@@ -97,261 +103,290 @@ export function Onboarding() {
               )}
             </div>
           </>
-        )}
-        {step === "intro" && <Intro onStart={() => setStep("entrance")} />}
-        {step === "entrance" && (
-          <Entrance
+        ) : step === "who" ? (
+          <Who
+            onNext={(id, mode) => {
+              setPersona(id);
+              setStep(mode === "child" ? "child" : "interests");
+            }}
+            onFast={(id) => {
+              setPersona(id);
+              void go({});
+            }}
+            onSkip={() => {
+              setPersona(null);
+              setStep("interests");
+            }}
+          />
+        ) : step === "child" ? (
+          <FindChild
+            onBack={() => setStep("who")}
+            onExplore={() => setStep("interests")}
+            onPick={(projectId) => void go({}, { first: projectId })}
+          />
+        ) : step === "interests" ? (
+          <>
+            <button className={textBtn} onClick={() => setStep("who")}>
+              Change who&apos;s visiting
+            </button>
+            <h1 className="text-[clamp(44px,9vw,88px)]">
+              Follow your <span className="highlight">curiosity.</span>
+            </h1>
+            <p className="max-w-[44ch] text-[19px]">
+              {persona?.intro ?? "There’s a lot to see. Let’s find your kind of thing."}
+            </p>
+            <InterestPicker
+              initial={prefs}
+              title={persona?.q ?? "What draws you in?"}
+              intro="Pick a few. You can change them later."
+              cta="Continue"
+              surprise="I’m open to anything"
+              onDone={(p) => {
+                setPrefs(p);
+                setStep("pace");
+              }}
+            />
+          </>
+        ) : (
+          <Pace
             gates={gates}
             gate={s.gate}
             onPick={(id) => setGate(id, false)}
-            onNext={() => setStep(s.signinDone ? "interests" : "signin")}
+            onBack={() => setStep("interests")}
+            onDone={(count) => void go(prefs, { count })}
           />
         )}
-        {step === "signin" && <SignInStep onDone={() => setStep("interests")} />}
-        {step === "interests" &&
-          (busy ? (
-            <p className="font-display text-3xl">Planning your stops…</p>
-          ) : (
-            <InterestPicker initial={s.prefs} onDone={finish} />
-          ))}
-        {step === "result" && <Result onStart={() => router.push("/")} onAgain={() => setStep("interests")} />}
       </div>
     </div>
   );
 }
 
-function Result({ onStart, onAgain }: { onStart: () => void; onAgain: () => void }) {
-  const c = useCatalog();
-  const s = useVisitor();
-  const { plan, now } = usePlan();
-  const gate = c.gates.find((g) => g.id === s.gate);
-  const hours = Math.round(((plan.end - now) / 60) * 10) / 10;
-  const stops = plan.stops.filter((x) => x.kind === "project");
+function Choice({
+  pressed,
+  onClick,
+  title,
+  line,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  title: string;
+  line?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={`flex min-h-16 w-full flex-col items-start gap-0.5 rounded-card border-2 px-4 py-3 text-left ${
+        pressed ? "border-yellow bg-yellow text-fixed-ink" : "border-white/30"
+      }`}
+    >
+      <b className="font-condensed text-[19px] leading-tight font-semibold uppercase">{title}</b>
+      {line && <span className={`text-sm ${pressed ? "text-fixed-ink/75" : "text-white/70"}`}>{line}</span>}
+    </button>
+  );
+}
+
+function Question({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2.5" role="group" aria-label={title}>
+      <h2 className="text-[clamp(26px,5vw,36px)]">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+const GROUPS: [VisitorGroup, string][] = [
+  ["parent", "Parent"],
+  ["student", "Student"],
+  ["industry", "Industry professional"],
+];
+
+/** Who's visiting: a group, then which kind of parent or student. */
+function Who({
+  onNext,
+  onFast,
+  onSkip,
+}: {
+  onNext: (id: PersonaId, mode: "child" | "explore") => void;
+  onFast: (id: PersonaId) => void;
+  onSkip: () => void;
+}) {
+  const [group, setGroup] = useState<VisitorGroup | null>(null);
+  const [persona, setPersona] = useState<PersonaId | null>(null);
+  const [mode, setMode] = useState<"child" | "explore" | null>(null);
+  const chosen: PersonaId | null = group === "industry" ? "industry" : persona;
+  const ready = chosen !== null && (chosen !== "srishti-parent" || mode !== null);
+  const fast = chosen === "industry" || chosen === "srishti-student";
+
   return (
     <>
-      <h1 className="text-[clamp(44px,9vw,96px)]">
-        Your <span className="highlight">seven stops</span>
+      <h1 className="text-[clamp(44px,9vw,88px)]">
+        Who&apos;s <span className="highlight">visiting?</span>
       </h1>
-      <p className="max-w-[52ch] text-lg">
-        Starting from the {gate?.name ?? "entrance"}, about {hours} hours at an easy pace, finishing around{" "}
-        {formatHHMM(plan.end)}. Collect each project&apos;s badge at the back of its room.
+      <p className="max-w-[44ch] text-[19px]">
+        Tell us a little about you. We&apos;ll shape the guide around your visit.
       </p>
-      <ol className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
-        {stops.map((st, i) =>
-          st.kind === "project" ? (
-            <li key={st.project.id} className="rounded-card border-2 border-white/25 bg-black/60 p-3.5">
-              <span className="inline-block bg-yellow px-1.5 font-display text-2xl text-fixed-ink">{i + 1}</span>
-              <b className="mt-1.5 block font-condensed text-[21px] leading-tight font-semibold uppercase">
-                {st.project.title}
-              </b>
-              <span className="text-sm">
-                Project {st.project.n}, {c.buildingName(st.project.buildingId)}
-              </span>
-            </li>
-          ) : null,
-        )}
-      </ol>
-      <div className="flex flex-wrap gap-2">
-        <button autoFocus className={`${onBlueBtn} border-yellow bg-yellow text-fixed-ink`} onClick={onStart}>
-          Start the journey
-        </button>
-        <button className={`${onBlueBtn} border-white text-white`} onClick={onAgain}>
-          Change interests
-        </button>
-      </div>
-    </>
-  );
-}
-
-/** Top line of every welcome screen: the institute logo and the show dates. */
-function PanelTop() {
-  return (
-    <div className="flex items-start justify-between gap-4">
-      <SmiLogo className="w-[min(200px,52vw)]" />
-      <p className="eyebrow text-right leading-relaxed text-yellow">
-        18–19
-        <br />
-        Dec 2026
-      </p>
-    </div>
-  );
-}
-
-function Steps({ items }: { items: [string, string][] }) {
-  return (
-    <ol className="border-t border-white/25">
-      {items.map(([title, line], i) => (
-        <li key={title} className="flex items-center gap-4 border-b border-white/25 py-3.5">
-          <span className="grid size-9 flex-none place-items-center bg-yellow font-display text-xl text-fixed-ink">
-            {i + 1}
-          </span>
-          <span>
-            <b className="block font-condensed text-[18px] leading-tight font-semibold uppercase">{title}</b>
-            <span className="text-sm text-white/70">{line}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-const arrow = (
-  <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-    <path d="M4 12h16M14 6l6 6-6 6" />
-  </svg>
-);
-const bigBtn =
-  "flex min-h-14 w-full items-center justify-between border-2 border-yellow bg-yellow px-5 font-condensed text-[19px] font-semibold tracking-[0.05em] text-fixed-ink uppercase disabled:opacity-40";
-
-/** After the welcome: what the day is about, in three steps. */
-function Intro({ onStart }: { onStart: () => void }) {
-  const c = useCatalog();
-  const n = c.projects.length;
-  const shown = [c.projects[6], c.projects[n - 1], c.projects[18]].filter((p) => p !== undefined);
-  return (
-    <>
-      <PanelTop />
-      <div className="relative mx-auto mt-2 h-[170px] w-[280px]" aria-hidden>
-        {shown.map((p, i) => (
-          <div
-            key={p.id}
-            className={`absolute top-3 grid size-[132px] place-items-center border-2 border-fixed-ink bg-white ${
-              i === 0
-                ? "left-0 -rotate-[10deg]"
-                : i === 1
-                  ? "left-[74px] z-10 -translate-y-3 bg-yellow shadow-[6px_6px_0_#000]"
-                  : "right-0 rotate-[9deg]"
-            }`}
-          >
-            <Mascot project={p} size={92} />
-            <span className="absolute top-1.5 left-1.5 bg-fixed-ink px-1.5 font-display text-lg leading-tight text-yellow">
-              {String(p.n).padStart(2, "0")}
-            </span>
-          </div>
+      <Question title="I’m visiting as a…">
+        {GROUPS.map(([id, label]) => (
+          <Choice
+            key={id}
+            title={label}
+            pressed={group === id}
+            onClick={() => {
+              if (group !== id) {
+                setGroup(id);
+                setPersona(null);
+                setMode(null);
+              }
+            }}
+          />
         ))}
-      </div>
-      <Logo tone="dark" className="w-[min(300px,70vw)]" priority />
-      <p className="eyebrow text-yellow">Your campus field guide</p>
-      <h1 className="text-[clamp(44px,11vw,88px)] leading-[0.92]">
-        Collect {n} mascots.
-        <br />
-        <span className="highlight">Fill your scrapbook.</span>
-      </h1>
-      <Steps
-        items={[
-          ["Follow your own trail", "Seven stops picked from what you're into."],
-          ["Find the mascot", "Tap your phone on the badge at the back of each room."],
-          ["Collect and unlock", "Fill your scrapbook and earn special badges."],
-        ]}
-      />
-      <button className={bigBtn} onClick={onStart}>
-        Start my journey {arrow}
+      </Question>
+      {group === "parent" && (
+        <Question title="Which describes you?">
+          <Choice
+            title="My child studies at Srishti"
+            line="Here to see their work and the exhibition"
+            pressed={persona === "srishti-parent"}
+            onClick={() => setPersona("srishti-parent")}
+          />
+          <Choice
+            title="I’m thinking of Srishti for my child"
+            line="Here to see how learning happens here"
+            pressed={persona === "prospective-parent"}
+            onClick={() => {
+              setPersona("prospective-parent");
+              setMode(null);
+            }}
+          />
+        </Question>
+      )}
+      {persona === "srishti-parent" && (
+        <Question title="How would you like to start?">
+          <Choice
+            title="See my child’s project first"
+            line="Find it by your child’s name, then explore"
+            pressed={mode === "child"}
+            onClick={() => setMode("child")}
+          />
+          <Choice
+            title="Explore the exhibition"
+            line="Get a route through what interests you"
+            pressed={mode === "explore"}
+            onClick={() => setMode("explore")}
+          />
+        </Question>
+      )}
+      {group === "student" && (
+        <Question title="Which describes you?">
+          <Choice
+            title="I study at Srishti"
+            line="I know the campus. Just show me where the exhibits are"
+            pressed={persona === "srishti-student"}
+            onClick={() => setPersona("srishti-student")}
+          />
+          <Choice
+            title="I study at another MAHE institute"
+            line="Curious to see what Srishti makes"
+            pressed={persona === "mahe-student"}
+            onClick={() => setPersona("mahe-student")}
+          />
+          <Choice
+            title="I’m thinking of joining Srishti"
+            line="Here to get a feel for how and what you learn"
+            pressed={persona === "prospective-student"}
+            onClick={() => setPersona("prospective-student")}
+          />
+        </Question>
+      )}
+      {fast && chosen && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button className={`${onBlueBtn} border-white text-white`} onClick={() => onFast(chosen)}>
+            Skip to the map
+          </button>
+          <span className="flex-[1_1_220px] text-sm text-white/70">
+            Go straight to the campus map with a route through every theme. You can narrow it later.
+          </span>
+        </div>
+      )}
+      <button className={bigBtn} disabled={!ready} onClick={() => chosen && onNext(chosen, mode ?? "explore")}>
+        {chosen ? `Continue as ${PERSONAS[chosen].label}` : "Continue"}
+      </button>
+      <button className={textBtn} onClick={onSkip}>
+        Skip this step
       </button>
     </>
   );
 }
 
-/**
- * Checks the gate the visitor came in through, so the route starts there. Each gate's QR code or
- * NFC tag (/g/<gate>) sets it already, so this screen just asks "right?". If it's wrong, or the
- * visitor opened the site without scanning, they pick their gate from the list.
- */
-function Entrance({
+/** How long the visitor has (3, 5 or 7 stops) and the gate their route starts from. */
+function Pace({
   gates,
   gate,
   onPick,
-  onNext,
+  onBack,
+  onDone,
 }: {
   gates: { id: string; name: string }[];
   gate: string | null;
   onPick: (id: string) => void;
-  onNext: () => void;
+  onBack: () => void;
+  onDone: (count: number) => void;
 }) {
-  const detected = gates.find((g) => g.id === gate);
-  // Remembered so the list stays open after a pick, instead of jumping back to "right?".
-  const [choosing, setChoosing] = useState(!detected);
-
+  const [count, setCount] = useState(5);
+  // A gate's QR code or NFC tag (/g/<gate>) has set it already; otherwise the visitor picks one.
+  const start = gates.find((g) => g.id === gate) ? (gate ?? "") : "";
   return (
     <>
-      <PanelTop />
-      <div className="relative mx-auto mt-4 grid size-[150px] place-items-center" aria-hidden>
-        <span className="absolute inset-0 rotate-45 border border-yellow/30" />
-        <span className="absolute inset-[22px] rotate-45 border border-yellow/60" />
-        <span className="grid size-14 place-items-center bg-yellow text-fixed-ink">
-          <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth={2.5}>
-            <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-          </svg>
-        </span>
-      </div>
-      <p className="eyebrow text-yellow">Quick check</p>
-      {detected && !choosing ? (
-        <>
-          <h1 className="text-[clamp(44px,11vw,88px)]">
-            You came in at
-            <br />
-            <span className="highlight">{detected.name}</span>
-          </h1>
-          <p className="max-w-[44ch] text-[19px]">Right? Your route will start from here.</p>
-          <button autoFocus className={bigBtn} onClick={onNext}>
-            Yes, that&apos;s right {arrow}
-          </button>
+      <button className={textBtn} onClick={onBack}>
+        Back to interests
+      </button>
+      <h1 className="text-[clamp(44px,9vw,88px)]">
+        Make a little <span className="highlight">time for it.</span>
+      </h1>
+      <p className="max-w-[44ch] text-[19px]">A few stops, or a proper wander?</p>
+      <div role="radiogroup" aria-label="How long do you have?" className="flex flex-col gap-2.5">
+        <h2 className="text-[clamp(26px,5vw,36px)]">How long do you have?</h2>
+        {PACES.map((p) => (
           <button
-            className="min-h-12 border-2 border-white px-5 font-condensed text-[17px] font-semibold tracking-[0.05em] text-white uppercase"
-            onClick={() => setChoosing(true)}
+            key={p.stops}
+            type="button"
+            role="radio"
+            aria-checked={count === p.stops}
+            onClick={() => setCount(p.stops)}
+            className={`flex min-h-16 w-full flex-col items-start gap-0.5 rounded-card border-2 px-4 py-3 text-left ${
+              count === p.stops ? "border-yellow bg-yellow text-fixed-ink" : "border-white/30"
+            }`}
           >
-            No, I came in another way
+            <b className="font-condensed text-[19px] leading-tight font-semibold uppercase">{p.title}</b>
+            <span className="text-sm opacity-75">{p.line}</span>
           </button>
-        </>
-      ) : (
-        <>
-          <h1 className="text-[clamp(44px,11vw,88px)]">
-            Which gate did
-            <br />
-            <span className="highlight">you use</span>
-          </h1>
-          <p className="max-w-[44ch] text-white/80">
-            Tap the one you came in through and your route will start from there.
-          </p>
-          <div role="radiogroup" aria-label="You came in through" className="border-t border-white/25">
-            {gates.map((g, i) => {
-              const on = g.id === gate;
-              return (
-                <button
-                  key={g.id}
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => onPick(g.id)}
-                  className={`flex min-h-14 w-full items-center gap-4 border-b border-white/25 px-2 text-left ${on ? "bg-yellow text-fixed-ink" : ""}`}
-                >
-                  <span className={`font-display text-lg ${on ? "" : "text-yellow"}`}>
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <b className="flex-1 font-condensed text-[19px] font-semibold uppercase">{g.name}</b>
-                  {on && (
-                    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={3}>
-                      <path d="m5 12 5 5 9-10" />
-                    </svg>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <button className={bigBtn} disabled={!gate} onClick={onNext}>
-            Continue {arrow}
-          </button>
-          {!gate && (
-            <button
-              className="self-center text-sm text-white/80 underline"
-              onClick={() => {
-                if (gates[0]) onPick(gates[0].id);
-                onNext();
-              }}
-            >
-              Not sure? Start from the {gates[0]?.name ?? "main gate"}
-            </button>
+        ))}
+      </div>
+      <label className="flex flex-col gap-2">
+        <span className="font-display text-[clamp(26px,5vw,36px)]">Where are you starting?</span>
+        <select
+          value={start}
+          onChange={(e) => onPick(e.target.value)}
+          className="min-h-12 rounded-control border-2 border-white bg-fixed-ink px-3 font-condensed text-[18px] font-semibold text-white uppercase"
+        >
+          {!start && (
+            <option value="" disabled>
+              Pick the gate you came in by
+            </option>
           )}
-        </>
-      )}
+          {gates.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="text-sm text-white/70">These are relaxed visit estimates. Stay longer wherever you like.</p>
+      <button className={bigBtn} disabled={!start} onClick={() => onDone(count)}>
+        Find my route
+      </button>
     </>
   );
 }
