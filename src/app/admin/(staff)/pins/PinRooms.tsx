@@ -1,11 +1,12 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { buildingPoint, floorName } from "@/lib/domain/campus";
 import { currentPin, type Project, type RoomPin } from "@/lib/domain/types";
 import { buildStops, buildWalks, floorsShowing, nearestStop, showsBuilding, type Stop } from "@/lib/streetview/walks";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { pinRoom } from "../../actions";
+import { FloorRun } from "./FloorRun";
 
 const StreetView = dynamic(() => import("@/components/streetview/StreetView"), { ssr: false });
 
@@ -32,9 +33,13 @@ export function PinRooms({ only }: { only: number | null }) {
   );
   const stops = useMemo(() => buildStops(walks), [walks]);
   const [local, setLocal] = useState<Map<number, RoomPin | null>>(new Map());
-  const [open, setOpen] = useState<{ project: Project; start: Stop } | null>(null);
+  const [open, setOpen] = useState<{ n: number; start: Stop } | null>(null);
   const [status, setStatus] = useState<string | undefined>();
   const [busy, startSaving] = useTransition();
+  // The last pin, undoable for a few seconds: the room and the pin it had before.
+  const [undo, setUndo] = useState<{ n: number; before: RoomPin | null } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
 
   const projects = c.projects
     .filter((p) => only === null || p.n === only)
@@ -59,14 +64,46 @@ export function PinRooms({ only }: { only: number | null }) {
       nearestStop(stops, at);
     if (!s) return;
     setStatus(undefined);
-    setOpen({ project: p, start: s });
+    setUndo(null);
+    setOpen({ n: p.n, start: s });
   };
-  const save = (n: number, pin: RoomPin | null) =>
+  const save = (n: number, pin: RoomPin | null, then?: () => void) =>
     startSaving(async () => {
       const r = await pinRoom(n, pin);
-      if (r.ok) setLocal((m) => new Map(m).set(n, pin));
-      setStatus(r.msg);
+      if (r.ok) {
+        setLocal((m) => new Map(m).set(n, pin));
+        then?.();
+      }
+      // Saved pins show on the list straight away; only a failure needs words.
+      setStatus(r.ok ? undefined : r.msg);
     });
+
+  const current = open ? projects.find((p) => p.n === open.n) : undefined;
+  // The rooms on the floor being pinned, in room order.
+  const floorRooms = current
+    ? projects
+        .filter((p) => p.buildingId === current.buildingId && p.floor === current.floor)
+        .sort((x, y) => x.room.localeCompare(y.room) || x.n - y.n)
+    : [];
+  /** Pin the current room, then move on to the next unpinned room on the floor. */
+  const pinAndNext = (pin: RoomPin) => {
+    if (!current) return;
+    const before = current.roomPin ?? null;
+    const next = floorRooms.find((p) => p.n !== current.n && !currentPin(p));
+    save(current.n, pin, () => {
+      clearTimeout(undoTimer.current);
+      setUndo({ n: current.n, before });
+      undoTimer.current = setTimeout(() => setUndo(null), 5000);
+      if (next) setOpen((o) => (o ? { ...o, n: next.n } : o));
+    });
+  };
+  const undoLast = () => {
+    if (!undo) return;
+    const { n, before } = undo;
+    clearTimeout(undoTimer.current);
+    setUndo(null);
+    save(n, before, () => setOpen((o) => (o ? { ...o, n } : o)));
+  };
 
   return (
     <div>
@@ -130,22 +167,33 @@ export function PinRooms({ only }: { only: number | null }) {
           </ul>
         </div>
       ))}
-      {open && (
+      {open && current && (
         <StreetView
-          key={open.project.n}
+          key={`${current.buildingId}-${current.floor}`}
           catalog={c}
           walks={walks}
           stops={stops}
           start={open.start}
-          target={projects.find((p) => p.n === open.project.n) ?? open.project}
+          target={current}
           onTarget={() => {}}
           onClose={() => setOpen(null)}
-          pinning={{
-            project: open.project,
-            busy,
-            status,
-            onPin: (pin) => save(open.project.n, pin),
-          }}
+          tool={(at) => (
+            <FloorRun
+              at={at}
+              place={c.buildingName(current.buildingId)}
+              rooms={floorRooms}
+              current={current}
+              onPick={(p) => {
+                setStatus(undefined);
+                setOpen((o) => (o ? { ...o, n: p.n } : o));
+              }}
+              onPin={pinAndNext}
+              undo={undo ? `${undo.n}` : null}
+              onUndo={undoLast}
+              busy={busy}
+              status={status}
+            />
+          )}
         />
       )}
     </div>

@@ -13,10 +13,11 @@
  */
 import { Html } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { projectPosition } from "@/lib/domain/campus";
-import { currentPin, type Project, type RoomPin } from "@/lib/domain/types";
+import { currentPin, type Project } from "@/lib/domain/types";
+import { legText } from "@/lib/streetview/steps";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import {
   aheadOnRoute,
@@ -28,7 +29,6 @@ import {
   routeGraph,
   routeTo,
   showsBuilding,
-  type Leg,
   linksFrom,
   nearestStop,
   OUTDOORS,
@@ -47,17 +47,6 @@ const YELLOW = "#fbed21";
 const floorShort = (f: number) => (f === 0 ? "G" : String(f));
 const wrap0 = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const floorLong = (f: number) => (f === 0 ? "Ground floor" : `Floor ${f}`);
-
-/** One leg of a route in words: "Take the lift down to the ground floor", "Out to the courtyard", "Into RIZQ". */
-function legText(l: Leg, prev: string, c: ClientCatalog): string {
-  if (l.kind === "lift") {
-    const ride = `lift ${l.toFloor! < l.floor ? "down" : "up"} to ${floorLong(l.toFloor!).toLowerCase()}`;
-    return l.buildingId !== prev ? `Into ${c.buildingName(l.buildingId)}, ${ride}` : `Take the ${ride}`;
-  }
-  if (l.buildingId === OUTDOORS) return prev === OUTDOORS ? "Cross the courtyard" : "Out to the courtyard";
-  if (l.buildingId !== prev) return `Into ${c.buildingName(l.buildingId)}`;
-  return `Along the ${floorLong(l.floor).toLowerCase()}`;
-}
 
 interface View {
   /** Plan bearing you are looking along, radians. */
@@ -455,6 +444,17 @@ function MiniMap({
   );
 }
 
+/** Where you stand in street view, for a tool bar. */
+export interface StreetSpot {
+  stop: Stop;
+  /** The way you face (a plan bearing in radians), refreshed a few times a second. */
+  heading: number;
+  /** False while walking or fading between stops. */
+  ready: boolean;
+  /** True when this footage shows rooms of that building's floor. */
+  onFloor: (buildingId: string, floor: number) => boolean;
+}
+
 export interface StreetViewProps {
   catalog: ClientCatalog;
   walks: Walk[];
@@ -465,10 +465,10 @@ export interface StreetViewProps {
   onTarget: (id: string | null) => void;
   onClose: () => void;
   /**
-   * Team dashboard only: pin this project's room. Shows a "Pin room here" bar that saves the stop you
-   * stand at and the way you face.
+   * A tool bar above the controls, given where you stand. The team dashboard uses it to pin rooms; with
+   * a tool, the "Find a project" picker is hidden.
    */
-  pinning?: { project: Project; onPin: (pin: RoomPin) => void; status?: string; busy?: boolean };
+  tool?: (at: StreetSpot) => ReactNode;
 }
 
 export default function StreetView({
@@ -479,7 +479,7 @@ export default function StreetView({
   target,
   onTarget,
   onClose,
-  pinning,
+  tool,
 }: StreetViewProps) {
   const [player] = useState(() => new WalkPlayer());
   useEffect(() => {
@@ -784,41 +784,12 @@ export default function StreetView({
         )}
       </div>
 
-      {pinning && (
-        <div
-          className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2 border-t-2 border-white bg-[#fbed21] p-2.5 text-black"
-          data-testid="sv-pin"
-        >
-          <p className="min-w-0 flex-1 text-[13px] leading-snug">
-            <strong>
-              Pinning {pinning.project.n}. {pinning.project.title}
-              {pinning.project.room ? `, room ${pinning.project.room}` : ""}
-            </strong>
-            <br />
-            {pinning.status ??
-              (!showsBuilding(stop.walk, pinning.project.buildingId) || stop.floor !== pinning.project.floor
-                ? `Go to ${c.buildingName(pinning.project.buildingId)}, ${floorLong(pinning.project.floor).toLowerCase()}, with the arrows or the floor buttons.`
-                : "Step to the stop nearest the door, drag to face the door, then pin.")}
-          </p>
-          <button
-            onClick={() =>
-              pinning.onPin({
-                walk: stop.walk.id,
-                t: stop.t,
-                x: Math.round(stop.x * 100) / 100,
-                z: Math.round(stop.z * 100) / 100,
-                heading: Math.round(view.current.yaw * 1000) / 1000,
-                building: pinning.project.buildingId,
-                floor: stop.floor,
-              })
-            }
-            disabled={moving || fade || pinning.busy}
-            className="min-h-11 border-2 border-black bg-black px-4 font-condensed text-[15px] font-semibold tracking-[0.04em] text-[#fbed21] uppercase disabled:opacity-40"
-          >
-            {pinning.busy ? "Saving…" : "Pin room here"}
-          </button>
-        </div>
-      )}
+      {tool?.({
+        stop,
+        heading: hud.yaw,
+        ready: !moving && !fade,
+        onFloor: (buildingId, floor) => showsBuilding(stop.walk, buildingId) && stop.floor === floor,
+      })}
       {/* Bottom bar: the same moves as the chevrons, plus picking a project to find. */}
       <div className="flex flex-none flex-wrap items-center gap-2 border-t-2 border-white bg-black p-2.5">
         {links
@@ -834,7 +805,7 @@ export default function StreetView({
               {l.kind === "back" ? "← Back" : "Forward →"}
             </button>
           ))}
-        {!pinning && (
+        {!tool && (
           <select
             aria-label="Find a project"
             className="min-h-11 min-w-0 flex-1 border-2 border-white bg-black px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] uppercase"
