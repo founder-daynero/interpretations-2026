@@ -9,7 +9,7 @@ import type { Focus } from "@/components/map3d/CampusScene";
 import { Button } from "@/components/ui";
 import { floorName, projectPosition, walkMinutes } from "@/lib/domain/campus";
 import { currentPin } from "@/lib/domain/types";
-import { RouteSteps, type StepView, type StepsLook } from "@/components/RouteSteps";
+import { RouteSteps, type StepView } from "@/components/RouteSteps";
 import { legText } from "@/lib/streetview/steps";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
@@ -110,8 +110,6 @@ function MapInner() {
   };
 
   // Step-by-step directions to the project being guided to, over the real walks and stairs.
-  // ?steps=cards|list|banner picks the look while the three are compared (cards by default).
-  const look: StepsLook = (["cards", "list", "banner"] as const).find((x) => x === params.get("steps")) ?? "cards";
   const graph = useMemo(() => routeGraph(walkStops), [walkStops]);
   const directions = useMemo(() => {
     if (!guide) return null;
@@ -302,11 +300,8 @@ function MapInner() {
           </div>
         )}
         {showSteps && directions && (
-          <div
-            className={`pointer-events-none absolute inset-x-0 z-10 ${look === "banner" ? "top-14" : look === "list" ? "bottom-0" : "bottom-2"}`}
-          >
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10">
             <RouteSteps
-              look={look}
               steps={directions.views}
               index={stepIndex}
               onIndex={goToStep}
