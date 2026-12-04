@@ -5,7 +5,7 @@
  * building's courtyard door, across to the other door, then in. Floors add a fixed time each.
  * Distances are converted with `metresPerUnit` so a single real measurement fixes every time.
  */
-import type { Building, Catalog, Gate, Point, Project, Settings } from "./types";
+import { currentPin, type Building, type Catalog, type Gate, type Point, type Project, type Settings } from "./types";
 
 export interface Placed extends Point {
   buildingId: string | null;
@@ -39,10 +39,12 @@ export function door(b: Building): Point {
 }
 
 /**
- * Position of a project inside its building: projects in the same building are laid out on a
- * grid so their map pins don't overlap. Real room coordinates can replace this later.
+ * Position of a project inside its building: its pinned door when a team has pinned it in street
+ * view, otherwise laid out on a grid with the building's other projects so map pins don't overlap.
  */
 export function projectPosition(p: Project, catalog: Pick<Catalog, "projects" | "buildings">): Placed {
+  const pin = currentPin(p);
+  if (pin) return { x: pin.x, z: pin.z, buildingId: p.buildingId, floor: p.floor };
   const b = catalog.buildings.find((x) => x.id === p.buildingId);
   if (!b) return { x: 0, z: 0, buildingId: null, floor: p.floor };
   const same = catalog.projects.filter((q) => q.buildingId === p.buildingId).sort((a, c) => a.n - c.n);

@@ -84,7 +84,7 @@ export function AccountView() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="min-h-11 rounded-control border-2 border-ink bg-bg px-3"
+                  className="min-h-11 rounded-control border border-line bg-bg px-3"
                 />
               </label>
               <Button variant="ghost" disabled={busy}>
@@ -154,7 +154,7 @@ function PostcardCard({ accountEmail }: { accountEmail: string | null }) {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="min-h-11 rounded-control border-2 border-ink bg-bg px-3"
+              className="min-h-11 rounded-control border border-line bg-bg px-3"
             />
           </label>
           <Button disabled={busy}>Send me my postcard</Button>

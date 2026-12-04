@@ -13,10 +13,11 @@
  */
 import { Html } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { projectPosition } from "@/lib/domain/campus";
-import type { Project } from "@/lib/domain/types";
+import { currentPin, type Project } from "@/lib/domain/types";
+import { legText } from "@/lib/streetview/steps";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import {
   aheadOnRoute,
@@ -27,7 +28,7 @@ import {
   legsFrom,
   routeGraph,
   routeTo,
-  type Leg,
+  showsBuilding,
   linksFrom,
   nearestStop,
   OUTDOORS,
@@ -46,17 +47,6 @@ const YELLOW = "#fbed21";
 const floorShort = (f: number) => (f === 0 ? "G" : String(f));
 const wrap0 = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const floorLong = (f: number) => (f === 0 ? "Ground floor" : `Floor ${f}`);
-
-/** One leg of a route in words: "Take the lift down to the ground floor", "Out to the courtyard", "Into RIZQ". */
-function legText(l: Leg, prev: string, c: ClientCatalog): string {
-  if (l.kind === "lift") {
-    const ride = `lift ${l.toFloor! < l.floor ? "down" : "up"} to ${floorLong(l.toFloor!).toLowerCase()}`;
-    return l.buildingId !== prev ? `Into ${c.buildingName(l.buildingId)}, ${ride}` : `Take the ${ride}`;
-  }
-  if (l.buildingId === OUTDOORS) return prev === OUTDOORS ? "Cross the courtyard" : "Out to the courtyard";
-  if (l.buildingId !== prev) return `Into ${c.buildingName(l.buildingId)}`;
-  return `Along the ${floorLong(l.floor).toLowerCase()}`;
-}
 
 interface View {
   /** Plan bearing you are looking along, radians. */
@@ -454,6 +444,17 @@ function MiniMap({
   );
 }
 
+/** Where you stand in street view, for a tool bar. */
+export interface StreetSpot {
+  stop: Stop;
+  /** The way you face (a plan bearing in radians), refreshed a few times a second. */
+  heading: number;
+  /** False while walking or fading between stops. */
+  ready: boolean;
+  /** True when this footage shows rooms of that building's floor. */
+  onFloor: (buildingId: string, floor: number) => boolean;
+}
+
 export interface StreetViewProps {
   catalog: ClientCatalog;
   walks: Walk[];
@@ -463,9 +464,23 @@ export interface StreetViewProps {
   target: Project | null;
   onTarget: (id: string | null) => void;
   onClose: () => void;
+  /**
+   * A tool bar above the controls, given where you stand. The team dashboard uses it to pin rooms; with
+   * a tool, the "Find a project" picker is hidden.
+   */
+  tool?: (at: StreetSpot) => ReactNode;
 }
 
-export default function StreetView({ catalog: c, walks, stops, start, target, onTarget, onClose }: StreetViewProps) {
+export default function StreetView({
+  catalog: c,
+  walks,
+  stops,
+  start,
+  target,
+  onTarget,
+  onClose,
+  tool,
+}: StreetViewProps) {
   const [player] = useState(() => new WalkPlayer());
   useEffect(() => {
     if (process.env.NODE_ENV === "development") (window as unknown as { __walk: WalkPlayer }).__walk = player;
@@ -575,7 +590,7 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
   const tp = target ? projectPosition(target, c) : null;
   const graph = useMemo(() => routeGraph(stops), [stops]);
   const goal = useMemo(
-    () => (target && tp ? goalStop(stops, tp, target.buildingId, target.floor) : undefined),
+    () => (target && tp ? goalStop(stops, tp, target.buildingId, target.floor, currentPin(target)) : undefined),
     [stops, target, tp],
   );
   const route = useMemo(() => (goal ? routeTo(graph, stops, goal) : undefined), [graph, stops, goal]);
@@ -585,8 +600,11 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
     const legs = legsFrom(route, stop);
     // Arrived: on the project's floor (or outside its building) and no further move is needed.
     const here = !hop || (legs.length === 0 && stop.walk.buildingId === goal.walk.buildingId);
+    // At a pinned room's own stop, point the way the team faced when they pinned its door.
+    const pin = currentPin(target);
+    const atDoor = Boolean(pin && stop.id === goal.id);
     const aim = here ? tp : aheadOnRoute(route, stop);
-    const bearing = Math.atan2(aim.z - stop.z, aim.x - stop.x);
+    const bearing = atDoor && pin ? pin.heading : Math.atan2(aim.z - stop.z, aim.x - stop.x);
     // Metres still to walk along the route (lifts don't count).
     let m = 0;
     const path: { x: number; z: number }[] = [];
@@ -602,7 +620,7 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
     const best = hop?.kind === "walk" ? links.find((l) => l.to.id === hop.to.id) : undefined;
     const steps = legs.map((l, i) => legText(l, i ? legs[i - 1].buildingId : stop.walk.buildingId, c));
     const indoorsElsewhere = goal.walk.buildingId === OUTDOORS && target.buildingId !== OUTDOORS;
-    return { bearing, m, here, lift, best, steps, indoorsElsewhere, path };
+    return { bearing, m, here, atDoor, lift, best, steps, indoorsElsewhere, path };
   }, [target, tp, goal, route, stop, links, metres, c]);
 
   const nearby = c.projects.filter((p) => p.buildingId === stop.walk.buildingId && p.floor === stop.floor);
@@ -740,6 +758,8 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
               {guide.here ? (
                 guide.indoorsElsewhere ? (
                   `${c.buildingName(target!.buildingId)} is here. Go in: it's on the ${floorLong(target!.floor).toLowerCase()}${target!.room ? `, room ${target!.room}` : ""}`
+                ) : guide.atDoor ? (
+                  `The door is this way${target!.room ? `: room ${target!.room}` : ""}`
                 ) : (
                   "It's here: look around"
                 )
@@ -764,6 +784,12 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
         )}
       </div>
 
+      {tool?.({
+        stop,
+        heading: hud.yaw,
+        ready: !moving && !fade,
+        onFloor: (buildingId, floor) => showsBuilding(stop.walk, buildingId) && stop.floor === floor,
+      })}
       {/* Bottom bar: the same moves as the chevrons, plus picking a project to find. */}
       <div className="flex flex-none flex-wrap items-center gap-2 border-t-2 border-white bg-black p-2.5">
         {links
@@ -779,30 +805,32 @@ export default function StreetView({ catalog: c, walks, stops, start, target, on
               {l.kind === "back" ? "← Back" : "Forward →"}
             </button>
           ))}
-        <select
-          aria-label="Find a project"
-          className="min-h-11 min-w-0 flex-1 border-2 border-white bg-black px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] uppercase"
-          value={target?.id ?? ""}
-          onChange={(e) => onTarget(e.target.value || null)}
-        >
-          <option value="">Find a project</option>
-          {nearby.length > 0 && (
-            <optgroup label={`On this floor (${nearby.length})`}>
-              {nearby.map((p) => (
+        {!tool && (
+          <select
+            aria-label="Find a project"
+            className="min-h-11 min-w-0 flex-1 border-2 border-white bg-black px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] uppercase"
+            value={target?.id ?? ""}
+            onChange={(e) => onTarget(e.target.value || null)}
+          >
+            <option value="">Find a project</option>
+            {nearby.length > 0 && (
+              <optgroup label={`On this floor (${nearby.length})`}>
+                {nearby.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.n}. {p.title}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="All projects">
+              {c.projects.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.n}. {p.title}
+                  {p.n}. {p.title} ({c.buildingName(p.buildingId)})
                 </option>
               ))}
             </optgroup>
-          )}
-          <optgroup label="All projects">
-            {c.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.n}. {p.title} ({c.buildingName(p.buildingId)})
-              </option>
-            ))}
-          </optgroup>
-        </select>
+          </select>
+        )}
       </div>
       <p className="sr-only" aria-live="polite">
         {moving ? "Walking" : `Stop ${stop.index + 1} of ${stop.walk.stops.length}, ${stop.walk.label}`}

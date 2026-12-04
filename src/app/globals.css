@@ -11,19 +11,20 @@
    * Interpretations 2026 brand (Visual Identity Guidelines): yellow #FBED21, black, white.
    * Shapes are hard-edged blocks like the logo, so corners are almost square.
    */
-  --r-card: 2px; /* cards and panels: rounded-card */
-  --r-control: 2px; /* inputs and small boxes: rounded-control */
+  /* Soft 5px corners and warm greys, from the v1.11 visitor guide. */
+  --r-card: 5px; /* cards and panels: rounded-card */
+  --r-control: 5px; /* inputs and small boxes: rounded-control */
 
   --bg: #ffffff;
-  --ink: #000000;
-  --muted: #4d4d4d;
-  /* "blue" is the primary action colour (name kept so the screens don't change): black in light mode. */
-  --blue: #000000;
-  --on-blue: #fbed21;
+  --ink: #111111;
+  --muted: #666660;
+  /* "blue" is the primary action colour (name kept so the screens don't change): ink with white text. */
+  --blue: #111111;
+  --on-blue: #ffffff;
   /* "coral" is the highlight colour: the brand yellow, always with black text on it. */
   --coral: #fbed21;
-  --panel: #f3f3f3;
-  --line: #d4d4d4;
+  --panel: #f3f3ed;
+  --line: #ddded6;
   --ok: #0f7a45;
   --danger: #c0262d;
   /* Fixed colours that don't flip in dark mode: text on yellow or white cards, and their muted grey. */
@@ -41,7 +42,8 @@
 
   /* App chrome: the top bar, and the tab bar along the bottom on phones (in the top bar on wider screens). */
   --header-h: 56px;
-  --tabbar-h: calc(62px + env(safe-area-inset-bottom, 0px));
+  /* The floating tab pill on phones: its height plus the gap below it. */
+  --tabbar-h: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 48rem) {
@@ -53,13 +55,13 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #000000;
-    --ink: #ffffff;
-    --muted: #b3b3b3;
-    --blue: #fbed21;
-    --on-blue: #000000;
-    --panel: #151515;
-    --line: #333333;
+    --bg: #141414;
+    --ink: #f4f4ec;
+    --muted: #b6b6ac;
+    --blue: #f4f4ec;
+    --on-blue: #111111;
+    --panel: #242424;
+    --line: #3e3e38;
     --ok: #4ad08a;
     --danger: #ff6b6b;
   }
@@ -217,6 +219,7 @@ a {
  */
 .highlight {
   display: inline-block;
+  transform: rotate(-1deg);
   margin-top: 0.06em;
   padding: 0.1em 0.14em 0.08em;
   line-height: 1;

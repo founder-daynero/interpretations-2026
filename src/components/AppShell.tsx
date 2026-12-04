@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useHydrated, useProgress } from "@/lib/visitor/hooks";
 import { VisitorSync } from "./VisitorSync";
 import { EventReminders } from "./EventReminders";
 import { Logo, SmiLogo } from "./Brand";
+import { BackButton } from "./OnboardingParts";
 
 const TABS = [
   {
@@ -40,13 +41,20 @@ const TABS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
+  /** Back to the previous screen; opened from a link or a QR code with nothing before it, up one level. */
+  const back = () => {
+    if (window.history.length > 1) router.back();
+    else router.push(path === "/" ? "/start" : path.startsWith("/projects/") ? "/projects" : "/");
+  };
   const hydrated = useHydrated();
   const { points } = useProgress();
   // The journey and map tabs are full-screen maps, so they drop the page padding and footer.
   const fullBleed = path === "/" || path === "/map";
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-4 border-b-2 border-ink bg-bg px-[max(3vw,16px)]">
+      <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-3 border-b border-line bg-bg px-[max(4.5vw,16px)] md:gap-4">
+        <BackButton onClick={back} className="size-10 md:size-11" />
         <Link
           href="/"
           className="mr-auto flex items-center gap-3 text-ink no-underline"
@@ -57,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav
           aria-label="Sections"
-          className="fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] justify-around border-t-2 border-ink bg-bg px-1 pt-1 pb-[calc(4px+env(safe-area-inset-bottom,0px))] md:h-auto md:static md:justify-end md:gap-1 md:border-0 md:p-0"
+          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 grid w-[500px] max-w-[calc(100%-24px)] -translate-x-1/2 grid-cols-4 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
         >
           {TABS.map((t) => {
             const on = t.href === "/" ? path === "/" : path.startsWith(t.href);
@@ -66,14 +74,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 font-condensed text-[12px] whitespace-nowrap md:flex-none font-semibold uppercase tracking-[0.06em] no-underline md:min-h-11 md:flex-row md:gap-2 md:px-3.5 md:text-[17px] ${on ? "bg-blue text-on-blue" : "text-ink"}`}
+                className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium whitespace-nowrap no-underline md:min-h-11 md:flex-row md:gap-2 md:px-4 md:text-[14px] ${on ? "bg-yellow text-fixed-ink" : ""}`}
               >
                 <svg
                   viewBox="0 0 24 24"
                   className="size-5 flex-none"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth={2}
+                  strokeWidth={1.7}
                   aria-hidden
                 >
                   {t.icon}
@@ -85,7 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <Link
           href="/account"
-          className="rounded-control border-2 border-fixed-ink bg-coral px-2.5 py-1 font-condensed text-[15px] font-bold whitespace-nowrap text-fixed-ink uppercase no-underline"
+          className="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink"
           aria-label={`${hydrated ? points : 0} points. Save your badges`}
         >
           {hydrated ? points : 0} pts

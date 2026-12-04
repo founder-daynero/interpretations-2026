@@ -19,7 +19,7 @@ const arrow = (
   </svg>
 );
 const btn =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border-2 px-4 font-condensed text-[16px] font-semibold tracking-[0.05em] uppercase no-underline disabled:opacity-45";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 text-[15px] font-semibold no-underline disabled:opacity-40";
 
 export function LiveView() {
   const c = useCatalog();
@@ -69,7 +69,7 @@ export function LiveView() {
       {hero && heroClosed !== hero.id && (
         <section
           aria-label="Up next"
-          className="relative isolate mt-5 overflow-hidden rounded-card border-2 border-fixed-ink bg-yellow p-5 text-fixed-ink"
+          className="relative isolate mt-5 overflow-hidden rounded-card border border-fixed-ink bg-yellow p-5 text-fixed-ink"
         >
           <div
             aria-hidden
@@ -77,7 +77,7 @@ export function LiveView() {
           />
           <button
             aria-label="Hide"
-            className="absolute top-3 right-3 grid size-10 place-items-center border-2 border-fixed-ink text-xl"
+            className="absolute top-3 right-3 grid size-10 place-items-center border border-fixed-ink text-xl"
             onClick={() => setHeroClosed(hero.id)}
           >
             ×

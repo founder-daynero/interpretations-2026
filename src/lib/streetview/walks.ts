@@ -524,6 +524,29 @@ export function floorsWithWalks(walks: Walk[], buildingId: string): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
+/**
+ * Walks filed under one building that also pass rooms of another: RANG's ground and 5th floor runs
+ * into RTA, the RTA bridge into RANG, and the Rooh reception walks into RAAH. Used when pinning rooms.
+ */
+export const ALSO_SHOWS: Record<string, string[]> = {
+  "rang-g": ["RTA"],
+  "rang-5": ["RTA"],
+  "rang-rta-1": ["RANG"],
+  "rooh-g": ["RAAH"],
+  "rooh-1": ["RAAH"],
+};
+
+/** True when a walk passes rooms of `buildingId`: its own building, or one it runs into. */
+export function showsBuilding(w: Pick<Walk, "id" | "buildingId">, buildingId: string): boolean {
+  return w.buildingId === buildingId || (ALSO_SHOWS[w.id]?.includes(buildingId) ?? false);
+}
+
+/** Floors of a building whose rooms can be seen in some walk, counting walks from next door. */
+export function floorsShowing(walks: Walk[], buildingId: string): number[] {
+  const set = new Set(walks.filter((w) => showsBuilding(w, buildingId) && w.floorTo === undefined).map((w) => w.floor));
+  return [...set].sort((a, b) => a - b);
+}
+
 /** Public URL of a walk's video: the catalogue's clip URL when it has one, else the media bucket. */
 export function videoUrl(w: Walk, clipUrls: string[]): string {
   const hit = clipUrls.find((u) => u.endsWith(`/${w.file}`));
@@ -626,9 +649,27 @@ export function routeGraph(stops: Stop[]): Map<string, { hop: Hop; cost: number 
   return g;
 }
 
-/** Where to stand to see a project: on its floor if there is footage there, else outside its building. */
-export function goalStop(stops: Stop[], at: Point, buildingId: string, floor: number): Stop | undefined {
+/** The stop a room was pinned at: the same walk, the stop nearest the pinned time. */
+export function pinnedStop(stops: Stop[], pin: { walk: string; t: number }): Stop | undefined {
+  let best: Stop | undefined;
+  for (const s of stops)
+    if (s.walk.id === pin.walk && (!best || Math.abs(s.t - pin.t) < Math.abs(best.t - pin.t))) best = s;
+  return best;
+}
+
+/**
+ * Where to stand to see a project: the stop its room was pinned at, else on its floor if there is
+ * footage there, else outside its building.
+ */
+export function goalStop(
+  stops: Stop[],
+  at: Point,
+  buildingId: string,
+  floor: number,
+  pin?: { walk: string; t: number } | null,
+): Stop | undefined {
   return (
+    (pin ? pinnedStop(stops, pin) : undefined) ??
     nearestStop(stops, at, buildingId, floor) ??
     nearestStop(stops, at, buildingId, 0) ??
     nearestStop(stops, at, OUTDOORS, 0)
@@ -708,6 +749,72 @@ export function legsFrom(route: ReturnType<typeof routeTo>, from: Stop, limit = 
   )
     legs.shift();
   return legs;
+}
+
+/** The route from `from` as points on the plan, stop by stop, for drawing it on the map. */
+export function routePath(route: ReturnType<typeof routeTo>, from: Stop, limit = 400): Point[] {
+  const pts: Point[] = [{ x: from.x, z: from.z }];
+  let s = from;
+  for (let i = 0; i < limit; i++) {
+    const hop = route.next.get(s.id);
+    if (!hop) break;
+    pts.push({ x: hop.to.x, z: hop.to.z });
+    s = hop.to;
+  }
+  return pts;
+}
+
+/** A leg with where it starts and ends on the plan, and how far it walks (plan units; lifts are 0). */
+export interface RouteStep extends Leg {
+  start: Point;
+  end: Point;
+  units: number;
+}
+
+/**
+ * The route from `from` as legs with their positions, for the map's step list. Same grouping as
+ * `legsFrom`: one step per stretch of floor or courtyard, one per lift ride.
+ */
+export function routeSteps(route: ReturnType<typeof routeTo>, from: Stop, limit = 400): RouteStep[] {
+  const steps: RouteStep[] = [];
+  let s = from;
+  for (let i = 0; i < limit; i++) {
+    const hop = route.next.get(s.id);
+    if (!hop) break;
+    const here = { x: s.x, z: s.z };
+    const there = { x: hop.to.x, z: hop.to.z };
+    if (hop.kind === "lift")
+      steps.push({
+        kind: "lift",
+        buildingId: hop.to.walk.buildingId,
+        floor: hop.fromFloor,
+        toFloor: hop.toFloor,
+        start: here,
+        end: there,
+        units: 0,
+      });
+    else {
+      const last = steps[steps.length - 1];
+      const place = hop.to.walk.buildingId;
+      const d = Math.hypot(there.x - here.x, there.z - here.z);
+      if (!last || last.kind !== "walk" || last.buildingId !== place || last.floor !== hop.to.floor)
+        steps.push({ kind: "walk", buildingId: place, floor: hop.to.floor, start: here, end: there, units: d });
+      else {
+        last.end = there;
+        last.units += d;
+      }
+    }
+    s = hop.to;
+  }
+  if (
+    steps[0]?.kind === "walk" &&
+    steps[0].buildingId === from.walk.buildingId &&
+    steps[0].floor === from.floor &&
+    steps.length > 1 &&
+    steps[1].kind === "lift"
+  )
+    steps.shift();
+  return steps;
 }
 
 /** The stop a few steps ahead on the route (up to the next lift), to point the guide arrow at. */

@@ -80,6 +80,7 @@ async function loadFromDb(): Promise<LoadedCatalog> {
       stepFree: p.step_free,
       mascotUrl: p.mascot_url,
       posterUrl: p.poster_url,
+      roomPin: p.room_pin ?? null,
     })),
     events: (events.data as EventRow[]).map((e) => ({
       id: e.id,

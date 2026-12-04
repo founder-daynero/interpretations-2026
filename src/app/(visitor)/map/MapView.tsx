@@ -7,11 +7,26 @@ import dynamic from "next/dynamic";
 import { LazyCampusScene as CampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
 import type { Focus } from "@/components/map3d/CampusScene";
 import { Button } from "@/components/ui";
-import { projectPosition } from "@/lib/domain/campus";
+import { floorName, projectPosition, walkMinutes } from "@/lib/domain/campus";
+import { currentPin } from "@/lib/domain/types";
+import { RouteSteps, type StepView } from "@/components/RouteSteps";
+import { legText } from "@/lib/streetview/steps";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
-import { buildStops, buildWalks, floorsWithWalks, nearestStop, OUTDOORS, type Stop } from "@/lib/streetview/walks";
+import {
+  buildStops,
+  buildWalks,
+  floorsWithWalks,
+  goalStop,
+  nearestStop,
+  OUTDOORS,
+  routeGraph,
+  routePath,
+  routeSteps,
+  routeTo,
+  type Stop,
+} from "@/lib/streetview/walks";
 
 const StreetView = dynamic(() => import("@/components/streetview/StreetView"), { ssr: false });
 
@@ -60,7 +75,8 @@ function MapInner() {
   const initial = useMemo(() => {
     if (target) {
       const q = projectPosition(target, c);
-      return { focus: { x: q.x, z: q.z, distance: 26, key: 0 }, building: target.buildingId };
+      // "Walk me there" shows the steps, so the building card stays closed.
+      return { focus: { x: q.x, z: q.z, distance: 26, key: 0 }, building: null };
     }
     const place = b ? c.buildings.find((x) => x.id === b) : undefined;
     if (place) return { focus: { x: place.x, z: place.z, distance: 30, key: 0 }, building: place.id };
@@ -93,19 +109,90 @@ function MapInner() {
     if (s) setStreet(s);
   };
 
-  const select =
-    "min-h-11 min-w-0 flex-1 rounded-control border-2 border-ink bg-bg px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] text-ink uppercase";
+  // Step-by-step directions to the project being guided to, over the real walks and stairs.
+  const graph = useMemo(() => routeGraph(walkStops), [walkStops]);
+  const directions = useMemo(() => {
+    if (!guide) return null;
+    const startStop =
+      nearestStop(walkStops, from, from.buildingId ?? OUTDOORS, from.floor) ?? nearestStop(walkStops, from);
+    const tp = projectPosition(guide, c);
+    const pin = currentPin(guide);
+    const goal = goalStop(walkStops, tp, guide.buildingId, guide.floor, pin);
+    if (!startStop || !goal) return null;
+    const route = routeTo(graph, walkStops, goal);
+    const legs = routeSteps(route, startStop);
+    // The walk itself, from where you are to the room, ending at the project's pin.
+    const path = [...routePath(route, startStop), { x: tp.x, z: tp.z }];
+    const metres = c.settings.metresPerUnit;
+    const views: StepView[] = legs.map((l, i) => ({
+      title:
+        l.kind === "lift"
+          ? `${(l.toFloor ?? 0) > l.floor ? "Up" : "Down"} to ${floorName(l.toFloor ?? 0)}`
+          : legText(l, i ? legs[i - 1].buildingId : startStop.walk.buildingId, c),
+      detail:
+        l.kind === "lift"
+          ? `Stairs or lift in ${c.buildingName(l.buildingId)}`
+          : `About ${Math.max(5, Math.round((l.units * metres) / 5) * 5)} m${l.buildingId === OUTDOORS ? "" : `, ${floorName(l.floor)}`}`,
+      badge: l.kind === "lift" ? "↕" : floorShort(l.floor),
+    }));
+    views.push({
+      title: guide.room && guide.roomConfirmed ? `Room ${guide.room}` : guide.title,
+      detail: pin
+        ? `${guide.title}. Its door is where the route ends.`
+        : `${guide.title}, ${floorName(guide.floor)}. Its door isn't pinned yet: look for the room number.`,
+      badge: floorShort(guide.floor),
+    });
+    return {
+      legs,
+      path,
+      views,
+      goal,
+      tp,
+      minutes: walkMinutes(from, { ...tp, buildingId: guide.buildingId, floor: guide.floor }, c.buildings, c.settings),
+    };
+  }, [guide, walkStops, from, graph, c]);
+  const [step, setStep] = useState({ key: "", i: 0 });
+  const stepKey = `${guide?.id}-${directions?.goal.id}`;
+  const stepIndex = step.key === stepKey ? step.i : 0;
+  /** Show step `i` on the map: fly to it and, inside a building, open its floor. */
+  const goToStep = (i: number) => {
+    if (!directions) return;
+    const n = directions.views.length;
+    const k = Math.max(0, Math.min(n - 1, i));
+    setStep({ key: stepKey, i: k });
+    if (mode !== "3d") return;
+    const leg = directions.legs[k];
+    if (!leg) {
+      flyTo(directions.tp.x, directions.tp.z, 34);
+      setFloor(guide?.floor ?? null);
+      return;
+    }
+    flyTo((leg.start.x + leg.end.x) / 2, (leg.start.z + leg.end.z) / 2, leg.kind === "lift" ? 40 : 48);
+    setFloor(leg.buildingId === OUTDOORS ? null : leg.kind === "lift" ? (leg.toFloor ?? null) : leg.floor);
+  };
+  const streetAtStep = () => {
+    if (!directions) return;
+    const leg = directions.legs[stepIndex];
+    const s = leg ? nearestStop(walkStops, leg.start, leg.buildingId, leg.floor) : directions.goal;
+    if (s) setStreet(s);
+  };
+  const showSteps = Boolean(directions && !selected && mode !== null);
+  // Draw the leg being guided along the real walks, not door to door, so the line matches the steps.
+  const guidingNext = guide && next?.kind === "project" && next.id === guide.id;
+  const shownLegs = directions ? [directions.path, ...(guidingNext ? legs.slice(1) : legs)] : legs;
+
+  const select = "min-h-11 min-w-0 flex-1 rounded-control border border-line bg-bg px-2 text-[14px] text-ink";
 
   return (
     <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col">
       <h1 className="sr-only">Campus map</h1>
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-[#000]">
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-[#edf0e8] dark:bg-[#202b25]">
         {mode === "3d" ? (
           <div className="absolute inset-0 isolate z-0" data-testid="map-3d">
             <CampusScene
               catalog={c}
               stops={stops}
-              legs={legs}
+              legs={shownLegs}
               from={from}
               collected={s.collected}
               showAll={showAll}
@@ -121,6 +208,7 @@ function MapInner() {
               selectedBuilding={building}
               onSelectBuilding={(id) => setBuilding(id || null)}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
+              paused={!!street}
             />
           </div>
         ) : mode === "2d" ? (
@@ -135,7 +223,7 @@ function MapInner() {
         ) : null}
         <div className="absolute inset-x-3 top-3 flex items-start gap-2">
           <p
-            className="mr-auto flex min-h-10 min-w-0 items-center gap-2 rounded-control border-2 border-white bg-black px-3 text-[13px] text-white"
+            className="mr-auto flex min-h-10 min-w-0 items-center gap-2 rounded-full border border-line bg-bg px-3 text-[13px] text-ink shadow-sm"
             data-testid="here-status"
           >
             <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
@@ -143,7 +231,7 @@ function MapInner() {
               <strong>You are here:</strong> {from.label}
             </span>
             {from.source === "chosen" && (
-              <button className="flex-none font-semibold text-yellow underline" onClick={() => setHere(null)}>
+              <button className="flex-none font-semibold underline" onClick={() => setHere(null)}>
                 Undo
               </button>
             )}
@@ -152,14 +240,14 @@ function MapInner() {
             <div
               role="group"
               aria-label="Map view"
-              className="flex flex-none overflow-hidden rounded-control border-2 border-white bg-black font-condensed text-[15px] font-semibold tracking-[0.05em] uppercase"
+              className="flex flex-none overflow-hidden rounded-full border border-line bg-bg p-1 text-[14px] font-semibold shadow-sm"
             >
               {(["2d", "3d"] as const).map((m) => (
                 <button
                   key={m}
                   aria-pressed={mode === m}
                   onClick={() => setMode(m)}
-                  className={`min-h-10 min-w-12 px-3 ${mode === m ? "bg-yellow text-fixed-ink" : "text-white"}`}
+                  className={`min-h-9 min-w-12 rounded-full px-3 ${mode === m ? "bg-yellow text-fixed-ink" : "text-ink"}`}
                 >
                   {m === "3d" && !ready3d ? "3D…" : m.toUpperCase()}
                 </button>
@@ -171,13 +259,13 @@ function MapInner() {
           <div
             role="group"
             aria-label="Floor"
-            className="absolute top-16 right-3 flex flex-col overflow-hidden rounded-control border-2 border-white bg-black font-display text-lg"
+            className="absolute top-16 right-3 flex flex-col overflow-hidden rounded-card border border-line bg-bg text-[15px] font-semibold shadow-sm"
           >
             <button
               aria-pressed={floor === null}
               aria-label="Whole buildings"
               onClick={() => setFloor(null)}
-              className={`h-10 w-10 font-condensed text-[13px] font-bold tracking-[0.04em] uppercase ${floor === null ? "bg-yellow text-fixed-ink" : "text-white"}`}
+              className={`h-10 w-10 text-[12px] font-bold ${floor === null ? "bg-yellow text-fixed-ink" : "text-ink"}`}
             >
               All
             </button>
@@ -187,7 +275,7 @@ function MapInner() {
                 aria-pressed={floor === f}
                 aria-label={f === 0 ? "Ground floor" : `Floor ${f}`}
                 onClick={() => setFloor(f)}
-                className={`size-10 ${floor === f ? "bg-yellow text-fixed-ink" : "text-white"}`}
+                className={`size-10 ${floor === f ? "bg-yellow text-fixed-ink" : "text-ink"}`}
               >
                 {floorShort(f)}
               </button>
@@ -195,43 +283,59 @@ function MapInner() {
           </div>
         )}
         {mode === "3d" && !selected && (
-          <div className="absolute right-3 bottom-12 flex flex-col items-end gap-2">
+          <div
+            className={`absolute flex gap-2 ${showSteps ? "top-16 left-3 flex-col items-start" : "right-3 bottom-12 flex-col items-end"}`}
+          >
             <MapButton label="Whole campus" onClick={() => flyTo(0, 0, 90)}>
               <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
             </MapButton>
             <MapButton label="Me" onClick={() => flyTo(from.x, from.z, 40)}>
               <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
             </MapButton>
-            {next && (
+            {next && !showSteps && (
               <MapButton label="Next stop" onClick={() => flyTo(next.x, next.z, 24)} highlight>
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </MapButton>
             )}
           </div>
         )}
-        <ul
-          aria-label="Key"
-          className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-black/80 px-3 py-2 text-[12px] text-white"
-        >
-          <li className="flex items-center gap-1.5">
-            <i className="inline-block size-2.5 rounded-full bg-[#e52e82]" /> You
-          </li>
-          <li className="flex items-center gap-1.5">
-            <i className="inline-block h-1 w-5 bg-yellow" /> Your route
-          </li>
-          <li className="flex items-center gap-1.5">
-            <i className="grid size-4 place-items-center bg-yellow text-[10px] font-bold text-fixed-ink not-italic">
-              1
-            </i>
-            Your stops
-          </li>
-          <li className="flex items-center gap-1.5">
-            <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view
-          </li>
-          <li>Tap a building for its floors and projects</li>
-        </ul>
+        {showSteps && directions && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10">
+            <RouteSteps
+              steps={directions.views}
+              index={stepIndex}
+              onIndex={goToStep}
+              to={guide!.title}
+              minutes={directions.minutes}
+              onStreetView={walkStops.length ? streetAtStep : undefined}
+            />
+          </div>
+        )}
+        {!showSteps && (
+          <ul
+            aria-label="Key"
+            className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-line bg-bg/90 px-3 py-2 text-[12px] text-ink"
+          >
+            <li className="flex items-center gap-1.5">
+              <i className="inline-block size-2.5 rounded-full bg-[#e52e82]" /> You
+            </li>
+            <li className="flex items-center gap-1.5">
+              <i className="inline-block h-1 w-5 bg-yellow" /> Your route
+            </li>
+            <li className="flex items-center gap-1.5">
+              <i className="grid size-4 place-items-center bg-yellow text-[10px] font-bold text-fixed-ink not-italic">
+                1
+              </i>
+              Your stops
+            </li>
+            <li className="flex items-center gap-1.5">
+              <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view
+            </li>
+            <li>Tap a building for its floors and projects</li>
+          </ul>
+        )}
         {selected && (
-          <div className="absolute bottom-3 left-3 z-10 w-[min(360px,calc(100%-24px))] rounded-card border-2 border-ink bg-bg p-4 shadow-[6px_6px_0_#fbed21]">
+          <div className="absolute bottom-3 left-3 z-10 w-[min(360px,calc(100%-24px))] rounded-card border border-line bg-bg p-4 shadow-[0_8px_30px_#0002]">
             <button
               className="absolute top-1.5 right-1.5 size-10 text-2xl text-muted"
               aria-label="Close"
@@ -239,7 +343,7 @@ function MapInner() {
             >
               ×
             </button>
-            <h3 className="text-[21px] font-semibold uppercase">{selected.name}</h3>
+            <h3 className="text-[24px] font-bold">{selected.name}</h3>
             <p className="text-sm text-muted">
               {inside.length} projects{selected.upperFloors > 0 ? `, ${selected.upperFloors + 1} floors` : ""}
               {selected.hasLift ? ", lift" : ""}
@@ -274,7 +378,7 @@ function MapInner() {
                           openStreet(selected.id, f);
                           setBuilding(null);
                         }}
-                        className={`grid size-10 place-items-center rounded-control border-2 font-display text-base ${has ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line text-muted line-through"}`}
+                        className={`grid size-10 place-items-center rounded-control border text-sm font-semibold ${has ? "border-yellow bg-yellow text-fixed-ink" : "border-line text-muted line-through"}`}
                       >
                         {floorShort(f)}
                       </button>
@@ -303,7 +407,7 @@ function MapInner() {
           </div>
         )}
       </div>
-      <div className="flex flex-none gap-2 border-t-2 border-ink bg-bg p-2.5">
+      <div className="flex flex-none gap-2 border-t border-line bg-bg p-2.5">
         <select
           aria-label="Find a building"
           className={select}
@@ -331,7 +435,7 @@ function MapInner() {
             const fl = floor !== null && pick && floorsWithWalks(walks, pick).includes(floor) ? floor : undefined;
             openStreet(pick, fl);
           }}
-          className="min-h-11 min-w-0 flex-1 rounded-control border-2 border-fixed-ink bg-yellow px-2 font-condensed text-[15px] font-semibold tracking-[0.04em] text-fixed-ink uppercase"
+          className="min-h-11 min-w-0 flex-1 rounded-control bg-blue px-2 text-[14px] font-semibold text-on-blue"
           disabled={walkStops.length === 0}
         >
           Street view
@@ -339,7 +443,7 @@ function MapInner() {
         <button
           aria-pressed={showAll}
           onClick={() => setShowAll((v) => !v)}
-          className={`min-h-11 flex-none rounded-control border-2 border-ink px-2.5 font-condensed text-[15px] font-semibold tracking-[0.04em] uppercase ${showAll ? "bg-ink text-bg" : "text-ink"}`}
+          className={`min-h-11 flex-none rounded-control border px-3 text-[14px] font-semibold ${showAll ? "border-yellow bg-yellow text-fixed-ink" : "border-line bg-panel text-ink"}`}
         >
           All {c.projects.length}
         </button>
@@ -373,7 +477,7 @@ function MapButton({
   return (
     <button
       onClick={onClick}
-      className={`flex min-h-10 items-center gap-1.5 rounded-control border-2 px-2.5 font-condensed text-[14px] font-semibold tracking-[0.04em] uppercase ${highlight ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-white bg-black text-white"}`}
+      className={`flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold shadow-sm ${highlight ? "border-yellow bg-yellow text-fixed-ink" : "border-line bg-bg text-ink"}`}
     >
       <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
         {children}

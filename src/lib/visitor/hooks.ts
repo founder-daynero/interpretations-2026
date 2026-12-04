@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { buildingPoint, door, gatePoint, projectPosition, type Placed } from "@/lib/domain/campus";
-import { clusterWeights, interestScore, pickJourney } from "@/lib/domain/curation";
+import { clusterWeights, interestScore, JOURNEY_LENGTH, pickJourney } from "@/lib/domain/curation";
 import { planRoute, type Plan } from "@/lib/domain/routing";
 import { earnedSpecials, points } from "@/lib/domain/badges";
 import type { CampusEvent, Preferences } from "@/lib/domain/types";
@@ -103,17 +103,28 @@ export function useActions() {
   }, []);
 
   const buildJourney = useCallback(
-    async (prefs: Preferences) => {
+    /**
+     * `count` is the number of stops (the visitor's pace, 7 by default). `first` is a project that must
+     * be in the journey, such as a parent's child's project; the rest are picked around it.
+     */
+    async (prefs: Preferences, opts: { count?: number; first?: string } = {}) => {
       const exposure = await fetchExposure();
       const s = visitorStore.get();
       const seed = s.gate ?? "visitor";
+      const first = opts.first ? c.byId.get(opts.first) : undefined;
+      const count = opts.count ?? JOURNEY_LENGTH;
       const picks = pickJourney(c.projects, prefs, {
         clusters: c.clusters,
         exposure,
         lambda: c.settings.fairnessLambda,
         seed: seed + JSON.stringify(prefs) + Date.now(),
-        exclude: s.collected,
+        exclude: first ? [...s.collected, first.id] : s.collected,
+        count: first ? count - 1 : count,
       });
+      if (first) {
+        picks.ids.unshift(first.id);
+        picks.why[first.id] = { kind: "match", clusters: first.clusters };
+      }
       visitorStore.set((st) => ({
         ...st,
         prefs,

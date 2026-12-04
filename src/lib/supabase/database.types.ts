@@ -2,6 +2,8 @@
  * Row shapes for the tables the app reads. Hand-written to match supabase/migrations; once the
  * Supabase project is linked these can be regenerated with `supabase gen types typescript`.
  */
+import type { RoomPin } from "@/lib/domain/types";
+
 export interface ClusterRow {
   id: string;
   name: string;
@@ -42,6 +44,8 @@ export interface ProjectRow {
   step_free: boolean;
   mascot_url: string | null;
   poster_url: string | null;
+  /** Where the room's door is in the 360° footage; see Project.roomPin. */
+  room_pin: RoomPin | null;
   project_clusters?: { cluster_id: string }[];
 }
 export interface EventRow {

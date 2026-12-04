@@ -21,7 +21,7 @@ export function ProjectList() {
             key={k.id}
             aria-pressed={filter === k.id}
             onClick={() => setFilter(k.id)}
-            className={`min-h-10 rounded-control border-2 font-condensed uppercase tracking-[0.05em] border-blue px-3.5 text-sm font-semibold ${filter === k.id ? "bg-blue text-on-blue" : "text-blue"}`}
+            className={`min-h-10 rounded-control border font-condensed uppercase tracking-[0.05em] border-blue px-3.5 text-sm font-semibold ${filter === k.id ? "bg-blue text-on-blue" : "text-blue"}`}
           >
             {k.name}
           </button>

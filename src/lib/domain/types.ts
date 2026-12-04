@@ -71,6 +71,30 @@ export interface Project {
   mascotUrl?: string | null;
   /** Instagram poster; null until the branding class delivers templates. */
   posterUrl?: string | null;
+  /** Where the room's door is in the 360° footage, pinned from the team dashboard. Null until pinned. */
+  roomPin?: RoomPin | null;
+}
+
+/** A room's door, pinned by standing at it in street view. */
+export interface RoomPin {
+  /** Walk video id, e.g. "ras-2". */
+  walk: string;
+  /** Seconds into that video: the stop nearest the door. */
+  t: number;
+  /** That stop on the campus plan, in plan units. */
+  x: number;
+  z: number;
+  /** The way you faced the door: a plan bearing in radians, atan2(dz, dx). */
+  heading: number;
+  /** Building and floor of that footage. A pin that no longer matches the project's room is ignored. */
+  building: string;
+  floor: number;
+}
+
+/** The project's pin, if it still matches the project's building and floor. */
+export function currentPin(p: Pick<Project, "roomPin" | "buildingId" | "floor">): RoomPin | null {
+  const pin = p.roomPin;
+  return pin && pin.building === p.buildingId && pin.floor === p.floor ? pin : null;
 }
 
 export interface CampusEvent {

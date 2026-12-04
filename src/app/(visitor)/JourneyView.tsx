@@ -42,10 +42,10 @@ function JourneyHere() {
   const next = plan.stops[0];
   const nextId = next?.kind === "project" ? next.project.id : undefined;
   return (
-    <div className="flex flex-none items-center gap-2 border-b-2 border-ink bg-black p-2.5" data-testid="journey-here">
+    <div className="flex flex-none items-center gap-2 border-b border-line bg-bg p-2.5" data-testid="journey-here">
       <Link
         href="/map"
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control border-2 border-white px-3 text-[13px] font-semibold text-white no-underline"
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line px-3 text-[13px] font-semibold text-ink no-underline"
         data-testid="here-chip"
       >
         <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
@@ -53,7 +53,7 @@ function JourneyHere() {
       </Link>
       <Link
         href={nextId ? `/map?to=${nextId}` : "/map"}
-        className="flex min-h-11 flex-none items-center gap-2 rounded-control border-2 border-fixed-ink bg-yellow px-3 font-condensed text-[15px] font-semibold tracking-[0.04em] text-fixed-ink uppercase no-underline"
+        className="flex min-h-11 flex-none items-center gap-2 rounded-full bg-blue px-4 text-[14px] font-semibold text-on-blue no-underline"
         aria-label={
           next ? `See your route to ${c.byId.get(nextId ?? "")?.title ?? "your next stop"} on the map` : "Open the map"
         }
@@ -86,7 +86,7 @@ function JourneyPanel() {
         {next ? <NextCard stop={next} /> : <DoneCard />}
 
         <button
-          className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-card border-2 border-ink px-3 text-left"
+          className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-card border border-line px-3 text-left"
           aria-expanded={listOpen}
           aria-controls="journey-list"
           onClick={() => setListOpen((o) => !o)}
@@ -195,7 +195,7 @@ function NextCard({ stop }: { stop: Stop }) {
   const why = project ? s.why[project.id] : undefined;
 
   return (
-    <div className="rounded-card border-2 border-fixed-ink bg-coral text-fixed-ink" data-testid="next-stop">
+    <div className="rounded-card border border-fixed-ink bg-coral text-fixed-ink" data-testid="next-stop">
       <button
         className="flex w-full items-center gap-3 p-3 text-left"
         aria-expanded={open}
@@ -225,7 +225,7 @@ function NextCard({ stop }: { stop: Stop }) {
         <span className="sr-only">{open ? "Close" : "More"}</span>
         <Chevron open={open} />
       </button>
-      <div id="next-stop-more" hidden={!open} className="border-t-2 border-fixed-ink px-3 pt-2.5 pb-3">
+      <div id="next-stop-more" hidden={!open} className="border-t border-fixed-ink px-3 pt-2.5 pb-3">
         <p className="text-sm">
           {project
             ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, room ${project.room}` : ""}${project.roomConfirmed ? `, ${floorName(project.floor)}` : ""}.`
@@ -295,9 +295,9 @@ function DoneCard() {
   const c = useCatalog();
   const s = useVisitor();
   return (
-    <div className="rounded-card border-2 border-fixed-ink bg-coral p-4 text-fixed-ink">
+    <div className="rounded-card border border-fixed-ink bg-coral p-4 text-fixed-ink">
       <p className="eyebrow">Journey complete</p>
-      <h2 className="my-1 text-[34px]">You saw all seven</h2>
+      <h2 className="my-1 text-[34px]">You saw every stop</h2>
       <p className="text-[15px]">
         Your badge is in the scrapbook. {c.projects.length - s.collected.length} more projects to explore.
       </p>
@@ -311,7 +311,7 @@ function DoneCard() {
 function StopNumber({ n, current }: { n: number; current: boolean }) {
   return (
     <span
-      className={`grid size-8 flex-none place-items-center font-display text-lg ${current ? "bg-yellow text-fixed-ink" : "border-2 border-ink"}`}
+      className={`grid size-8 flex-none place-items-center font-display text-lg ${current ? "bg-yellow text-fixed-ink" : "border border-line"}`}
     >
       {n}
     </span>

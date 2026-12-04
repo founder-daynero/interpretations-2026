@@ -1,0 +1,133 @@
+"use client";
+import { useEffect, useRef } from "react";
+
+export interface StepView {
+  title: string;
+  detail: string;
+  /** "G", "2" or "↕" for a lift, shown as the step's badge. */
+  badge: string;
+}
+
+interface Props {
+  steps: StepView[];
+  index: number;
+  onIndex: (i: number) => void;
+  /** "Lonely Hearts Club, IRL", the place the steps lead to. */
+  to: string;
+  minutes: number;
+  onStreetView?: () => void;
+}
+
+function Progress({ n, index }: { n: number; index: number }) {
+  return (
+    <span className="flex flex-1 gap-1" aria-hidden>
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} className={`h-1 flex-1 rounded-full ${i <= index ? "bg-fixed-ink" : "bg-fixed-ink/15"}`} />
+      ))}
+    </span>
+  );
+}
+
+function Badge({ children, on }: { children: string; on?: boolean }) {
+  return (
+    <span
+      className={`grid size-9 flex-none place-items-center rounded-control font-display text-xl ${on ? "bg-fixed-ink text-yellow" : "border border-line bg-bg text-ink"}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+/**
+ * The route to the next stop as one card per step, swiped sideways with native scroll snapping.
+ * Swiping to a card, or the arrows, moves the map to that step.
+ */
+export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }: Props) {
+  const track = useRef<HTMLOListElement>(null);
+  const settling = useRef(false);
+  // The card mostly in view is the current step.
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries)
+          if (e.isIntersecting && !settling.current) onIndex(Number((e.target as HTMLElement).dataset.i));
+      },
+      { root: el, threshold: 0.6 },
+    );
+    el.querySelectorAll("li").forEach((li) => io.observe(li));
+    return () => io.disconnect();
+  }, [steps, onIndex]);
+  // Scroll to the step when it is picked some other way (the arrows).
+  useEffect(() => {
+    const li = track.current?.children[index] as HTMLElement | undefined;
+    if (!li || !track.current) return;
+    const left = li.offsetLeft - 12;
+    if (Math.abs(track.current.scrollLeft - left) < 4) return;
+    settling.current = true;
+    track.current.scrollTo({
+      left,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+    const t = setTimeout(() => (settling.current = false), 450);
+    return () => clearTimeout(t);
+  }, [index]);
+  return (
+    <section aria-label={`Steps to ${to}`} className="pointer-events-auto" data-testid="route-steps">
+      <div className="mx-3 mb-1.5 flex items-center gap-2 rounded-full bg-yellow px-3 py-1.5 text-[12px] font-semibold text-fixed-ink shadow-sm">
+        <span className="truncate">
+          To {to} · {minutes} min
+        </span>
+        <Progress n={steps.length} index={index} />
+      </div>
+      <ol
+        ref={track}
+        className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-3 pb-1 [scrollbar-width:none]"
+      >
+        {steps.map((s, i) => (
+          <li
+            key={i}
+            data-i={i}
+            className={`flex w-[84%] flex-none snap-start items-start gap-3 rounded-card border bg-bg p-3.5 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
+          >
+            <Badge on={i === index}>{s.badge}</Badge>
+            <span className="min-w-0 flex-1">
+              <span className="eyebrow block text-[11px] text-muted">
+                Step {i + 1} of {steps.length}
+              </span>
+              <b className="block font-condensed text-[20px] leading-tight font-bold">{s.title}</b>
+              <span className="block text-[14px] text-muted">{s.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="flex gap-2 px-3 pt-1">
+        <button
+          className="min-h-11 rounded-control border border-line bg-bg px-3 text-[14px] font-semibold disabled:opacity-40"
+          onClick={() => onIndex(index - 1)}
+          disabled={index === 0}
+          aria-label="Previous step"
+        >
+          ←
+        </button>
+        <button
+          className="min-h-11 rounded-control border border-line bg-bg px-3 text-[14px] font-semibold disabled:opacity-40"
+          onClick={() => onIndex(index + 1)}
+          disabled={index === steps.length - 1}
+          aria-label="Next step"
+        >
+          →
+        </button>
+        {onStreetView && (
+          <button
+            className="ml-auto min-h-11 rounded-control bg-blue px-3.5 text-[14px] font-semibold text-on-blue"
+            onClick={onStreetView}
+          >
+            See this step
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

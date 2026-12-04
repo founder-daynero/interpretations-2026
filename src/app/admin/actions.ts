@@ -10,7 +10,9 @@ import { getStaff, type Staff } from "@/lib/admin/auth";
 import { CATALOG_TAG } from "@/lib/catalog";
 import { floorFromRoom } from "@/lib/domain/campus";
 import { parseClipLines } from "@/lib/domain/clips";
-import { CLUSTER_IDS } from "@/lib/domain/types";
+import { CLUSTER_IDS, type RoomPin } from "@/lib/domain/types";
+import { showsBuilding } from "@/lib/streetview/walks";
+import { WALK_DATA } from "@/lib/streetview/walks.data";
 import { supabaseServer } from "@/lib/supabase/server";
 import { sendPendingPostcards } from "@/lib/postcard/send";
 
@@ -230,4 +232,37 @@ export async function sendPostcardsNow(f: FormData) {
     path,
     `Sent ${r.sent} postcard${r.sent === 1 ? "" : "s"}. ${r.waiting} waiting for a first badge, ${r.duplicates} duplicate address${r.duplicates === 1 ? "" : "es"} skipped.`,
   );
+}
+
+/**
+ * Pin (or, with null, unpin) a project's room at a stop in the 360° footage. Called from the "Pin
+ * rooms" page's street view, so it returns a message instead of redirecting.
+ */
+export async function pinRoom(n: number, pin: RoomPin | null): Promise<{ ok: boolean; msg: string }> {
+  const staff = await getStaff();
+  if (!staff) return { ok: false, msg: "Sign in again to pin rooms." };
+  if (staff.role === "team" && n !== staff.projectN) return { ok: false, msg: "You can only pin your own project." };
+  if (pin) {
+    const p = pin;
+    const walk = WALK_DATA.find((w) => w.id === p.walk);
+    const nums = [pin.t, pin.x, pin.z, pin.heading, pin.floor];
+    if (!walk || !nums.every(Number.isFinite) || !showsBuilding(walk, p.building))
+      return { ok: false, msg: "That spot isn't in this building's footage. Walk to its floor and try again." };
+    pin = {
+      walk: walk.id,
+      t: pin.t,
+      x: pin.x,
+      z: pin.z,
+      heading: pin.heading,
+      building: p.building,
+      floor: Math.min(5, Math.max(0, Math.round(pin.floor))),
+    };
+  }
+  if (staff.demo) return { ok: true, msg: "Demo mode: shown here, but not saved. Connect Supabase to save pins." };
+  const db = await supabaseServer();
+  if (!db) return { ok: false, msg: "Database unavailable." };
+  const { error } = await db.from("projects").update({ room_pin: pin }).eq("n", n);
+  if (error) return { ok: false, msg: `Not saved: ${error.message}` };
+  updateTag(CATALOG_TAG);
+  return { ok: true, msg: pin ? "Pinned. Visitors are guided to this door within a minute." : "Pin removed." };
 }
