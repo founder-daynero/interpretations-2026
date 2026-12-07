@@ -654,10 +654,6 @@ export default function CampusScene(props: CampusSceneProps) {
             className="flex items-center gap-1.5 rounded-full border-2 border-fixed-ink bg-[#3bc0ce] px-2.5 py-1 font-condensed text-[13px] font-bold tracking-[0.04em] whitespace-nowrap text-fixed-ink uppercase"
             data-testid="courtyard-street-view"
           >
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-            </svg>
             Courtyard street view
           </button>
         </Html>

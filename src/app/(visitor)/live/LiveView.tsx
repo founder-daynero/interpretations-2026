@@ -8,16 +8,6 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { eventStartMinutes, useShowClock } from "@/lib/visitor/clock";
 import { useActions, useDayEvents, useVisitor } from "@/lib/visitor/hooks";
 
-const pin = (
-  <svg viewBox="0 0 24 24" className="size-4 flex-none" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden>
-    <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-  </svg>
-);
-const arrow = (
-  <svg viewBox="0 0 24 24" className="size-5 flex-none" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-    <path d="M4 12h16M14 6l6 6-6 6" />
-  </svg>
-);
 const btn =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 text-[15px] font-semibold no-underline disabled:opacity-40";
 
@@ -103,7 +93,7 @@ export function LiveView() {
               {s.attending.includes(hero.id) ? "In my plan ✓" : "Add to my plan"}
             </button>
             <Link className={`${btn} border-fixed-ink bg-fixed-ink text-yellow`} href={`/map?b=${hero.buildingId}`}>
-              Show on map {arrow}
+              Show on map
             </Link>
           </div>
         </section>
@@ -134,7 +124,6 @@ export function LiveView() {
                   {e.cancelled ? " (cancelled)" : ""}
                 </h3>
                 <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted">
-                  {pin}
                   {c.buildingName(e.buildingId)}, {e.room}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -148,7 +137,7 @@ export function LiveView() {
                   </button>
                   {!past && !e.cancelled && (
                     <Link className={`${btn} min-h-10 border-line text-ink`} href={`/map?b=${e.buildingId}`}>
-                      Show on map {arrow}
+                      Show on map
                     </Link>
                   )}
                   {on && !past && !e.cancelled && (

@@ -331,16 +331,10 @@ function MapInner() {
           <div
             className={`absolute flex gap-2 ${showSteps ? "top-16 left-3 flex-col items-start" : "right-3 bottom-12 flex-col items-end"}`}
           >
-            <MapButton label="Whole campus" onClick={() => flyTo(0, 0, 90)}>
-              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-            </MapButton>
-            <MapButton label="Me" onClick={() => flyTo(from.x, from.z, 40)}>
-              <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-            </MapButton>
+            <MapButton label="Whole campus" onClick={() => flyTo(0, 0, 90)} />
+            <MapButton label="Where I am" onClick={() => flyTo(from.x, from.z, 40)} />
             {next && !showSteps && (
-              <MapButton label="Next stop" onClick={() => flyTo(next.x, next.z, 24)} highlight>
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </MapButton>
+              <MapButton label="Next stop" onClick={() => flyTo(next.x, next.z, 24)} highlight />
             )}
           </div>
         )}
@@ -508,21 +502,16 @@ function MapButton({
   label,
   onClick,
   highlight,
-  children,
 }: {
   label: string;
   onClick: () => void;
   highlight?: boolean;
-  children: React.ReactNode;
 }) {
   return (
     <button
       onClick={onClick}
       className={`flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold shadow-sm ${highlight ? "border-yellow bg-yellow text-fixed-ink" : "border-line bg-bg text-ink"}`}
     >
-      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-        {children}
-      </svg>
       {label}
     </button>
   );

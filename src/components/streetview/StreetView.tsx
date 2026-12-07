@@ -802,7 +802,7 @@ export default function StreetView({
               disabled={moving || fade}
               className="min-h-11 border-2 border-white px-3 font-condensed text-[15px] font-semibold tracking-[0.04em] uppercase disabled:opacity-40"
             >
-              {l.kind === "back" ? "← Back" : "Forward →"}
+              {l.kind === "back" ? "Back" : "Forward"}
             </button>
           ))}
         {!tool && (

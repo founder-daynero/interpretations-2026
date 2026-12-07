@@ -129,17 +129,15 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
           className="min-h-11 rounded-control border border-line bg-bg px-3 text-[14px] font-semibold disabled:opacity-40"
           onClick={() => onIndex(index - 1)}
           disabled={index === 0}
-          aria-label="Previous step"
         >
-          ←
+          Back
         </button>
         <button
           className="min-h-11 rounded-control border border-line bg-bg px-3 text-[14px] font-semibold disabled:opacity-40"
           onClick={() => onIndex(index + 1)}
           disabled={index === steps.length - 1}
-          aria-label="Next step"
         >
-          →
+          Next
         </button>
         {canSpeak && (
           <button

@@ -197,7 +197,6 @@ function NextCard({ stop }: { stop: Stop }) {
           </span>
         </span>
         <span className="text-sm font-semibold whitespace-nowrap underline">{open ? "Less" : "Details"}</span>
-        <Chevron open={open} />
       </button>
       <div id="next-stop-more" hidden={!open} className="border-t border-fixed-ink px-3 pt-2.5 pb-3">
         <p className="text-sm">
@@ -337,17 +336,3 @@ function StopNumber({ n, current }: { n: number; current: boolean }) {
   );
 }
 
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={`size-6 flex-none transition-transform ${open ? "rotate-180" : ""}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.5}
-      aria-hidden
-    >
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
