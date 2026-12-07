@@ -50,7 +50,8 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   await settled(page);
   // Retry until the page has hydrated and the pick opens the building's panel.
   await expect(async () => {
-    await page.getByRole("combobox").filter({ hasText: "Find a building" }).selectOption("RAS");
+    await page.getByTestId("find-box").fill("RAS");
+    await page.getByRole("option", { name: "RAS", exact: true }).click();
     await expect(page.getByTestId("floor-chips")).toBeVisible({ timeout: 1000 });
   }).toPass();
   // Every floor is listed; the ones with no footage are there but can't be picked.
@@ -67,7 +68,10 @@ test("street view opens in the building and floor you picked", async ({ page }) 
 
 test("the map shows where you are, following your last badge", async ({ page }) => {
   await page.goto("/map");
-  await expect(page.getByTestId("here-status")).toContainText("You are here:");
+  // Nothing scanned or picked yet, so the pill asks instead of guessing; tapping it offers gates and buildings.
+  await expect(page.getByTestId("here-status")).toContainText("Where are you?");
+  await page.getByTestId("here-status").click();
+  await expect(page.getByTestId("here-picker")).toBeVisible();
   await page.goto("/t/demo-12");
   await expect(page.getByTestId("badge-result")).toHaveAttribute("data-status", "collected");
   await page.goto("/map");

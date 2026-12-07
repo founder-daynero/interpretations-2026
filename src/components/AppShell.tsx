@@ -59,6 +59,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const fullBleed = path === "/" || path === "/map";
   // The bottom bar's own screens have nothing to go back to, so they show no back arrow.
   const topLevel = TABS.some((t) => t.href === path || `${t.href}/` === path);
+  const isOn = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const active = TABS.findIndex((t) => isOn(t.href));
   return (
     <>
       <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-3 border-b border-line bg-bg px-[max(4.5vw,16px)] md:gap-4">
@@ -73,16 +75,26 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav
           aria-label="Sections"
-          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 grid w-[560px] max-w-[calc(100%-16px)] -translate-x-1/2 grid-cols-5 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
+          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 isolate z-30 grid w-[560px] max-w-[calc(100%-16px)] -translate-x-1/2 grid-cols-5 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
         >
+          {/* TRIZ 29 (fluidity): one yellow pill flows between tabs instead of jumping, so the eye follows
+              where you went. Phones only: on wider screens the tabs differ in width and sit in the header. */}
+          {active >= 0 && (
+            <span
+              aria-hidden
+              data-testid="tab-pill"
+              className="pointer-events-none absolute top-[5px] bottom-[5px] left-[5px] w-[calc((100%-10px)/5)] rounded-full bg-yellow transition-transform duration-300 ease-[cubic-bezier(.3,1.4,.5,1)] md:hidden"
+              style={{ transform: `translateX(${active * 100}%)` }}
+            />
+          )}
           {TABS.map((t) => {
-            const on = t.href === "/" ? path === "/" : path.startsWith(t.href);
+            const on = isOn(t.href);
             return (
               <Link
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-semibold whitespace-nowrap no-underline md:min-h-11 md:flex-row md:gap-2 md:px-4 md:text-[14px] ${on ? "bg-yellow text-fixed-ink" : ""}`}
+                className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-semibold whitespace-nowrap no-underline transition-colors duration-300 md:min-h-11 md:flex-row md:gap-2 md:px-4 md:text-[14px] ${on ? "text-fixed-ink md:bg-yellow" : ""}`}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -104,10 +116,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink"
           aria-label={`${hydrated ? points : 0} points. Save your badges`}
         >
-          <span aria-hidden>★ {hydrated ? points : 0}</span>
-          <span className="ml-1.5" aria-hidden>
-            Save
-          </span>
+          {/* TRIZ 22 (blessing in disguise): "★ 0" read as a broken score. Before the first badge it says
+              what the button is for; after, the count becomes the reason to save. */}
+          {hydrated && points > 0 ? (
+            <>
+              <span aria-hidden>★ {points}</span>
+              <span className="ml-1.5" aria-hidden>
+                Save
+              </span>
+            </>
+          ) : (
+            <span aria-hidden>Save badges</span>
+          )}
         </Link>
       </header>
       <VisitorSync />

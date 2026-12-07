@@ -69,9 +69,11 @@ export function Onboarding() {
   const setPersona = (id: PersonaId | null) => visitorStore.set((st) => ({ ...st, persona: id }));
 
   /** Builds the journey and opens the 3D map, on the given project if there is one. */
-  const go = async (p: Preferences, opts: { count?: number; first?: string } = {}) => {
+  const go = async (p: Preferences, opts: { count?: number; first?: string; skipped?: boolean } = {}) => {
     setBusy(true);
-    if (!visitorStore.get().gate && gates[0]) setGate(gates[0].id, false);
+    // Skipping leaves the gate unset on purpose: the map then asks "Where are you?" in one tap instead
+    // of quietly starting the route from a gate the visitor may not have used.
+    if (!opts.skipped && !visitorStore.get().gate && gates[0]) setGate(gates[0].id, false);
     await buildJourney(p, opts);
     router.push(opts.first ? `/map?to=${opts.first}` : "/map");
   };
@@ -186,7 +188,7 @@ export function Onboarding() {
             Get started
           </button>
           {!s.onboarded && (
-            <button className={`${onBlueBtn} border-white text-white`} onClick={() => void go({})}>
+            <button className={`${onBlueBtn} border-white text-white`} onClick={() => void go({}, { skipped: true })}>
               Skip the questions
             </button>
           )}

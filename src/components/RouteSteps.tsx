@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface StepView {
   title: string;
@@ -45,6 +45,28 @@ function Badge({ children, on }: { children: string; on?: boolean }) {
 export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }: Props) {
   const track = useRef<HTMLOListElement>(null);
   const settling = useRef(false);
+  // TRIZ 28 (mechanics substitution): directions by ear and by touch, so nobody has to read small
+  // text while walking. "Read aloud" speaks each step as it comes up; every new step buzzes once.
+  const [speaking, setSpeaking] = useState(false);
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    navigator.vibrate?.(35);
+  }, [index]);
+  useEffect(() => {
+    if (!speaking || !canSpeak) return;
+    const s = steps[index];
+    if (!s) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(`Step ${index + 1} of ${steps.length}. ${s.title}. ${s.detail}`);
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  }, [speaking, index, steps, canSpeak]);
+  useEffect(() => () => void (canSpeak && speechSynthesis.cancel()), [canSpeak]);
   // The card mostly in view is the current step.
   useEffect(() => {
     const el = track.current;
@@ -119,9 +141,22 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
         >
           →
         </button>
+        {canSpeak && (
+          <button
+            className={`min-h-11 rounded-control border px-3 text-[14px] font-semibold ${speaking ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line bg-bg"}`}
+            aria-pressed={speaking}
+            onClick={() => {
+              if (speaking) speechSynthesis.cancel();
+              setSpeaking((v) => !v);
+            }}
+            data-testid="read-aloud"
+          >
+            {speaking ? "Stop reading" : "Read aloud"}
+          </button>
+        )}
         {onStreetView && (
           <button
-            className="ml-auto min-h-11 rounded-control bg-blue px-3.5 text-[14px] font-semibold text-on-blue"
+            className="ml-auto min-h-11 rounded-control bg-[#3bc0ce] px-3.5 text-[14px] font-semibold text-fixed-ink"
             onClick={onStreetView}
           >
             See this step

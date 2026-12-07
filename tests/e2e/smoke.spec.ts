@@ -33,7 +33,8 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
   await page.getByRole("link", { name: "My plan" }).click();
   await expect(page.getByTestId("next-stop")).toBeVisible();
   await expect(page.getByTestId("journey-here")).toBeVisible();
-  await expect(page.getByRole("link", { name: /on the map/ })).toBeVisible();
+  // "You are at …" is a link that opens the map's "Where are you?" picker.
+  await expect(page.getByTestId("here-chip")).toHaveAttribute("href", "/map?here=1");
   // The whole journey shows without a tap, and can still be folded away.
   const timeline = page.getByTestId("timeline");
   await expect(timeline.getByRole("listitem")).toHaveCount(7);
@@ -201,9 +202,11 @@ test("the postcard preview renders in demo mode", async ({ page, request }) => {
 });
 
 test("a first-time visitor can skip every question and still get a plan", async ({ page }) => {
-  await page.goto("/g/rooh");
+  await page.goto("/start");
   await page.getByRole("button", { name: "Skip the questions" }).click();
   await expect(page).toHaveURL(/\/map$/);
+  // No gate scanned and none picked, so the map asks where they are rather than guessing a gate.
+  await expect(page.getByTestId("here-status")).toContainText("Where are you?");
   await page.getByRole("link", { name: "My plan", exact: true }).click();
   await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(7);
 });

@@ -37,31 +37,17 @@ export function JourneyView() {
  * second copy of it: this is your list of stops, and "Show on map" shows the route there.
  */
 function JourneyHere() {
-  const c = useCatalog();
-  const { plan, from } = usePlan();
-  const next = plan.stops[0];
-  const nextId = next?.kind === "project" ? next.project.id : undefined;
+  const { from } = usePlan();
   return (
     <div className="flex flex-none items-center gap-2 border-b border-line bg-bg p-2.5" data-testid="journey-here">
       <Link
-        href="/map"
+        href="/map?here=1"
         className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line px-3 text-[13px] font-semibold text-ink no-underline"
         data-testid="here-chip"
       >
         <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
         <span className="truncate">You are {from.label}</span>
-      </Link>
-      <Link
-        href={nextId ? `/map?to=${nextId}` : "/map"}
-        className="flex min-h-11 flex-none items-center gap-2 rounded-full bg-blue px-4 text-[14px] font-semibold text-on-blue no-underline"
-        aria-label={
-          next ? `See your route to ${c.byId.get(nextId ?? "")?.title ?? "your next stop"} on the map` : "Open the map"
-        }
-      >
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-          <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" />
-        </svg>
-        Show on map
+        <span className="ml-auto flex-none underline">Change</span>
       </Link>
     </div>
   );
@@ -109,7 +95,12 @@ function JourneyPanel() {
               {n}
             </p>
           ))}
-          <ol data-testid="timeline">
+          {/* TRIZ 17 (another dimension): the list is drawn as the path it is, a yellow line through
+              every stop, the same yellow as the route on the map. */}
+          <ol
+            data-testid="timeline"
+            className="relative before:absolute before:top-6 before:bottom-6 before:left-[14px] before:w-1 before:bg-yellow"
+          >
             {plan.stops.map((st, i) => (
               <li key={st.kind === "project" ? st.project.id : st.event.id} className="border-b border-line">
                 {st.kind === "project" ? (
@@ -148,7 +139,7 @@ function JourneyPanel() {
             {seen.map((p) => (
               <li key={p.id} className="border-b border-line opacity-55">
                 <Link href={`/projects/${p.n}`} className="flex items-center gap-3 py-2.5 text-ink no-underline">
-                  <span className="grid size-8 flex-none place-items-center text-lg" aria-label="Seen">
+                  <span className="relative grid size-8 flex-none place-items-center bg-bg text-lg" aria-label="Seen">
                     ✓
                   </span>
                   <Mascot project={p} size={40} className="flex-none" />
@@ -311,7 +302,7 @@ function DoneCard() {
 function StopNumber({ n, current }: { n: number; current: boolean }) {
   return (
     <span
-      className={`grid size-8 flex-none place-items-center font-display text-lg ${current ? "bg-yellow text-fixed-ink" : "border border-line"}`}
+      className={`relative grid size-8 flex-none place-items-center font-display text-lg ${current ? "bg-yellow text-fixed-ink ring-2 ring-fixed-ink" : "border border-line bg-bg"}`}
     >
       {n}
     </span>

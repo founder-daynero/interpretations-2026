@@ -47,7 +47,10 @@ function MapInner() {
   const router = useRouter();
   const params = useSearchParams();
   const { plan, from } = usePlan();
-  const { setHere } = useActions();
+  const { setHere, setGate } = useActions();
+  // The "You are here" pill doubles as the way to change it (TRIZ 6), and opens by itself to ask when
+  // the site is only guessing where you are (TRIZ 22).
+  const [askHere, setAskHere] = useState(() => params.get("here") === "1");
   const { stops, legs } = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
   const hasWebgl = useWebgl();
   const [modeChoice, setMode] = useState<"3d" | "2d" | null>(null);
@@ -181,8 +184,6 @@ function MapInner() {
   const guidingNext = guide && next?.kind === "project" && next.id === guide.id;
   const shownLegs = directions ? [directions.path, ...(guidingNext ? legs.slice(1) : legs)] : legs;
 
-  const select = "min-h-11 min-w-0 flex-1 rounded-control border border-line bg-bg px-2 text-[14px] text-ink";
-
   return (
     <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col">
       <h1 className="sr-only">Campus map</h1>
@@ -222,20 +223,76 @@ function MapInner() {
           </div>
         ) : null}
         <div className="absolute inset-x-3 top-3 flex items-start gap-2">
-          <p
-            className="mr-auto flex min-h-10 min-w-0 items-center gap-2 rounded-full border border-line bg-bg px-3 text-[13px] text-ink shadow-sm"
-            data-testid="here-status"
-          >
-            <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
-            <span className="truncate">
-              <strong>You are here:</strong> {from.label}
-            </span>
-            {from.source === "chosen" && (
-              <button className="flex-none font-semibold underline" onClick={() => setHere(null)}>
-                Undo
-              </button>
+          <div className="relative mr-auto min-w-0">
+            <button
+              className={`flex min-h-10 max-w-full min-w-0 items-center gap-2 rounded-full border px-3 text-left text-[13px] shadow-sm ${from.source === "unknown" ? "border-[#e52e82] bg-[#e52e82] text-white" : "border-line bg-bg text-ink"}`}
+              data-testid="here-status"
+              aria-expanded={askHere}
+              onClick={() => setAskHere((o) => !o)}
+            >
+              <span
+                className={`inline-block size-3 flex-none rounded-full ${from.source === "unknown" ? "bg-white" : "bg-[#e52e82]"}`}
+                aria-hidden
+              />
+              <span className="truncate">
+                {from.source === "unknown" ? (
+                  <>
+                    <strong>Where are you?</strong> Tap to tell us
+                  </>
+                ) : (
+                  <>
+                    <strong>You are here:</strong> {from.label}
+                  </>
+                )}
+              </span>
+              <span className="flex-none font-semibold underline">{from.source === "unknown" ? "" : "Change"}</span>
+            </button>
+            {askHere && (
+              <div
+                className="absolute top-12 left-0 z-20 w-[min(340px,calc(100vw-24px))] rounded-card border border-line bg-bg p-3 text-ink shadow-[0_8px_30px_#0003]"
+                data-testid="here-picker"
+              >
+                <p className="font-condensed text-[18px] font-bold">Where are you right now?</p>
+                <p className="text-[13px] text-muted">Your route starts from here. Scanning any QR sign sets it too.</p>
+                {c.gates.some((g) => g.active) && (
+                  <>
+                    <p className="eyebrow mt-2.5 text-[11px] text-muted">At a gate</p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {c.gates
+                        .filter((g) => g.active)
+                        .map((g) => (
+                          <button
+                            key={g.id}
+                            className="min-h-10 rounded-control border border-line px-3 text-[14px] font-semibold"
+                            onClick={() => {
+                              setGate(g.id, false);
+                              setAskHere(false);
+                            }}
+                          >
+                            {g.name}
+                          </button>
+                        ))}
+                    </div>
+                  </>
+                )}
+                <p className="eyebrow mt-2.5 text-[11px] text-muted">Inside a building</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {c.buildings.map((b) => (
+                    <button
+                      key={b.id}
+                      className={`min-h-10 rounded-control border px-3 text-[14px] font-semibold ${from.source === "chosen" && from.buildingId === b.id ? "border-[#e52e82] bg-[#e52e82] text-white" : "border-line"}`}
+                      onClick={() => {
+                        setHere(b.id);
+                        setAskHere(false);
+                      }}
+                    >
+                      {b.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
-          </p>
+          </div>
           {hasWebgl && (
             <div
               role="group"
@@ -255,7 +312,9 @@ function MapInner() {
             </div>
           )}
         </div>
-        {mode === "3d" && (
+        {/* TRIZ 7 (nested doll): the floor rail lives inside a building or a route, where floors mean
+            something, not over the whole campus where it did nothing. */}
+        {mode === "3d" && (selected || showSteps || floor !== null) && (
           <div
             role="group"
             aria-label="Floor"
@@ -408,24 +467,20 @@ function MapInner() {
         )}
       </div>
       <div className="flex flex-none gap-2 border-t border-line bg-bg p-2.5">
-        <select
-          aria-label="Find a building"
-          className={select}
-          value=""
-          onChange={(e) => {
-            const b = c.buildings.find((x) => x.id === e.target.value);
+        <FindBox
+          onProject={(id) => {
+            setBuilding(null);
+            setGuideTo(undefined);
+            router.replace(`/map?to=${id}`);
+            setFocus(null);
+          }}
+          onBuilding={(id) => {
+            const b = c.buildings.find((x) => x.id === id);
             if (!b) return;
             if (mode === "3d") flyTo(b.x, b.z, 30);
             setBuilding(b.id);
           }}
-        >
-          <option value="">Find a building</option>
-          {c.buildings.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
+        />
         <button
           onClick={() => {
             // Where you picked: the building you selected (on the floor you picked), else the building
@@ -435,7 +490,7 @@ function MapInner() {
             const fl = floor !== null && pick && floorsWithWalks(walks, pick).includes(floor) ? floor : undefined;
             openStreet(pick, fl);
           }}
-          className="min-h-11 min-w-0 flex-1 rounded-control bg-blue px-2 text-[14px] font-semibold text-on-blue"
+          className="min-h-11 min-w-0 flex-1 rounded-control bg-[#3bc0ce] px-2 text-[14px] font-semibold text-fixed-ink"
           disabled={walkStops.length === 0}
         >
           Street view
@@ -484,5 +539,82 @@ function MapButton({
       </svg>
       {label}
     </button>
+  );
+}
+
+/**
+ * One box finds a project (by name or number) or a building (TRIZ 6, universality): it replaces the
+ * building drop-down, which couldn't find a project at all.
+ */
+function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; onBuilding: (id: string) => void }) {
+  const c = useCatalog();
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const term = q.trim().toLowerCase();
+  const buildings = c.buildings.filter((b) => !term || b.name.toLowerCase().includes(term));
+  const projects = term
+    ? c.projects.filter((p) => p.title.toLowerCase().includes(term) || String(p.n) === term).slice(0, 6)
+    : [];
+  const pick = (fn: () => void) => {
+    fn();
+    setQ("");
+    setOpen(false);
+  };
+  return (
+    <div className="relative min-w-0 flex-[1.4]">
+      <input
+        type="search"
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        placeholder="Find a project or building"
+        aria-label="Find a project or building"
+        className="min-h-11 w-full min-w-0 rounded-control border border-line bg-bg px-3 text-[14px] text-ink"
+        data-testid="find-box"
+      />
+      {open && (projects.length > 0 || buildings.length > 0) && (
+        <ul
+          role="listbox"
+          className="absolute bottom-full left-0 z-30 mb-1.5 max-h-72 w-[min(340px,calc(100vw-20px))] overflow-auto rounded-card border border-line bg-bg py-1 text-ink shadow-[0_8px_30px_#0003]"
+        >
+          {projects.map((p) => (
+            <li key={p.id}>
+              <button
+                role="option"
+                aria-selected={false}
+                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-[14px]"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(() => onProject(p.id))}
+              >
+                <span className="grid size-6 flex-none place-items-center bg-yellow text-[11px] font-bold text-fixed-ink">
+                  {p.n}
+                </span>
+                <span className="min-w-0 truncate">
+                  {p.title} <span className="text-muted">· {c.buildingName(p.buildingId)}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+          {buildings.length > 0 && <li className="eyebrow px-3 pt-2 text-[11px] text-muted">Buildings</li>}
+          {buildings.map((b) => (
+            <li key={b.id}>
+              <button
+                role="option"
+                aria-selected={false}
+                className="flex min-h-11 w-full items-center px-3 text-left text-[14px] font-semibold"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(() => onBuilding(b.id))}
+              >
+                {b.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
