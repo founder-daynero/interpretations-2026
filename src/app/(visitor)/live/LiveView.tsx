@@ -100,10 +100,10 @@ export function LiveView() {
               aria-pressed={s.attending.includes(hero.id)}
               onClick={() => attend(hero)}
             >
-              {s.attending.includes(hero.id) ? "Attending" : "Attend"}
+              {s.attending.includes(hero.id) ? "In my plan ✓" : "Add to my plan"}
             </button>
             <Link className={`${btn} border-fixed-ink bg-fixed-ink text-yellow`} href={`/map?b=${hero.buildingId}`}>
-              Take me there {arrow}
+              Show on map {arrow}
             </Link>
           </div>
         </section>
@@ -144,11 +144,11 @@ export function LiveView() {
                     aria-pressed={on}
                     onClick={() => attend(e)}
                   >
-                    {e.cancelled ? "Cancelled" : past ? "Finished" : on ? "Attending" : "Attend"}
+                    {e.cancelled ? "Cancelled" : past ? "Finished" : on ? "In my plan ✓" : "Add to my plan"}
                   </button>
                   {!past && !e.cancelled && (
                     <Link className={`${btn} min-h-10 border-line text-ink`} href={`/map?b=${e.buildingId}`}>
-                      Navigate {arrow}
+                      Show on map {arrow}
                     </Link>
                   )}
                   {on && !past && !e.cancelled && (

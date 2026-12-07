@@ -51,10 +51,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { points } = useProgress();
   // The journey and map tabs are full-screen maps, so they drop the page padding and footer.
   const fullBleed = path === "/" || path === "/map";
+  // The bottom bar's own screens have nothing to go back to, so they show no back arrow.
+  const topLevel = TABS.some((t) => t.href === path || `${t.href}/` === path);
   return (
     <>
       <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-3 border-b border-line bg-bg px-[max(4.5vw,16px)] md:gap-4">
-        <BackButton onClick={back} className="size-10 md:size-11" />
+        {!topLevel && <BackButton onClick={back} className="size-10 md:size-11" />}
         <Link
           href="/"
           className="mr-auto flex items-center gap-3 text-ink no-underline"
@@ -96,7 +98,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink"
           aria-label={`${hydrated ? points : 0} points. Save your badges`}
         >
-          {hydrated ? points : 0} pts
+          <span aria-hidden>★ {hydrated ? points : 0}</span>
+          <span className="ml-1.5" aria-hidden>
+            Save
+          </span>
         </Link>
       </header>
       <VisitorSync />

@@ -70,7 +70,7 @@ function MapInner() {
   // ?to=p12 focuses a project, e.g. from "Walk me there".
   const to = params.get("to");
   const target = to ? c.byId.get(to) : undefined;
-  // ?b=<building> opens a building, e.g. "Take me there" on a live event.
+  // ?b=<building> opens a building, e.g. "Show on map" on a live event.
   const b = params.get("b");
   const initial = useMemo(() => {
     if (target) {

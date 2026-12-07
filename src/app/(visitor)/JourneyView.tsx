@@ -11,8 +11,8 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
 
 /**
- * The home screen: where you are and a way to the map, the next stop as one card (tap to open, tap
- * again or the × to close), and the rest of the journey folded away in an accordion below it.
+ * The home screen: where you are and a way to the map, the next stop as one card with its actions
+ * always showing (tap it for the details), and the rest of the journey listed below it.
  */
 export function JourneyView() {
   const s = useVisitor();
@@ -34,7 +34,7 @@ export function JourneyView() {
 
 /**
  * Where you are, and the way to the map. The map lives in one place, the Map tab, so Journey doesn't show a
- * second copy of it: this is your list of stops, and "See it on the map" shows the route there.
+ * second copy of it: this is your list of stops, and "Show on map" shows the route there.
  */
 function JourneyHere() {
   const c = useCatalog();
@@ -61,7 +61,7 @@ function JourneyHere() {
         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
           <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" />
         </svg>
-        See it on the map
+        Show on map
       </Link>
     </div>
   );
@@ -72,7 +72,7 @@ function JourneyPanel() {
   const s = useVisitor();
   const { plan } = usePlan();
   const { visitedPicks } = useProgress();
-  const [listOpen, setListOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(true);
   const next = plan.stops[0];
   const seen = s.picks
     .filter((id) => s.collected.includes(id))
@@ -159,14 +159,14 @@ function JourneyPanel() {
               </li>
             ))}
           </ol>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-10 flex-1">
-              Change interests
-            </ButtonLink>
-            <ButtonLink variant="ghost" href="/projects" className="min-h-10 flex-1">
-              All {c.projects.length} projects
-            </ButtonLink>
-          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-11 flex-1">
+            Change my interests
+          </ButtonLink>
+          <ButtonLink variant="ghost" href="/projects" className="min-h-11 flex-1">
+            See all {c.projects.length} projects
+          </ButtonLink>
         </div>
       </div>
     </section>
@@ -222,7 +222,7 @@ function NextCard({ stop }: { stop: Stop }) {
             {project ? project.oneLiner : stop.kind === "event" ? stop.event.description : ""}
           </span>
         </span>
-        <span className="sr-only">{open ? "Close" : "More"}</span>
+        <span className="text-sm font-semibold whitespace-nowrap underline">{open ? "Less" : "Details"}</span>
         <Chevron open={open} />
       </button>
       <div id="next-stop-more" hidden={!open} className="border-t border-fixed-ink px-3 pt-2.5 pb-3">
@@ -255,7 +255,9 @@ function NextCard({ stop }: { stop: Stop }) {
         {project && c.zones.some((z) => z.buildingId === project.buildingId) && (
           <p className="mt-2 text-sm">Tricky to find. The map has a street view that walks you there.</p>
         )}
-        <div className="mt-3 grid grid-cols-2 gap-2">
+      </div>
+      <div className="px-3 pb-3">
+        <div className="grid grid-cols-2 gap-2">
           <ButtonLink variant="dark" className="min-h-10 px-2" href={project ? `/map?to=${project.id}` : "/map"}>
             Show on map
           </ButtonLink>

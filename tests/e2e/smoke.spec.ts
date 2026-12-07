@@ -34,18 +34,21 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
   await expect(page.getByTestId("next-stop")).toBeVisible();
   await expect(page.getByTestId("journey-here")).toBeVisible();
   await expect(page.getByRole("link", { name: /on the map/ })).toBeVisible();
-  // The rest of the journey folds away until asked for.
+  // The whole journey shows without a tap, and can still be folded away.
   const timeline = page.getByTestId("timeline");
-  await expect(timeline).toBeHidden();
-  await page.getByRole("button", { name: /Your full journey/ }).click();
   await expect(timeline.getByRole("listitem")).toHaveCount(7);
+  await page.getByRole("button", { name: /Your full journey/ }).click();
+  await expect(timeline).toBeHidden();
+  await expect(page.getByRole("link", { name: "See all 35 projects" })).toBeVisible();
 
-  // The next-stop card opens and closes.
+  // The next stop's actions always show; only its details open and close.
   const card = page.getByTestId("next-stop");
-  await card.getByRole("button", { expanded: false }).click();
   await expect(card.getByRole("link", { name: "Show on map" })).toBeVisible();
+  await expect(card.getByRole("link", { name: "About it" })).toBeVisible();
+  await card.getByRole("button", { expanded: false }).click();
+  await expect(card.getByText(/^Project \d+,/)).toBeVisible();
   await card.getByRole("button", { expanded: true }).click();
-  await expect(card.getByRole("link", { name: "Show on map" })).toBeHidden();
+  await expect(card.getByText(/^Project \d+,/)).toBeHidden();
 });
 
 test("the time picked sets the number of stops", async ({ page }) => {
@@ -59,7 +62,6 @@ test("the time picked sets the number of stops", async ({ page }) => {
   await page.getByRole("button", { name: "Find my route" }).click();
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "Journey" }).click();
-  await page.getByRole("button", { name: /Your full journey/ }).click();
   await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(3);
 });
 
@@ -96,7 +98,6 @@ test("a Srishti parent finds their child's project and is taken to it on the map
   await page.getByRole("button", { name: "Find my route" }).click();
   await expect(page).toHaveURL(/\/map\?to=p32$/);
   await page.getByRole("link", { name: "Journey", exact: true }).click();
-  await page.getByRole("button", { name: /Your full journey/ }).click();
   await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(3);
   await expect(page.getByTestId("timeline")).toContainText("Space Fish");
 });
@@ -134,7 +135,7 @@ test("back goes to the previous step, by button or by the phone's back gesture",
   await expect(page.getByRole("heading", { name: "Welcome to Interpretations" })).toBeVisible();
 });
 
-test("every app screen has a back button", async ({ page }) => {
+test("screens below the main tabs have a back button", async ({ page }) => {
   await page.goto("/projects");
   await page
     .getByRole("link", { name: /Space Fish/ })
@@ -167,10 +168,9 @@ test("attending an event adds it to the journey", async ({ page }) => {
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "Live events" }).click();
   const first = page.getByTestId("events").getByRole("listitem").first();
-  await first.getByRole("button", { name: "Attend" }).click();
-  await expect(first.getByRole("button", { name: "Attending" })).toBeVisible();
+  await first.getByRole("button", { name: "Add to my plan" }).click();
+  await expect(first.getByRole("button", { name: "In my plan ✓" })).toBeVisible();
   await page.getByRole("link", { name: "Journey" }).click();
-  await page.getByRole("button", { name: /Your full journey/ }).click();
   await expect(
     page
       .getByTestId("timeline")
