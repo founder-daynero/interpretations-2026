@@ -169,13 +169,15 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
   });
   const go = (i: number) => {
     const li = track.current?.children[i] as HTMLElement | undefined;
-    if (li && track.current) track.current.scrollTo({ left: li.offsetLeft - track.current.offsetLeft, behavior: "smooth" });
+    const first = track.current?.children[0] as HTMLElement | undefined;
+    if (li && first && track.current)
+      track.current.scrollTo({ left: li.offsetLeft - first.offsetLeft, behavior: "smooth" });
   };
   return (
     <div>
       <ol
         ref={track}
-        className="-mx-3 flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] md:-mx-4 md:px-4"
+        className="-mx-3 flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-px-3 px-3 [scrollbar-width:none] md:-mx-4 md:scroll-px-4 md:px-4"
         data-testid="stop-carousel"
         aria-label="Stops still to come"
         onScroll={(e) => {
@@ -395,4 +397,3 @@ function StopNumber({ n, current }: { n: number; current: boolean }) {
     </span>
   );
 }
-
