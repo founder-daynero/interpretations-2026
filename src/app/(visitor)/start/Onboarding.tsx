@@ -174,7 +174,8 @@ export function Onboarding() {
         </h1>
         <p className="max-w-[44ch] text-[19px]">
           {c.projects.length} projects are showing work across the campus. Seeing them all takes a whole day, so tell us
-          what you&apos;re into and we&apos;ll plan seven stops for you.
+          what you&apos;re into and we&apos;ll plan seven stops for you. In a hurry? Skip the questions and we&apos;ll
+          pick a mix for you.
         </p>
         <div className="flex flex-wrap gap-2">
           <button
@@ -184,9 +185,14 @@ export function Onboarding() {
           >
             Get started
           </button>
+          {!s.onboarded && (
+            <button className={`${onBlueBtn} border-white text-white`} onClick={() => void go({})}>
+              Skip the questions
+            </button>
+          )}
           {s.onboarded && (
             <button className={`${onBlueBtn} border-white text-white`} onClick={() => router.push("/")}>
-              Back to my journey
+              Back to my plan
             </button>
           )}
         </div>
@@ -319,7 +325,7 @@ function Who({
       <button className={`${textBtn} mt-2`} onClick={onSkip}>
         Skip this step
       </button>
-      <Footer status={chosen ? `Visiting as: ${PERSONAS[chosen].label}` : "Your day. Your way."}>
+      <Footer status={chosen ? `Visiting as: ${PERSONAS[chosen].label}` : "Pick one above, or skip this step."}>
         <button className={primaryBtn} disabled={!ready} onClick={() => chosen && onNext(chosen, mode ?? "explore")}>
           {chosen ? `Continue as ${PERSONAS[chosen].label}` : "Continue"}
         </button>
@@ -391,7 +397,7 @@ function Pace({
         </select>
       </label>
       <p className="mt-3 text-[13px] text-muted">These are relaxed visit estimates. Stay longer wherever you like.</p>
-      <Footer status="You can wander off the path.">
+      <Footer status={start ? "You can wander off the path." : "Pick your gate above to continue."}>
         <button className={primaryBtn} disabled={!start} onClick={() => onDone(count)}>
           Find my route
         </button>

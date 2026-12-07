@@ -39,7 +39,7 @@ export function ProjectList() {
                 <span className="text-sm text-muted">
                   {c.buildingName(p.buildingId)}
                   {p.roomConfirmed ? `, ${p.room}` : ""}
-                  {s.collected.includes(p.id) ? " · collected" : s.picks.includes(p.id) ? " · in your journey" : ""}
+                  {s.collected.includes(p.id) ? " · collected" : s.picks.includes(p.id) ? " · in your plan" : ""}
                 </span>
               </span>
             </Link>

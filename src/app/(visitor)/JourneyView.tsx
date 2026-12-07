@@ -23,7 +23,7 @@ export function JourneyView() {
     if (hydrated && !s.onboarded) router.replace("/start");
   }, [hydrated, s.onboarded, router]);
 
-  if (!hydrated || !s.onboarded) return <p className="p-5 text-muted">Loading your journey…</p>;
+  if (!hydrated || !s.onboarded) return <p className="p-5 text-muted">Loading your plan…</p>;
   return (
     <div className="mx-auto flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] w-full max-w-2xl flex-col">
       <JourneyHere />
@@ -81,7 +81,7 @@ function JourneyPanel() {
   const messages = [...s.notes, ...plan.dropped.map((d) => `${d.project.title} is off today's route. ${d.reason}`)];
 
   return (
-    <section aria-label="Your journey" className="relative z-10 flex min-h-0 flex-1 flex-col bg-bg">
+    <section aria-label="My plan" className="relative z-10 flex min-h-0 flex-1 flex-col bg-bg">
       <div className="overflow-y-auto overscroll-contain p-3 md:p-4">
         {next ? <NextCard stop={next} /> : <DoneCard />}
 
@@ -91,9 +91,7 @@ function JourneyPanel() {
           aria-controls="journey-list"
           onClick={() => setListOpen((o) => !o)}
         >
-          <span className="font-condensed text-[17px] font-semibold tracking-[0.05em] uppercase">
-            Your full journey
-          </span>
+          <span className="font-condensed text-[17px] font-semibold tracking-[0.05em] uppercase">All my stops</span>
           <span className="flex flex-1 gap-1" aria-hidden>
             {s.picks.map((id, i) => (
               <i key={id} className={`h-2 flex-1 rounded-control ${i < visitedPicks ? "bg-blue" : "bg-line"}`} />
@@ -271,7 +269,7 @@ function NextCard({ stop }: { stop: Stop }) {
             </ButtonLink>
           ) : (
             <ButtonLink variant="dark" className="min-h-10 !bg-transparent px-2 !text-fixed-ink" href="/live">
-              Live events
+              All events
             </ButtonLink>
           )}
         </div>
@@ -298,13 +296,13 @@ function DoneCard() {
   const s = useVisitor();
   return (
     <div className="rounded-card border border-fixed-ink bg-coral p-4 text-fixed-ink">
-      <p className="eyebrow">Journey complete</p>
+      <p className="eyebrow">Plan complete</p>
       <h2 className="my-1 text-[34px]">You saw every stop</h2>
       <p className="text-[15px]">
-        Your badge is in the scrapbook. {c.projects.length - s.collected.length} more projects to explore.
+        Your badges are saved under Badges. {c.projects.length - s.collected.length} more projects to explore.
       </p>
       <ButtonLink variant="dark" href="/scrapbook" className="mt-3 min-h-10">
-        Open scrapbook
+        See my badges
       </ButtonLink>
     </div>
   );

@@ -399,7 +399,7 @@ function MapInner() {
                 <li key={p.id}>
                   <Link href={`/projects/${p.n}`} className="block py-1 font-medium">
                     {p.n}. {p.title}
-                    {s.picks.includes(p.id) ? " · in your journey" : ""}
+                    {s.picks.includes(p.id) ? " · in your plan" : ""}
                   </Link>
                 </li>
               ))}

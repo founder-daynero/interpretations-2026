@@ -30,14 +30,14 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
   await page.getByRole("button", { name: "Find my route" }).click();
 
   await expect(page).toHaveURL(/\/map$/);
-  await page.getByRole("link", { name: "Journey" }).click();
+  await page.getByRole("link", { name: "My plan" }).click();
   await expect(page.getByTestId("next-stop")).toBeVisible();
   await expect(page.getByTestId("journey-here")).toBeVisible();
   await expect(page.getByRole("link", { name: /on the map/ })).toBeVisible();
   // The whole journey shows without a tap, and can still be folded away.
   const timeline = page.getByTestId("timeline");
   await expect(timeline.getByRole("listitem")).toHaveCount(7);
-  await page.getByRole("button", { name: /Your full journey/ }).click();
+  await page.getByRole("button", { name: /All my stops/ }).click();
   await expect(timeline).toBeHidden();
   await expect(page.getByRole("link", { name: "See all 35 projects" })).toBeVisible();
 
@@ -61,7 +61,7 @@ test("the time picked sets the number of stops", async ({ page }) => {
   await page.getByRole("radio", { name: /A quick look/ }).click();
   await page.getByRole("button", { name: "Find my route" }).click();
   await expect(page).toHaveURL(/\/map$/);
-  await page.getByRole("link", { name: "Journey" }).click();
+  await page.getByRole("link", { name: "My plan" }).click();
   await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(3);
 });
 
@@ -74,7 +74,7 @@ test("an industry professional goes through interests to the map", async ({ page
   await pickInterests(page, "Which fields are you scouting?", ["Sound and machines"]);
   await page.getByRole("button", { name: "Find my route" }).click();
   await expect(page).toHaveURL(/\/map$/);
-  await page.getByRole("link", { name: "Journey" }).click();
+  await page.getByRole("link", { name: "My plan" }).click();
   await expect(page.getByTestId("next-stop")).toBeVisible();
 });
 
@@ -97,7 +97,7 @@ test("a Srishti parent finds their child's project and is taken to it on the map
   await page.getByRole("radio", { name: /A quick look/ }).click();
   await page.getByRole("button", { name: "Find my route" }).click();
   await expect(page).toHaveURL(/\/map\?to=p32$/);
-  await page.getByRole("link", { name: "Journey", exact: true }).click();
+  await page.getByRole("link", { name: "My plan", exact: true }).click();
   await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(3);
   await expect(page.getByTestId("timeline")).toContainText("Space Fish");
 });
@@ -166,11 +166,11 @@ test("attending an event adds it to the journey", async ({ page }) => {
   await page.getByRole("button", { name: "I’m open to anything" }).click();
   await page.getByRole("button", { name: "Find my route" }).click();
   await expect(page).toHaveURL(/\/map$/);
-  await page.getByRole("link", { name: "Live events" }).click();
+  await page.getByRole("link", { name: "Events", exact: true }).click();
   const first = page.getByTestId("events").getByRole("listitem").first();
   await first.getByRole("button", { name: "Add to my plan" }).click();
   await expect(first.getByRole("button", { name: "In my plan ✓" })).toBeVisible();
-  await page.getByRole("link", { name: "Journey" }).click();
+  await page.getByRole("link", { name: "My plan" }).click();
   await expect(
     page
       .getByTestId("timeline")
@@ -198,4 +198,20 @@ test("the postcard preview renders in demo mode", async ({ page, request }) => {
   const img = await request.get(`/postcard/${token}/card`);
   expect(img.headers()["content-type"]).toBe("image/png");
   expect((await request.get(`/postcard/${"1".repeat(24)}/card`)).status()).toBe(404);
+});
+
+test("a first-time visitor can skip every question and still get a plan", async ({ page }) => {
+  await page.goto("/g/rooh");
+  await page.getByRole("button", { name: "Skip the questions" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await page.getByRole("link", { name: "My plan", exact: true }).click();
+  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(7);
+});
+
+test("every main section is one tap away in plain words", async ({ page }) => {
+  await page.goto("/projects");
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  for (const name of ["My plan", "Map", "Projects", "Events", "Badges"])
+    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: "Back" })).toHaveCount(0);
 });

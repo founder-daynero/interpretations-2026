@@ -11,7 +11,7 @@ import { BackButton } from "./OnboardingParts";
 const TABS = [
   {
     href: "/",
-    label: "Journey",
+    label: "My plan",
     // A winding path between two points.
     icon: (
       <path d="M7.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.5M5 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM19 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
@@ -24,14 +24,20 @@ const TABS = [
     icon: <path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5L9 4ZM9 4v13.5M15 6.5V20" />,
   },
   {
+    href: "/projects",
+    label: "Projects",
+    // A grid of four squares.
+    icon: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
+  },
+  {
     href: "/scrapbook",
-    label: "Scrapbook",
+    label: "Badges",
     // An open book.
     icon: <path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5ZM12 6.5v14" />,
   },
   {
     href: "/live",
-    label: "Live events",
+    label: "Events",
     // A dot broadcasting.
     icon: (
       <path d="M12 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
@@ -67,7 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav
           aria-label="Sections"
-          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 grid w-[500px] max-w-[calc(100%-24px)] -translate-x-1/2 grid-cols-4 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
+          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 grid w-[560px] max-w-[calc(100%-16px)] -translate-x-1/2 grid-cols-5 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
         >
           {TABS.map((t) => {
             const on = t.href === "/" ? path === "/" : path.startsWith(t.href);
@@ -76,7 +82,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium whitespace-nowrap no-underline md:min-h-11 md:flex-row md:gap-2 md:px-4 md:text-[14px] ${on ? "bg-yellow text-fixed-ink" : ""}`}
+                className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-semibold whitespace-nowrap no-underline md:min-h-11 md:flex-row md:gap-2 md:px-4 md:text-[14px] ${on ? "bg-yellow text-fixed-ink" : ""}`}
               >
                 <svg
                   viewBox="0 0 24 24"

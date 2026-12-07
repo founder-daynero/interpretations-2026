@@ -16,7 +16,7 @@ const entrance = (page: Page) => page.getByRole("combobox", { name: "Where are y
 async function finishOnboarding(page: Page) {
   await page.getByRole("button", { name: "Find my route" }).click();
   await expect(page).toHaveURL(/\/map$/);
-  await page.getByRole("link", { name: "Journey" }).click();
+  await page.getByRole("link", { name: "My plan" }).click();
   await expect(page.getByTestId("next-stop")).toBeVisible();
 }
 
