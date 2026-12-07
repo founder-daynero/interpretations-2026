@@ -138,10 +138,9 @@ test("back goes to the previous step, by button or by the phone's back gesture",
 
 test("screens below the main tabs have a back button", async ({ page }) => {
   await page.goto("/projects");
-  await page
-    .getByRole("link", { name: /Space Fish/ })
-    .first()
-    .click();
+  // A tile opens in place; its full page is one more tap.
+  await page.getByRole("button", { name: /Space Fish/ }).click();
+  await page.getByRole("link", { name: "Badge and poster" }).click();
   await expect(page).toHaveURL(/\/projects\/32$/);
   await page.getByRole("banner").getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/projects$/);
@@ -183,12 +182,18 @@ test("attending an event adds it to the journey", async ({ page }) => {
 test("project list and detail pages", async ({ page }) => {
   await page.goto("/projects");
   await expect(page.getByRole("heading", { name: "All 35 projects" })).toBeVisible();
-  await page.getByRole("button", { name: "Sound and machines" }).click();
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(7);
-  await page
-    .getByRole("link", { name: /Miniverse|Teleconnections A/ })
-    .first()
-    .click();
+  // Tiles are grouped under the onboarding interests, each project once.
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Sound and machines" })).toBeVisible();
+  await expect(main.getByRole("region").getByRole("listitem")).toHaveCount(35);
+  // Tapping a tile opens its details in place, without leaving the page.
+  const tile = main.getByRole("button", { name: /Miniverse/ });
+  await tile.click();
+  await expect(tile).toHaveAttribute("aria-expanded", "true");
+  await expect(page).toHaveURL(/\/projects\/?$/);
+  await expect(main.getByText("Miniatures, dioramas and automata")).toBeVisible();
+  await main.getByRole("link", { name: "Badge and poster" }).click();
+  await expect(page).toHaveURL(/\/projects\/3$/);
   await expect(page.getByRole("link", { name: "Show on map" })).toBeVisible();
 });
 
@@ -214,7 +219,6 @@ test("a first-time visitor can skip every question and still get a plan", async 
 test("every main section is one tap away in plain words", async ({ page }) => {
   await page.goto("/projects");
   const nav = page.getByRole("navigation", { name: "Sections" });
-  for (const name of ["My plan", "Map", "Projects", "Events", "Badges"])
-    await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Badges", "Events"]);
   await expect(page.getByRole("banner").getByRole("button", { name: "Back" })).toHaveCount(0);
 });

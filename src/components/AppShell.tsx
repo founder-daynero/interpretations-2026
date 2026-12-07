@@ -10,18 +10,18 @@ import { BackButton } from "./OnboardingParts";
 
 const TABS = [
   {
+    href: "/map",
+    label: "Map",
+    // A folded paper map.
+    icon: <path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5L9 4ZM9 4v13.5M15 6.5V20" />,
+  },
+  {
     href: "/",
     label: "My plan",
     // A winding path between two points.
     icon: (
       <path d="M7.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.5M5 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM19 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
     ),
-  },
-  {
-    href: "/map",
-    label: "Map",
-    // A folded paper map.
-    icon: <path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5L9 4ZM9 4v13.5M15 6.5V20" />,
   },
   {
     href: "/projects",
