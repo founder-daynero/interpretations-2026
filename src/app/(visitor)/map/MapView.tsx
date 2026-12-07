@@ -312,9 +312,9 @@ function MapInner() {
             </div>
           )}
         </div>
-        {/* TRIZ 7 (nested doll): the floor rail lives inside a building or a route, where floors mean
-            something, not over the whole campus where it did nothing. */}
-        {mode === "3d" && (selected || showSteps || floor !== null) && (
+        {/* TRIZ 7 (nested doll): the floor rail opens inside a building, or when a route step goes indoors,
+            where floors mean something; over the whole campus and the courtyard it did nothing. */}
+        {mode === "3d" && (selected || floor !== null) && (
           <div
             role="group"
             aria-label="Floor"
@@ -571,7 +571,7 @@ function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; o
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        placeholder="Find a project or building"
+        placeholder="Find a project"
         aria-label="Find a project or building"
         className="min-h-11 w-full min-w-0 rounded-control border border-line bg-bg px-3 text-[14px] text-ink"
         data-testid="find-box"
