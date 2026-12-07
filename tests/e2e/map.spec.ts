@@ -18,16 +18,45 @@ test("the map is one view: the 3D campus, with no 2D/3D switch", async ({ page }
   await expect(page.getByRole("button", { name: "2D", exact: true })).toHaveCount(0);
 });
 
-test("street view opens where you are, with a guide to a project", async ({ page }) => {
+test("the route shows as one step bar that opens into the full steps", async ({ page }) => {
+  await page.goto("/map?to=p10");
+  await settled(page);
+  const bar = page.getByTestId("step-bar");
+  await expect(bar).toContainText("Step 1 of");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(bar).toContainText("Step 2 of");
+  await bar.click();
+  await expect(page.getByRole("button", { name: "See this step" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide" })).toBeVisible();
+});
+
+test("the location pill recentres, changes and zooms out to the campus", async ({ page }) => {
   await page.goto("/map");
+  await page.evaluate(() =>
+    localStorage.setItem("interp26-visitor", JSON.stringify({ version: 1, gate: "rooh", onboarded: true })),
+  );
+  await page.reload();
+  await settled(page);
+  await expect(page.getByTestId("here-status")).toContainText("Rooh reception");
+  await expect(page.getByRole("button", { name: "Campus", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await expect(page.getByTestId("here-picker")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Whole campus" })).toHaveCount(0);
+});
+
+test("street view opens at the current step, with a guide to the project", async ({ page }) => {
+  await page.goto("/map?to=p10");
   await settled(page);
   const sv = page.getByRole("dialog", { name: "Street view" });
   await expect(async () => {
-    if (!(await sv.isVisible())) await page.getByRole("button", { name: "Street view", exact: true }).click();
+    if (!(await sv.isVisible())) {
+      if (await page.getByTestId("step-bar").isVisible()) await page.getByTestId("step-bar").click();
+      await page.getByRole("button", { name: "See this step" }).click();
+    }
     await expect(sv).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 20_000 });
-  // You start at the main gate, the Rooh reception: ROOH's ground floor, which has its own footage now.
-  await expect(sv.getByTestId("sv-here")).toContainText("You are here: ROOH, ground floor");
+  // It opens where step 1 starts, the walk out of the reception.
+  await expect(sv.getByTestId("sv-here")).toContainText("You are here:");
   await sv.getByLabel("Find a project").selectOption("p10");
   await expect(sv.getByTestId("sv-guide")).toContainText("Ghost of a Garden");
   // A route in steps, not a straight line: it crosses the courtyard and goes in by the door.
@@ -66,7 +95,7 @@ test("the map shows where you are, following your last badge", async ({ page }) 
   await page.goto("/t/demo-12");
   await expect(page.getByTestId("badge-result")).toHaveAttribute("data-status", "collected");
   await page.goto("/map");
-  await expect(page.getByTestId("here-status")).toContainText("at Project 12");
+  await expect(page.getByTestId("here-status")).toContainText("Project 12");
   // The pin is a label in the 3D scene, which can take over 5 s to mount on CI's software renderer.
   await expect(page.getByTestId("you-are-here").first()).toBeVisible({ timeout: 15_000 });
 });

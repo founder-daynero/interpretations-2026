@@ -48,6 +48,12 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
   // TRIZ 28 (mechanics substitution): directions by ear and by touch, so nobody has to read small
   // text while walking. "Read aloud" speaks each step as it comes up; every new step buzzes once.
   const [speaking, setSpeaking] = useState(false);
+  // TRIZ 7 (nested doll): one line while you walk, the full card one tap away, so the map stays visible.
+  const [open, setOpen] = useState(false);
+  const indexRef = useRef(index);
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
   const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
   const first = useRef(true);
   useEffect(() => {
@@ -71,6 +77,11 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
   useEffect(() => {
     const el = track.current;
     if (!el) return;
+    // Opening the card lands on the current step, not the first one.
+    const cur = el.children[indexRef.current] as HTMLElement | undefined;
+    settling.current = true;
+    if (cur) el.scrollLeft = cur.offsetLeft - 12;
+    const t = setTimeout(() => (settling.current = false), 300);
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries)
@@ -79,8 +90,11 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
       { root: el, threshold: 0.6 },
     );
     el.querySelectorAll("li").forEach((li) => io.observe(li));
-    return () => io.disconnect();
-  }, [steps, onIndex]);
+    return () => {
+      clearTimeout(t);
+      io.disconnect();
+    };
+  }, [steps, onIndex, open]);
   // Scroll to the step when it is picked some other way (the arrows).
   useEffect(() => {
     const li = track.current?.children[index] as HTMLElement | undefined;
@@ -95,13 +109,52 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
     const t = setTimeout(() => (settling.current = false), 450);
     return () => clearTimeout(t);
   }, [index]);
+  const cur = steps[index];
+  if (!open)
+    return (
+      <section aria-label={`Steps to ${to}`} className="pointer-events-auto px-3" data-testid="route-steps">
+        <div className="flex items-center gap-1.5 rounded-card border border-fixed-ink bg-yellow p-1.5 pl-3 text-fixed-ink shadow-[0_6px_20px_#0003]">
+          <button
+            className="min-h-11 min-w-0 flex-1 text-left"
+            aria-expanded={false}
+            onClick={() => setOpen(true)}
+            data-testid="step-bar"
+          >
+            <span className="block truncate text-[11px] font-semibold tracking-[0.08em] uppercase">
+              Step {index + 1} of {steps.length} · {minutes} min to {to}
+            </span>
+            <b className="block truncate font-condensed text-[17px] leading-tight">{cur?.title}</b>
+          </button>
+          <button
+            className="min-h-11 flex-none rounded-control px-2 text-[13px] font-semibold underline"
+            onClick={() => setOpen(true)}
+          >
+            All steps
+          </button>
+          <button
+            className="min-h-11 flex-none rounded-control bg-fixed-ink px-4 text-[14px] font-semibold text-yellow disabled:opacity-40"
+            onClick={() => onIndex(index + 1)}
+            disabled={index === steps.length - 1}
+          >
+            Next
+          </button>
+        </div>
+      </section>
+    );
   return (
     <section aria-label={`Steps to ${to}`} className="pointer-events-auto" data-testid="route-steps">
-      <div className="mx-3 mb-1.5 flex items-center gap-2 rounded-full bg-yellow px-3 py-1.5 text-[12px] font-semibold text-fixed-ink shadow-sm">
+      <div className="mx-3 mb-1.5 flex items-center gap-2 rounded-full bg-yellow py-1 pr-1 pl-3 text-[12px] font-semibold text-fixed-ink shadow-sm">
         <span className="truncate">
           To {to} · {minutes} min
         </span>
         <Progress n={steps.length} index={index} />
+        <button
+          className="min-h-8 flex-none rounded-full bg-fixed-ink px-3 text-yellow"
+          aria-expanded
+          onClick={() => setOpen(false)}
+        >
+          Hide
+        </button>
       </div>
       <ol
         ref={track}

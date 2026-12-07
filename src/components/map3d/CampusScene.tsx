@@ -651,10 +651,11 @@ export default function CampusScene(props: CampusSceneProps) {
         <Html position={[COURTYARD.x, 1.2, COURTYARD.z]} center zIndexRange={[15, 5]}>
           <button
             onClick={props.onSelectCourtyard}
-            className="flex items-center gap-1.5 rounded-full border-2 border-fixed-ink bg-[#3bc0ce] px-2.5 py-1 font-condensed text-[13px] font-bold tracking-[0.04em] whitespace-nowrap text-fixed-ink uppercase"
+            className="grid size-11 place-items-center rounded-full border-2 border-fixed-ink bg-[#3bc0ce] font-condensed text-[13px] font-bold text-fixed-ink shadow-[0_2px_0_#000]"
             data-testid="courtyard-street-view"
+            aria-label="Street view of the courtyard"
           >
-            Courtyard street view
+            360°
           </button>
         </Html>
       )}

@@ -57,8 +57,6 @@ function MapInner() {
   // kept only for phones that cannot draw 3D at all, so they still get a map rather than a blank.
   const ready3d = usePreload3D(hasWebgl === true);
   const mode = hasWebgl === null ? null : hasWebgl ? (ready3d ? "3d" : "loading") : "2d";
-  // Your route only by default: the other projects are one tap away.
-  const [showAll, setShowAll] = useState(false);
   const walks = useMemo(
     () => buildWalks(c.buildings, c.settings.metresPerUnit),
     [c.buildings, c.settings.metresPerUnit],
@@ -196,7 +194,7 @@ function MapInner() {
               legs={shownLegs}
               from={from}
               collected={s.collected}
-              showAll={showAll}
+              showAll={false}
               floor={floor}
               walks={walks}
               walkStops={walkStops}
@@ -220,7 +218,7 @@ function MapInner() {
           <div className="absolute inset-0 grid place-items-center p-2 pt-16 pb-12">
             <CampusMap2D
               className="!h-full max-h-full"
-              showAll={showAll}
+              showAll={false}
               onSelectBuilding={setBuilding}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
             />
@@ -228,29 +226,55 @@ function MapInner() {
         ) : null}
         <div className="absolute inset-x-3 top-3 flex items-start gap-2">
           <div className="relative mr-auto min-w-0">
-            <button
-              className={`flex min-h-10 max-w-full min-w-0 items-center gap-2 rounded-full border px-3 text-left text-[13px] shadow-sm ${from.source === "unknown" ? "border-[#e52e82] bg-[#e52e82] text-white" : "border-line bg-bg text-ink"}`}
-              data-testid="here-status"
-              aria-expanded={askHere}
-              onClick={() => setAskHere((o) => !o)}
+            {/* One pill does three jobs: where you are (tap to fly back to it), Change, and Campus to
+                zoom out. It replaces the separate Whole campus and Me buttons. */}
+            <div
+              className={`flex min-h-10 max-w-full min-w-0 items-stretch overflow-hidden rounded-full border text-[13px] shadow-sm ${from.source === "unknown" ? "border-[#e52e82] bg-[#e52e82] text-white" : "border-line bg-bg text-ink"}`}
             >
-              <span
-                className={`inline-block size-3 flex-none rounded-full ${from.source === "unknown" ? "bg-white" : "bg-[#e52e82]"}`}
-                aria-hidden
-              />
-              <span className="truncate">
-                {from.source === "unknown" ? (
-                  <>
-                    <strong>Where are you?</strong> Tap to tell us
-                  </>
-                ) : (
-                  <>
-                    <strong>You are here:</strong> {from.label}
-                  </>
-                )}
-              </span>
-              <span className="flex-none font-semibold underline">{from.source === "unknown" ? "" : "Change"}</span>
-            </button>
+              <button
+                className="flex min-w-0 items-center gap-2 pr-2 pl-3 text-left"
+                data-testid="here-status"
+                aria-expanded={from.source === "unknown" ? askHere : undefined}
+                onClick={() => (from.source === "unknown" ? setAskHere((o) => !o) : flyTo(from.x, from.z, 40))}
+              >
+                <span
+                  className={`inline-block size-3 flex-none rounded-full ${from.source === "unknown" ? "bg-white" : "bg-[#e52e82]"}`}
+                  aria-hidden
+                />
+                <span className="truncate">
+                  {from.source === "unknown" ? (
+                    <>
+                      <strong>Where are you?</strong> Tap to tell us
+                    </>
+                  ) : (
+                    <>
+                      <strong>You:</strong> {from.label.replace(/^at (the )?/, "")}
+                    </>
+                  )}
+                </span>
+              </button>
+              {from.source !== "unknown" && (
+                <button
+                  className="flex-none pr-3 font-semibold underline"
+                  aria-expanded={askHere}
+                  onClick={() => setAskHere((o) => !o)}
+                >
+                  Change
+                </button>
+              )}
+              {mode === "3d" && (
+                <button
+                  className={`flex-none border-l px-3 font-semibold ${from.source === "unknown" ? "border-white/40" : "border-line"}`}
+                  onClick={() => {
+                    setBuilding(null);
+                    setFloor(null);
+                    flyTo(0, 0, 90);
+                  }}
+                >
+                  Campus
+                </button>
+              )}
+            </div>
             {askHere && (
               <div
                 className="absolute top-12 left-0 z-20 w-[min(340px,calc(100vw-24px))] rounded-card border border-line bg-bg p-3 text-ink shadow-[0_8px_30px_#0003]"
@@ -325,17 +349,6 @@ function MapInner() {
                 {floorShort(f)}
               </button>
             ))}
-          </div>
-        )}
-        {mode === "3d" && !selected && (
-          <div
-            className={`absolute flex gap-2 ${showSteps ? "top-16 left-3 flex-col items-start" : "right-3 bottom-12 flex-col items-end"}`}
-          >
-            <MapButton label="Whole campus" onClick={() => flyTo(0, 0, 90)} />
-            <MapButton label="Where I am" onClick={() => flyTo(from.x, from.z, 40)} />
-            {next && !showSteps && (
-              <MapButton label="Next stop" onClick={() => flyTo(next.x, next.z, 24)} highlight />
-            )}
           </div>
         )}
         {showSteps && directions && (
@@ -461,27 +474,6 @@ function MapInner() {
             setBuilding(b.id);
           }}
         />
-        <button
-          onClick={() => {
-            // Where you picked: the building you selected (on the floor you picked), else the building
-            // you are in. Otherwise the footage nearest to you, and the guide takes it from there.
-            const inside = from.source === "chosen" || from.source === "badge" ? from.buildingId : undefined;
-            const pick = [selected?.id, inside ?? undefined].find((id) => id && floorsWithWalks(walks, id).length > 0);
-            const fl = floor !== null && pick && floorsWithWalks(walks, pick).includes(floor) ? floor : undefined;
-            openStreet(pick, fl);
-          }}
-          className="min-h-11 min-w-0 flex-1 rounded-control bg-[#3bc0ce] px-2 text-[14px] font-semibold text-fixed-ink"
-          disabled={walkStops.length === 0}
-        >
-          Street view
-        </button>
-        <button
-          aria-pressed={showAll}
-          onClick={() => setShowAll((v) => !v)}
-          className={`min-h-11 flex-none rounded-control border px-3 text-[14px] font-semibold ${showAll ? "border-yellow bg-yellow text-fixed-ink" : "border-line bg-panel text-ink"}`}
-        >
-          All {c.projects.length}
-        </button>
       </div>
       {street && (
         <StreetView
@@ -498,24 +490,6 @@ function MapInner() {
   );
 }
 
-function MapButton({
-  label,
-  onClick,
-  highlight,
-}: {
-  label: string;
-  onClick: () => void;
-  highlight?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold shadow-sm ${highlight ? "border-yellow bg-yellow text-fixed-ink" : "border-line bg-bg text-ink"}`}
-    >
-      {label}
-    </button>
-  );
-}
 
 /**
  * One box finds a project (by name or number) or a building (TRIZ 6, universality): it replaces the
@@ -527,8 +501,17 @@ function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; o
   const [open, setOpen] = useState(false);
   const term = q.trim().toLowerCase();
   const buildings = c.buildings.filter((b) => !term || b.name.toLowerCase().includes(term));
+  // An interest name ("film", "games") finds its projects too, so a visitor can search by what they like.
+  const clusterHit = new Set(c.clusters.filter((k) => term && k.name.toLowerCase().includes(term)).map((k) => k.id));
   const projects = term
-    ? c.projects.filter((p) => p.title.toLowerCase().includes(term) || String(p.n) === term).slice(0, 6)
+    ? c.projects
+        .filter(
+          (p) =>
+            p.title.toLowerCase().includes(term) ||
+            String(p.n) === term ||
+            p.clusters.some((k) => clusterHit.has(k)),
+        )
+        .slice(0, 8)
     : [];
   const pick = (fn: () => void) => {
     fn();
@@ -536,7 +519,7 @@ function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; o
     setOpen(false);
   };
   return (
-    <div className="relative min-w-0 flex-[1.4]">
+    <div className="relative min-w-0 flex-1">
       <input
         type="search"
         value={q}
@@ -546,8 +529,8 @@ function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; o
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        placeholder="Find a project"
-        aria-label="Find a project or building"
+        placeholder="Find a project, interest or building"
+        aria-label="Find a project, interest or building"
         className="min-h-11 w-full min-w-0 rounded-control border border-line bg-bg px-3 text-[14px] text-ink"
         data-testid="find-box"
       />
