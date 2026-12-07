@@ -648,7 +648,7 @@ export default function CampusScene(props: CampusSceneProps) {
         <meshStandardMaterial color={pal.court} />
       </mesh>
       {props.onSelectCourtyard && (
-        <Html position={[COURTYARD.x, 1.2, COURTYARD.z]} center zIndexRange={[15, 5]}>
+        <Html position={[COURTYARD.x - COURTYARD.rx * 0.6, 1.2, COURTYARD.z]} center zIndexRange={[15, 5]}>
           <button
             onClick={props.onSelectCourtyard}
             className="grid size-11 place-items-center rounded-full border-2 border-fixed-ink bg-[#3bc0ce] font-condensed text-[13px] font-bold text-fixed-ink shadow-[0_2px_0_#000]"
