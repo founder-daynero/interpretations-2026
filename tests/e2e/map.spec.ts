@@ -1,30 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Waits until the map has settled: hydrated, and, where WebGL is available, with the 3D campus
- * already in place of the flat plan. A tap made while the 3D campus takes over can be lost, which
- * made the street view tests flaky on slow CI phones.
+ * Waits until the map has settled: the 3D campus, or the flat plan on a browser without WebGL.
+ * A tap made while the 3D campus mounts can be lost, which made the street view tests flaky.
  */
 async function settled(page: Page) {
   await expect(page.getByRole("heading", { name: "Campus map" })).toBeAttached();
-  const views = page.getByRole("group", { name: "Map view" });
-  await expect(async () => {
-    if (await views.isVisible()) await expect(page.getByTestId("map-3d")).toBeVisible({ timeout: 1000 });
-    else await expect(page.getByRole("img", { name: /Campus plan/ })).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await expect(
+    page.getByTestId("map-3d").or(page.getByRole("img", { name: /Campus plan/ })),
+  ).toBeVisible({ timeout: 20_000 });
 }
 
-test("map page shows the flat plan first and can switch to 3D", async ({ page }) => {
+test("the map is one view: the 3D campus, with no 2D/3D switch", async ({ page }) => {
   await page.goto("/map");
-  await expect(page.getByRole("heading", { name: "Campus map" })).toBeAttached();
-  const flat = page.getByRole("img", { name: /Campus plan/ });
-  const to2d = page.getByRole("button", { name: "2D", exact: true });
-  if (await page.getByRole("group", { name: "Map view" }).isVisible()) {
-    // With WebGL the 3D campus loads behind the plan and takes over.
-    await expect(page.getByTestId("map-3d")).toBeVisible({ timeout: 15_000 });
-    await to2d.click();
-  }
-  await expect(flat).toBeVisible();
+  await settled(page);
+  await expect(page.getByRole("group", { name: "Map view" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "2D", exact: true })).toHaveCount(0);
 });
 
 test("street view opens where you are, with a guide to a project", async ({ page }) => {

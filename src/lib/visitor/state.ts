@@ -34,6 +34,11 @@ export interface VisitorState {
   here: string | null;
   /** Who's visiting, from the first question of the welcome flow; null until answered or skipped. */
   persona: PersonaId | null;
+  /**
+   * Badge collecting is opt-in: null follows the default (on for students, or once a badge is tapped),
+   * true or false is the visitor's own choice.
+   */
+  badges: boolean | null;
 }
 
 export const EMPTY_STATE: VisitorState = {
@@ -52,6 +57,7 @@ export const EMPTY_STATE: VisitorState = {
   signinDone: false,
   here: null,
   persona: null,
+  badges: null,
 };
 
 const KEY = "interp26-visitor";

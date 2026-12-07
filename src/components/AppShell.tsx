@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { useHydrated, useProgress } from "@/lib/visitor/hooks";
+import { useBadgesOn, useHydrated, useProgress } from "@/lib/visitor/hooks";
 import { VisitorSync } from "./VisitorSync";
 import { EventReminders } from "./EventReminders";
 import { Logo, SmiLogo } from "./Brand";
@@ -55,12 +55,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
   const hydrated = useHydrated();
   const { points } = useProgress();
+  // Badges are opt-in (students by default): for everyone else the tab and the save pill stay out of the way.
+  const badges = useBadgesOn();
+  const tabs = badges ? TABS : TABS.filter((t) => t.href !== "/scrapbook");
   // The journey and map tabs are full-screen maps, so they drop the page padding and footer.
   const fullBleed = path === "/" || path === "/map";
   // The bottom bar's own screens have nothing to go back to, so they show no back arrow.
   const topLevel = TABS.some((t) => t.href === path || `${t.href}/` === path);
   const isOn = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
-  const active = TABS.findIndex((t) => isOn(t.href));
+  const active = tabs.findIndex((t) => isOn(t.href));
   return (
     <>
       <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-3 border-b border-line bg-bg px-[max(4.5vw,16px)] md:gap-4">
@@ -75,7 +78,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav
           aria-label="Sections"
-          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 isolate z-30 grid w-[560px] max-w-[calc(100%-16px)] -translate-x-1/2 grid-cols-5 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 isolate z-30 grid w-[560px] max-w-[calc(100%-16px)] -translate-x-1/2 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
         >
           {/* TRIZ 29 (fluidity): one yellow pill flows between tabs instead of jumping, so the eye follows
               where you went. Phones only: on wider screens the tabs differ in width and sit in the header. */}
@@ -83,11 +87,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span
               aria-hidden
               data-testid="tab-pill"
-              className="pointer-events-none absolute top-[5px] bottom-[5px] left-[5px] w-[calc((100%-10px)/5)] rounded-full bg-yellow transition-transform duration-300 ease-[cubic-bezier(.3,1.4,.5,1)] md:hidden"
-              style={{ transform: `translateX(${active * 100}%)` }}
+              className="pointer-events-none absolute top-[5px] bottom-[5px] left-[5px] rounded-full bg-yellow transition-transform duration-300 ease-[cubic-bezier(.3,1.4,.5,1)] md:hidden"
+              style={{ width: `calc((100% - 10px) / ${tabs.length})`, transform: `translateX(${active * 100}%)` }}
             />
           )}
-          {TABS.map((t) => {
+          {tabs.map((t) => {
             const on = isOn(t.href);
             return (
               <Link
@@ -111,6 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+        {badges && (
         <Link
           href="/account"
           className="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink"
@@ -129,6 +134,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span aria-hidden>Save badges</span>
           )}
         </Link>
+        )}
       </header>
       <VisitorSync />
       <EventReminders />

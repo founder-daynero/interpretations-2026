@@ -7,11 +7,12 @@ import { NfcScan } from "@/components/NfcScan";
 import { PosterShare } from "@/components/PosterShare";
 import { Button, ButtonLink, Chip } from "@/components/ui";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { useVisitor } from "@/lib/visitor/hooks";
+import { useBadgesOn, useVisitor } from "@/lib/visitor/hooks";
 
 export function ProjectDetail({ id }: { id: string }) {
   const c = useCatalog();
   const s = useVisitor();
+  const badges = useBadgesOn();
   const params = useSearchParams();
   const [poster, setPoster] = useState(params.get("share") === "1");
   const p = c.byId.get(id);
@@ -47,15 +48,19 @@ export function ProjectDetail({ id }: { id: string }) {
         </dd>
         <dt className="text-muted">Access</dt>
         <dd>{p.stepFree ? "Step-free" : b?.hasLift ? "Lift available" : "Stairs only"}</dd>
-        <dt className="text-muted">Badge</dt>
-        <dd>{got ? "Collected" : "At the back of the exhibit. Tap your phone on the mascot or its card."}</dd>
+        {badges && (
+          <>
+            <dt className="text-muted">Badge</dt>
+            <dd>{got ? "Collected" : "At the back of the exhibit. Tap your phone on the mascot or its card."}</dd>
+          </>
+        )}
       </dl>
       <div className="mt-5 flex flex-wrap gap-2">
         <ButtonLink href={`/map?to=${p.id}`}>Show on map</ButtonLink>
         <Button variant="ghost" onClick={() => setPoster(true)}>
           Share poster
         </Button>
-        {!got && <NfcScan />}
+        {badges && !got && <NfcScan />}
         <ButtonLink variant="ghost" href="/projects">
           All projects
         </ButtonLink>

@@ -8,6 +8,7 @@ import type { CampusEvent, Preferences } from "@/lib/domain/types";
 import { useCatalog, type ClientCatalog } from "./catalog-context";
 import { eventStartMinutes, eventsOnDay, planDay, useShowClock } from "./clock";
 import { visitorStore, type VisitorState } from "./state";
+import { PERSONAS } from "./personas";
 import { track } from "@/lib/analytics";
 import { fetchExposure, logGateScan, saveJourney, setAttendance } from "./sync";
 
@@ -78,6 +79,15 @@ export function usePlan(): { plan: Plan; now: number; live: boolean; from: Here 
   }, [c, s, now, live, dayEvents]);
 }
 
+/** Whether badges show anywhere: students get them by default, everyone else only if they ask or tap one. */
+export function badgesOn(s: VisitorState): boolean {
+  if (s.badges !== null) return s.badges;
+  return (s.persona !== null && PERSONAS[s.persona]?.group === "student") || s.collected.length > 0;
+}
+export function useBadgesOn(): boolean {
+  return badgesOn(useVisitor());
+}
+
 export function useProgress() {
   const c = useCatalog();
   const s = useVisitor();
@@ -93,6 +103,10 @@ export function useProgress() {
 
 export function useActions() {
   const c = useCatalog();
+
+  const setBadges = useCallback((on: boolean) => {
+    visitorStore.set((s) => ({ ...s, badges: on }));
+  }, []);
 
   const setGate = useCallback((gate: string, log = true) => {
     visitorStore.set((s) => ({ ...s, gate, here: null }));
@@ -217,5 +231,5 @@ export function useActions() {
     [],
   );
 
-  return { setGate, buildJourney, toggleAttend, markCollected, markShared, setHere, reset };
+  return { setGate, buildJourney, toggleAttend, markCollected, markShared, setHere, setBadges, reset };
 }

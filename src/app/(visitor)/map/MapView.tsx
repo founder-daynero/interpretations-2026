@@ -53,10 +53,10 @@ function MapInner() {
   const [askHere, setAskHere] = useState(() => params.get("here") === "1");
   const { stops, legs } = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
   const hasWebgl = useWebgl();
-  const [modeChoice, setMode] = useState<"3d" | "2d" | null>(null);
-  // The flat plan shows at once; the 3D campus loads behind it and takes over when it is ready.
+  // One map: the 3D campus. The 2D/3D switch was a second way to do the same thing. The flat plan is
+  // kept only for phones that cannot draw 3D at all, so they still get a map rather than a blank.
   const ready3d = usePreload3D(hasWebgl === true);
-  const mode = modeChoice ?? (hasWebgl === null ? null : hasWebgl && ready3d ? "3d" : "2d");
+  const mode = hasWebgl === null ? null : hasWebgl ? (ready3d ? "3d" : "loading") : "2d";
   // Your route only by default: the other projects are one tap away.
   const [showAll, setShowAll] = useState(false);
   const walks = useMemo(
@@ -212,6 +212,10 @@ function MapInner() {
               paused={!!street}
             />
           </div>
+        ) : mode === "loading" ? (
+          <div className="absolute inset-0 grid place-items-center" data-testid="map-loading" role="status">
+            <p className="eyebrow animate-pulse text-muted">Building the campus…</p>
+          </div>
         ) : mode === "2d" ? (
           <div className="absolute inset-0 grid place-items-center p-2 pt-16 pb-12">
             <CampusMap2D
@@ -293,24 +297,6 @@ function MapInner() {
               </div>
             )}
           </div>
-          {hasWebgl && (
-            <div
-              role="group"
-              aria-label="Map view"
-              className="flex flex-none overflow-hidden rounded-full border border-line bg-bg p-1 text-[14px] font-semibold shadow-sm"
-            >
-              {(["2d", "3d"] as const).map((m) => (
-                <button
-                  key={m}
-                  aria-pressed={mode === m}
-                  onClick={() => setMode(m)}
-                  className={`min-h-9 min-w-12 rounded-full px-3 ${mode === m ? "bg-yellow text-fixed-ink" : "text-ink"}`}
-                >
-                  {m === "3d" && !ready3d ? "3D…" : m.toUpperCase()}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
         {/* TRIZ 7 (nested doll): the floor rail opens inside a building, or when a route step goes indoors,
             where floors mean something; over the whole campus and the courtyard it did nothing. */}

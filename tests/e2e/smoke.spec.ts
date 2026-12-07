@@ -139,7 +139,7 @@ test("screens below the main tabs have a back button", async ({ page }) => {
   await page.goto("/projects");
   // A tile opens in place; its full page is one more tap.
   await page.getByRole("button", { name: /Space Fish/ }).click();
-  await page.getByRole("link", { name: "Badge and poster" }).click();
+  await page.getByRole("link", { name: "Poster and more" }).click();
   await expect(page).toHaveURL(/\/projects\/32$/);
   await page.getByRole("banner").getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/projects$/);
@@ -191,7 +191,7 @@ test("project list and detail pages", async ({ page }) => {
   await expect(tile).toHaveAttribute("aria-expanded", "true");
   await expect(page).toHaveURL(/\/projects\/?$/);
   await expect(main.getByText("Miniatures, dioramas and automata")).toBeVisible();
-  await main.getByRole("link", { name: "Badge and poster" }).click();
+  await main.getByRole("link", { name: "Poster and more" }).click();
   await expect(page).toHaveURL(/\/projects\/3$/);
   await expect(page.getByRole("link", { name: "Show on map" })).toBeVisible();
 });
@@ -218,6 +218,32 @@ test("a first-time visitor can skip every question and still get a plan", async 
 test("every main section is one tap away in plain words", async ({ page }) => {
   await page.goto("/projects");
   const nav = page.getByRole("navigation", { name: "Sections" });
-  await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Badges", "Events"]);
+  // Badges are opt-in, so a visitor who has not said who they are sees four tabs.
+  await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Events"]);
   await expect(page.getByRole("banner").getByRole("button", { name: "Back" })).toHaveCount(0);
+});
+
+test("badges stay hidden for parents until they switch them on", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "interp26-visitor",
+      JSON.stringify({ version: 1, persona: "prospective-parent", onboarded: true, picks: ["p3", "p12", "p20"] }),
+    ),
+  );
+  await page.reload();
+  const nav = page.getByRole("navigation", { name: "Sections" });
+  await expect(nav.getByRole("link", { name: "Badges" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Save/ })).toHaveCount(0);
+  await page.getByText("Collect badges as you go").click();
+  await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Badges", "Events"]);
+});
+
+test("students get badges from the start", async ({ page }) => {
+  await page.goto("/projects");
+  await page.evaluate(() =>
+    localStorage.setItem("interp26-visitor", JSON.stringify({ version: 1, persona: "srishti-student" })),
+  );
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Badges" })).toBeVisible();
 });

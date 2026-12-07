@@ -215,7 +215,7 @@ function ProjectTile({
               href={`/projects/${p.n}`}
               className="inline-flex min-h-11 items-center rounded-control border border-line px-4 font-condensed text-[16px] font-semibold tracking-[0.05em] text-ink uppercase no-underline"
             >
-              Badge and poster
+              Poster and more
             </Link>
           </div>
         </div>

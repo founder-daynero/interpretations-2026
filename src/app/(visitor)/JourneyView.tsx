@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui";
 import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { useActions, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
+import { useActions, useBadgesOn, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
 
 /**
  * The home screen: where you are and a way to the map, the next stop as one card with its actions
@@ -145,6 +145,7 @@ function JourneyPanel() {
           See all {c.projects.length} projects
         </ButtonLink>
       </div>
+      <BadgeSwitch />
     </section>
   );
 }
@@ -156,6 +157,7 @@ function NextCard({ stop }: { stop: Stop }) {
   const { from } = usePlan();
   const { visitedPicks } = useProgress();
   const { setHere } = useActions();
+  const badges = useBadgesOn();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -250,7 +252,7 @@ function NextCard({ stop }: { stop: Stop }) {
         {project &&
           (atStop ? (
             <p className="mt-2.5 text-sm font-semibold">
-              You&apos;re here. Tap the badge at the back of the room to collect it.
+              {badges ? "You’re here. Tap the badge at the back of the room to collect it." : "You’re here. Enjoy it."}
             </p>
           ) : (
             <button
@@ -265,9 +267,52 @@ function NextCard({ stop }: { stop: Stop }) {
   );
 }
 
+/**
+ * Badges are a side game. Students start with it on; parents and industry visitors only see this one
+ * line, so it never competes with finding the next project.
+ */
+function BadgeSwitch() {
+  const on = useBadgesOn();
+  const hydrated = useHydrated();
+  const { setBadges } = useActions();
+  if (!hydrated) return null;
+  return (
+    <label className="flex flex-none cursor-pointer items-center gap-3 rounded-card border border-line px-3 py-2 text-[14px]">
+      <span className="min-w-0 flex-1">
+        <strong>Collect badges as you go</strong>
+        <span className="block text-[13px] text-muted">A tap-your-phone game at each project. Optional.</span>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        data-testid="badge-switch"
+        className="peer sr-only"
+        checked={on}
+        onChange={(e) => setBadges(e.target.checked)}
+      />
+      <span
+        aria-hidden
+        className="relative h-7 w-12 flex-none rounded-full bg-line transition-colors peer-checked:bg-yellow peer-focus-visible:outline-2 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-bg after:shadow after:transition-transform peer-checked:after:translate-x-5"
+      />
+    </label>
+  );
+}
+
 function DoneCard() {
   const c = useCatalog();
   const s = useVisitor();
+  const badges = useBadgesOn();
+  if (!badges)
+    return (
+      <div className="rounded-card border border-fixed-ink bg-coral p-4 text-fixed-ink">
+        <p className="eyebrow">Plan complete</p>
+        <h2 className="my-1 text-[34px]">You saw every stop</h2>
+        <p className="text-[15px]">There are more projects across the campus if you have time.</p>
+        <ButtonLink variant="dark" href="/projects" className="mt-3 min-h-10">
+          See all projects
+        </ButtonLink>
+      </div>
+    );
   return (
     <div className="rounded-card border border-fixed-ink bg-coral p-4 text-fixed-ink">
       <p className="eyebrow">Plan complete</p>
