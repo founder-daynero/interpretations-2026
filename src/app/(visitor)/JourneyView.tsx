@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { floorName } from "@/lib/domain/campus";
 import { ButtonLink } from "@/components/ui";
 import type { Stop } from "@/lib/domain/routing";
@@ -67,7 +67,7 @@ function JourneyPanel() {
   return (
     <section aria-label="My plan" className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 bg-bg p-3 md:p-4">
       {/* Where you're heading now stays pinned on top; the journey scrolls in its own box below it. */}
-      <div className="flex-none">{next ? <NextCard stop={next} /> : <DoneCard />}</div>
+      <div className="flex-none">{next ? <StopCarousel stops={plan.stops} /> : <DoneCard />}</div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-line">
         <div className="flex flex-none items-center gap-3 border-b border-line px-3 py-2.5">
@@ -151,11 +151,68 @@ function JourneyPanel() {
 }
 
 /** The next stop, small by default. Tap it to see where it is and what to do; tap again to close. */
-function NextCard({ stop }: { stop: Stop }) {
+/**
+ * The top box swipes sideways through every stop still to come: the first card is where you're heading,
+ * the rest peek in from the right so you can look ahead without leaving the page.
+ */
+const stopKey = (st: Stop) => (st.kind === "project" ? st.project.id : st.kind === "event" ? st.event.id : "x");
+
+function StopCarousel({ stops }: { stops: Stop[] }) {
+  const { visitedPicks } = useProgress();
+  const track = useRef<HTMLOListElement>(null);
+  const [at, setAt] = useState(0);
+  let projectsBefore = 0;
+  const numbered = stops.map((st) => {
+    const n = visitedPicks + projectsBefore + 1;
+    if (st.kind === "project") projectsBefore++;
+    return n;
+  });
+  const go = (i: number) => {
+    const li = track.current?.children[i] as HTMLElement | undefined;
+    if (li && track.current) track.current.scrollTo({ left: li.offsetLeft - track.current.offsetLeft, behavior: "smooth" });
+  };
+  return (
+    <div>
+      <ol
+        ref={track}
+        className="-mx-3 flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] md:-mx-4 md:px-4"
+        data-testid="stop-carousel"
+        aria-label="Stops still to come"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const w = (el.children[0] as HTMLElement | undefined)?.offsetWidth ?? 1;
+          setAt(Math.round(el.scrollLeft / (w + 8)));
+        }}
+      >
+        {stops.map((st, i) => (
+          <li key={stopKey(st) + i} className={`flex-none snap-start ${stops.length > 1 ? "w-[88%]" : "w-full"}`}>
+            <NextCard stop={st} n={numbered[i]} first={i === 0} />
+          </li>
+        ))}
+      </ol>
+      {stops.length > 1 && (
+        <div className="mt-2 flex items-center justify-center gap-1.5" role="group" aria-label="Pick a stop">
+          {stops.map((st, i) => (
+            <button
+              key={stopKey(st) + i}
+              aria-label={`Stop ${numbered[i]}`}
+              aria-current={i === at ? "true" : undefined}
+              onClick={() => go(i)}
+              className="grid h-6 place-items-center px-0.5"
+            >
+              <i className={`block h-1.5 rounded-full transition-all ${i === at ? "w-5 bg-ink" : "w-1.5 bg-line"}`} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean }) {
   const c = useCatalog();
   const s = useVisitor();
   const { from } = usePlan();
-  const { visitedPicks } = useProgress();
   const { setHere } = useActions();
   const badges = useBadgesOn();
   const [open, setOpen] = useState(false);
@@ -173,21 +230,24 @@ function NextCard({ stop }: { stop: Stop }) {
   const why = project ? s.why[project.id] : undefined;
 
   return (
-    <div className="rounded-card border border-fixed-ink bg-coral text-fixed-ink" data-testid="next-stop">
+    <div
+      className={`h-full rounded-card border border-fixed-ink text-fixed-ink ${first ? "bg-coral" : "bg-[#fdf6a8]"}`}
+      data-testid={first ? "next-stop" : "later-stop"}
+    >
       <button
         className="flex w-full items-center gap-3 p-3 text-left"
         aria-expanded={open}
-        aria-controls="next-stop-more"
+        aria-controls={`stop-more-${stopKey(stop)}`}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="grid size-14 flex-none place-items-center bg-fixed-ink font-display text-[26px] text-yellow">
-          {project ? visitedPicks + 1 : formatHHMM(stop.arrive)}
+          {project ? n : formatHHMM(stop.arrive)}
         </span>
         <span className="min-w-0 flex-1">
           <span className="eyebrow block">
             {project
-              ? `Heading to · stop ${visitedPicks + 1} of ${s.picks.length}`
-              : `Next · live at ${formatHHMM(stop.arrive)}`}
+              ? `${first ? "Heading to" : `Then · around ${formatHHMM(stop.arrive)}`} · stop ${n} of ${s.picks.length}`
+              : `${first ? "Next" : "Then"} · live at ${formatHHMM(stop.arrive)}`}
           </span>
           <span className="block font-display text-[26px] leading-[0.95]">
             {project ? project.title : stop.kind === "event" ? stop.event.title : ""}
@@ -198,7 +258,7 @@ function NextCard({ stop }: { stop: Stop }) {
         </span>
         <span className="text-sm font-semibold whitespace-nowrap underline">{open ? "Less" : "Details"}</span>
       </button>
-      <div id="next-stop-more" hidden={!open} className="border-t border-fixed-ink px-3 pt-2.5 pb-3">
+      <div id={`stop-more-${stopKey(stop)}`} hidden={!open} className="border-t border-fixed-ink px-3 pt-2.5 pb-3">
         <p className="text-sm">
           {project
             ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, room ${project.room}` : ""}${project.roomConfirmed ? `, ${floorName(project.floor)}` : ""}.`

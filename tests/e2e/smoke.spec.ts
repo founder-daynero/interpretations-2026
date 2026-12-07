@@ -49,6 +49,13 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
   await expect(card.getByText(/^Project \d+,/)).toBeVisible();
   await card.getByRole("button", { expanded: true }).click();
   await expect(card.getByText(/^Project \d+,/)).toBeHidden();
+
+  // The top box swipes sideways through the stops still to come.
+  const carousel = page.getByTestId("stop-carousel");
+  await expect(carousel.getByRole("listitem")).toHaveCount(7);
+  await page.getByRole("button", { name: "Stop 3", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Stop 3", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(carousel.getByTestId("later-stop").first()).toContainText("Then");
 });
 
 test("the time picked sets the number of stops", async ({ page }) => {
