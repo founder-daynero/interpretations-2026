@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Mascot } from "@/components/Mascot";
 import { CLUSTER_ICONS, inkOn } from "@/components/OnboardingParts";
 import { floorName } from "@/lib/domain/campus";
 import type { Cluster, ClusterId, Project } from "@/lib/domain/types";
@@ -142,9 +141,15 @@ function ProjectTile({
           aria-controls={panel}
           onClick={onToggle}
         >
-          <Mascot project={p} size={open ? 72 : 64} className="flex-none" />
+          <span
+            aria-hidden
+            className="grid size-14 flex-none place-items-center font-display text-[28px]"
+            style={{ background: home.color, color: inkOn(home.color) }}
+          >
+            {p.n}
+          </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[12px] font-semibold text-muted">Project {p.n}</span>
+            <span className="sr-only">Project {p.n}. </span>
             <b className="block font-condensed text-[18px] leading-tight font-bold">{p.title}</b>
             <span className="mt-0.5 block text-[13px] text-muted">
               {c.buildingName(p.buildingId)}

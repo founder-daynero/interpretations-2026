@@ -38,17 +38,26 @@ export function Logo({
   );
 }
 
-/** Srishti Manipal Institute logo, always on white as in the guidelines. */
+/**
+ * Srishti Manipal Institute logo. The guidelines keep it on white, so instead of a bare white box it sits
+ * in a white card with the brand's corner radius and a yellow edge, echoing the logo's offset blocks.
+ * The artwork has its white made transparent (smi-logo-clear.png) so the card's padding sets the space.
+ */
 export function SmiLogo({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-block bg-white p-2 ${className}`}>
-      <img
-        src="/brand/smi-logo.png"
-        alt="Srishti Manipal Institute of Art, Design and Technology, Bengaluru"
-        width={750}
-        height={140}
-        className="block h-auto w-full"
-      />
+    <span
+      className={`inline-flex items-stretch overflow-hidden rounded-card border border-[#e4e4dc] bg-white shadow-[0_2px_10px_#0000000d] ${className}`}
+    >
+      <i aria-hidden className="block w-1.5 flex-none bg-yellow" />
+      <span className="block min-w-0 flex-1 px-4 py-3">
+        <img
+          src="/brand/smi-logo-clear.png"
+          alt="Srishti Manipal Institute of Art, Design and Technology, Bengaluru"
+          width={750}
+          height={140}
+          className="block h-auto w-full"
+        />
+      </span>
     </span>
   );
 }

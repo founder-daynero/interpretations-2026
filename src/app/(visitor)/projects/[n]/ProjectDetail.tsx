@@ -2,7 +2,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { floorName } from "@/lib/domain/campus";
-import { Mascot } from "@/components/Mascot";
+import { inkOn } from "@/components/OnboardingParts";
 import { NfcScan } from "@/components/NfcScan";
 import { PosterShare } from "@/components/PosterShare";
 import { Button, ButtonLink, Chip } from "@/components/ui";
@@ -18,12 +18,18 @@ export function ProjectDetail({ id }: { id: string }) {
   if (!p) return null;
   const got = s.collected.includes(p.id);
   const b = c.buildings.find((x) => x.id === p.buildingId);
+  const home = c.clusters.find((x) => x.id === p.clusters[0]);
   return (
     <article className="mx-auto max-w-[640px]">
-      <div className="grid place-items-center">
-        <Mascot project={p} size={170} />
-      </div>
-      <p className="mt-2 text-sm font-semibold text-muted">Project {p.n}</p>
+      <p className="flex items-center gap-3">
+        <span
+          className="grid size-16 place-items-center font-display text-[34px]"
+          style={{ background: home?.color, color: inkOn(home?.color ?? "#fbed21") }}
+        >
+          {p.n}
+        </span>
+        <span className="text-sm font-semibold text-muted">Project {p.n}</span>
+      </p>
       <h1 className="text-[clamp(42px,7vw,68px)]">{p.title}</h1>
       {p.fullTitle !== p.title && <p className="mt-1 text-muted">{p.fullTitle}</p>}
       <p className="mt-3 text-lg">{p.oneLiner}</p>

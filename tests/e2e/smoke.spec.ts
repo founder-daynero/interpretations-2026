@@ -35,11 +35,10 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
   await expect(page.getByTestId("journey-here")).toBeVisible();
   // "You are at …" is a link that opens the map's "Where are you?" picker.
   await expect(page.getByTestId("here-chip")).toHaveAttribute("href", "/map?here=1");
-  // The whole journey shows without a tap, and can still be folded away.
+  // The whole journey shows without a tap, in its own scroll box under the pinned destination.
   const timeline = page.getByTestId("timeline");
   await expect(timeline.getByRole("listitem")).toHaveCount(7);
-  await page.getByRole("button", { name: /All my stops/ }).click();
-  await expect(timeline).toBeHidden();
+  await expect(page.getByTestId("next-stop")).toContainText("Heading to");
   await expect(page.getByRole("link", { name: "See all 35 projects" })).toBeVisible();
 
   // The next stop's actions always show; only its details open and close.

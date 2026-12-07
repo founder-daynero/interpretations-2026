@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { floorName } from "@/lib/domain/campus";
-import { Mascot } from "@/components/Mascot";
 import { ButtonLink } from "@/components/ui";
 import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
@@ -58,7 +57,6 @@ function JourneyPanel() {
   const s = useVisitor();
   const { plan } = usePlan();
   const { visitedPicks } = useProgress();
-  const [listOpen, setListOpen] = useState(true);
   const next = plan.stops[0];
   const seen = s.picks
     .filter((id) => s.collected.includes(id))
@@ -67,96 +65,85 @@ function JourneyPanel() {
   const messages = [...s.notes, ...plan.dropped.map((d) => `${d.project.title} is off today's route. ${d.reason}`)];
 
   return (
-    <section aria-label="My plan" className="relative z-10 flex min-h-0 flex-1 flex-col bg-bg">
-      <div className="overflow-y-auto overscroll-contain p-3 md:p-4">
-        {next ? <NextCard stop={next} /> : <DoneCard />}
+    <section aria-label="My plan" className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 bg-bg p-3 md:p-4">
+      {/* Where you're heading now stays pinned on top; the journey scrolls in its own box below it. */}
+      <div className="flex-none">{next ? <NextCard stop={next} /> : <DoneCard />}</div>
 
-        <button
-          className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-card border border-line px-3 text-left"
-          aria-expanded={listOpen}
-          aria-controls="journey-list"
-          onClick={() => setListOpen((o) => !o)}
-        >
-          <span className="font-condensed text-[17px] font-semibold tracking-[0.05em] uppercase">All my stops</span>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-line">
+        <div className="flex flex-none items-center gap-3 border-b border-line px-3 py-2.5">
+          <h2 className="font-condensed text-[17px] font-semibold tracking-[0.05em] uppercase">Your journey</h2>
           <span className="flex flex-1 gap-1" aria-hidden>
             {s.picks.map((id, i) => (
               <i key={id} className={`h-2 flex-1 rounded-control ${i < visitedPicks ? "bg-blue" : "bg-line"}`} />
             ))}
           </span>
           <span className="text-sm whitespace-nowrap text-muted">
-            {visitedPicks}/{s.picks.length}
+            {visitedPicks} of {s.picks.length} seen
           </span>
-          <Chevron open={listOpen} />
-        </button>
-
-        <div id="journey-list" hidden={!listOpen} className="pt-1">
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3" data-testid="journey-scroll">
           {messages.map((n) => (
             <p key={n} className="mt-2 border-l-4 border-fixed-ink bg-coral px-3 py-2 text-sm text-fixed-ink">
               {n}
             </p>
           ))}
-          {/* TRIZ 17 (another dimension): the list is drawn as the path it is, a yellow line through
-              every stop, the same yellow as the route on the map. */}
-          <ol
-            data-testid="timeline"
-            className="relative before:absolute before:top-6 before:bottom-6 before:left-[14px] before:w-1 before:bg-yellow"
-          >
-            {plan.stops.map((st, i) => (
-              <li key={st.kind === "project" ? st.project.id : st.event.id} className="border-b border-line">
-                {st.kind === "project" ? (
-                  <Link
-                    href={`/projects/${st.project.n}`}
-                    className="flex items-center gap-3 py-2.5 text-ink no-underline"
-                  >
-                    <StopNumber n={i + 1} current={i === 0} />
-                    <Mascot project={st.project} size={40} className="flex-none" />
-                    <span className="min-w-0">
-                      <b className="block truncate font-condensed text-[17px] leading-tight font-semibold uppercase">
-                        {st.project.title}
-                      </b>
-                      <span className="block truncate text-sm text-muted">{c.buildingName(st.project.buildingId)}</span>
-                    </span>
-                  </Link>
-                ) : (
-                  <Link href="/live" className="flex items-center gap-3 py-2.5 text-ink no-underline">
-                    <StopNumber n={i + 1} current={i === 0} />
-                    <span className="grid size-10 flex-none place-items-center bg-coral font-display text-sm text-fixed-ink">
-                      {formatHHMM(st.arrive)}
-                    </span>
-                    <span className="min-w-0">
-                      <b className="block truncate font-condensed text-[17px] leading-tight font-semibold uppercase">
-                        {st.event.title}
-                      </b>
-                      <span className="block truncate text-sm text-muted">
-                        Live event, {c.buildingName(st.event.buildingId)}
-                        {st.late ? ". You may be a few minutes late" : ""}
-                      </span>
-                    </span>
-                  </Link>
-                )}
-              </li>
-            ))}
+          <ol data-testid="timeline" className="pt-3">
             {seen.map((p) => (
-              <li key={p.id} className="border-b border-line opacity-55">
-                <Link href={`/projects/${p.n}`} className="flex items-center gap-3 py-2.5 text-ink no-underline">
-                  <span className="relative grid size-8 flex-none place-items-center bg-bg text-lg" aria-label="Seen">
+              <li key={p.id} className="relative flex gap-3 opacity-55">
+                <span className="relative flex w-8 flex-none flex-col items-center">
+                  <span
+                    className="grid size-8 flex-none place-items-center border border-line bg-bg text-lg"
+                    aria-label="Seen"
+                  >
                     ✓
                   </span>
-                  <Mascot project={p} size={40} className="flex-none" />
-                  <b className="truncate font-condensed text-[17px] leading-tight font-semibold uppercase">{p.title}</b>
+                  <i aria-hidden className="w-1 flex-1 bg-line" />
+                </span>
+                <Link href={`/projects/${p.n}`} className="min-w-0 flex-1 pt-1 pb-4 text-ink no-underline">
+                  <b className="block truncate font-condensed text-[17px] leading-tight font-semibold uppercase">
+                    {p.title}
+                  </b>
                 </Link>
               </li>
             ))}
+            {plan.stops.map((st, i) => {
+              const last = i === plan.stops.length - 1;
+              const title = st.kind === "project" ? st.project.title : st.event.title;
+              const where =
+                st.kind === "project"
+                  ? `${c.buildingName(st.project.buildingId)}, ${floorName(st.project.floor)}`
+                  : `Live event, ${c.buildingName(st.event.buildingId)}${st.late ? ". You may be a few minutes late" : ""}`;
+              return (
+                <li key={st.kind === "project" ? st.project.id : st.event.id} className="relative flex gap-3">
+                  {/* The path: a yellow line from each stop to the next, the same yellow as the map route. */}
+                  <span className="relative flex w-8 flex-none flex-col items-center">
+                    <StopNumber n={visitedPicks + i + 1} current={i === 0} />
+                    {!last && <i aria-hidden className="w-1 flex-1 bg-yellow" />}
+                  </span>
+                  <Link
+                    href={st.kind === "project" ? `/projects/${st.project.n}` : "/live"}
+                    className="min-w-0 flex-1 pt-0.5 pb-4 text-ink no-underline"
+                  >
+                    <span className="eyebrow block text-[11px] text-muted">
+                      {i === 0 ? "Now · " : ""}
+                      {st.walk > 0 ? `${st.walk} min walk · ` : ""}around {formatHHMM(st.arrive)}
+                    </span>
+                    <b className="block font-condensed text-[19px] leading-tight font-semibold uppercase">{title}</b>
+                    <span className="block text-sm text-muted">{where}</span>
+                  </Link>
+                </li>
+              );
+            })}
           </ol>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-11 flex-1">
-            Change my interests
-          </ButtonLink>
-          <ButtonLink variant="ghost" href="/projects" className="min-h-11 flex-1">
-            See all {c.projects.length} projects
-          </ButtonLink>
-        </div>
+      </div>
+      <div className="flex flex-none flex-wrap gap-2">
+        <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-11 flex-1">
+          Change my interests
+        </ButtonLink>
+        <ButtonLink variant="ghost" href="/projects" className="min-h-11 flex-1">
+          See all {c.projects.length} projects
+        </ButtonLink>
       </div>
     </section>
   );
@@ -191,17 +178,13 @@ function NextCard({ stop }: { stop: Stop }) {
         aria-controls="next-stop-more"
         onClick={() => setOpen((o) => !o)}
       >
-        {project ? (
-          <Mascot project={project} size={64} className="flex-none" />
-        ) : (
-          <span className="grid size-16 flex-none place-items-center bg-fixed-ink font-display text-xl text-yellow">
-            {formatHHMM(stop.arrive)}
-          </span>
-        )}
+        <span className="grid size-14 flex-none place-items-center bg-fixed-ink font-display text-[26px] text-yellow">
+          {project ? visitedPicks + 1 : formatHHMM(stop.arrive)}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="eyebrow block">
             {project
-              ? `Next · stop ${visitedPicks + 1} of ${s.picks.length}`
+              ? `Heading to · stop ${visitedPicks + 1} of ${s.picks.length}`
               : `Next · live at ${formatHHMM(stop.arrive)}`}
           </span>
           <span className="block font-display text-[26px] leading-[0.95]">
