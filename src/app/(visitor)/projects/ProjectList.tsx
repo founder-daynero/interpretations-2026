@@ -44,12 +44,15 @@ export function ProjectList() {
         Sorted by the interests you picked at the start{picked.size ? ", yours first" : ""}. Tap a project to read about
         it.
       </p>
-      <nav aria-label="Jump to an interest" className="mt-4 flex flex-wrap gap-2">
+      <nav
+        aria-label="Jump to an interest"
+        className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+      >
         {groups.map(({ cluster: k, projects }) => (
           <a
             key={k.id}
             href={`#interest-${k.id}`}
-            className="flex min-h-10 items-center gap-2 rounded-control border border-line px-2.5 text-[14px] font-semibold text-ink no-underline"
+            className="flex min-h-10 flex-none items-center gap-2 rounded-control border border-line px-2.5 text-[14px] font-semibold whitespace-nowrap text-ink no-underline"
           >
             <i aria-hidden className="inline-block size-3 flex-none rounded-full" style={{ background: k.color }} />
             {k.name}
