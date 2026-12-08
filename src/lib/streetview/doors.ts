@@ -2,28 +2,35 @@ import type { Point, Project, RoomPin } from "@/lib/domain/types";
 import { roomDoor, type RoomDoor } from "./rooms.data";
 import { headingOffset, nearestStop, OUTDOORS, positionAt, routeTo, type Hop, type Stop, type Walk } from "./walks";
 
-/** Which walks have a still at every stop in public/stops/<walk>/<index>.jpg (a 360° strip). */
-export const STILLS = new Set([
-  "rang-g",
-  "rang-1-lift",
-  "rang-1",
-  "rang-rta-1",
-  "rang-2",
-  "rang-3",
-  "rang-4",
-  "rang-5",
-  "rta-2",
-  "rta-3",
-  "rta-4",
-  "rooh-g",
-  "rooh-stairs-1",
-  "rooh-1",
-  "rooh-3",
-  "rooh-4",
-  "rooh-5",
-  "walkway-1",
-  "walkway-2",
-]);
+/**
+ * Walks with a still at every stop, and how many stops each has. A walk's stills are stacked top to
+ * bottom in one picture, public/stops/<walk>.jpg, each row a 360° strip 1152 x 224, so a page loads one
+ * file per walk instead of one per stop.
+ */
+export const STILL_ROWS: Record<string, number> = {
+  "rang-1": 16,
+  "rang-1-lift": 2,
+  "rang-2": 15,
+  "rang-3": 16,
+  "rang-4": 15,
+  "rang-5": 30,
+  "rang-g": 13,
+  "rang-rta-1": 18,
+  "rooh-1": 19,
+  "rooh-3": 18,
+  "rooh-4": 13,
+  "rooh-5": 8,
+  "rooh-g": 20,
+  "rooh-stairs-1": 7,
+  "rta-2": 20,
+  "rta-3": 10,
+  "rta-4": 8,
+  "walkway-1": 4,
+  "walkway-2": 7,
+};
+
+/** Kept for callers that only ask whether a walk has stills. */
+export const STILLS = new Set(Object.keys(STILL_ROWS));
 
 /** The door of a project's confirmed room, if it was read off the footage. */
 export function projectDoor(p: Pick<Project, "buildingId" | "room" | "floor" | "roomConfirmed">): RoomDoor | undefined {

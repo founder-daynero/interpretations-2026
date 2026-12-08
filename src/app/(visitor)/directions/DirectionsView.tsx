@@ -11,7 +11,7 @@ import {
   projectDoor,
   sideOf,
   stairFoot,
-  STILLS,
+  STILL_ROWS,
   walkSteps,
   type WalkStep,
 } from "@/lib/streetview/doors";
@@ -120,7 +120,7 @@ interface View {
   text: string;
   detail: string;
   /** A 360° strip and where in it to look, for a walk step filmed with stills. */
-  still?: { src: string; at: number };
+  still?: { src: string; row: number; rows: number; at: number };
   path: Point[];
 }
 
@@ -169,8 +169,9 @@ function Route({ door }: { door: RoomDoor }) {
       const s0 = st.stops[0];
       // Face along the first few metres of the step from where it starts.
       const look = st.stops[Math.min(st.stops.length - 1, 3)];
-      const still = STILLS.has(s0.walk.id)
-        ? { src: `/stops/${s0.walk.id}/${s0.index}.jpg`, at: frameAt(s0, bearing(s0, look)) }
+      const rows = STILL_ROWS[s0.walk.id];
+      const still = rows
+        ? { src: `/stops/${s0.walk.id}.jpg`, row: s0.index, rows, at: frameAt(s0, bearing(s0, look)) }
         : undefined;
       return { kind: "walk", text, detail: `About ${Math.max(5, Math.round(m / 5) * 5)} m`, still, path };
     });
@@ -290,7 +291,7 @@ function Route({ door }: { door: RoomDoor }) {
 }
 
 /** A quarter of a stop's 360° strip, centred on the way to walk. */
-function Strip({ src, at }: { src: string; at: number }) {
+function Strip({ src, row, rows, at }: { src: string; row: number; rows: number; at: number }) {
   // Three copies side by side so a view across the picture's seam still fills the box.
   const left = (0.5 - 4 * (at + 1)) * 100;
   return (
@@ -299,7 +300,13 @@ function Strip({ src, at }: { src: string; at: number }) {
         role="img"
         aria-label="The view from where this step starts"
         className="absolute inset-y-0 w-[1200%] bg-repeat-x"
-        style={{ left: `${left}%`, backgroundImage: `url(${src})`, backgroundSize: "33.3333% 100%" }}
+        style={{
+          left: `${left}%`,
+          backgroundImage: `url(${src})`,
+          // One row of the walk's stacked stills, repeated sideways.
+          backgroundSize: `33.3333% ${rows * 100}%`,
+          backgroundPositionY: rows > 1 ? `${(row / (rows - 1)) * 100}%` : "0%",
+        }}
       />
       <span
         aria-hidden
