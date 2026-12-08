@@ -98,7 +98,9 @@ export function Onboarding() {
           />
         ) : (
           <Frame label="What to see" step={1} steps={2} onBack={back}>
-            <Title lead="Find your" word="kind of work." />
+            <div className="mb-8">
+              <Title lead="Find your" word="kind of work." />
+            </div>
             {child && (
               <p className="mb-6 rounded-card border border-line bg-panel px-4 py-3 text-sm">
                 <b>{c.byId.get(child)?.title ?? "Your child’s project"}</b> is your first stop. Pick what else
