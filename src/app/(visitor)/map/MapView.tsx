@@ -114,8 +114,16 @@ function MapInner() {
   const graph = useMemo(() => routeGraph(walkStops), [walkStops]);
   const directions = useMemo(() => {
     if (!guide) return null;
+    // A gate is a reception inside a building (ROOH's front desk), so start from the footage nearest to it
+    // in any building; elsewhere outdoors means the courtyard. Matching the start to the "You are here"
+    // pin keeps step 1 and the yellow line beginning where the visitor actually stands.
     const startStop =
-      nearestStop(walkStops, from, from.buildingId ?? OUTDOORS, from.floor) ?? nearestStop(walkStops, from);
+      nearestStop(
+        walkStops,
+        from,
+        from.buildingId ?? (from.source === "gate" ? undefined : OUTDOORS),
+        from.floor,
+      ) ?? nearestStop(walkStops, from);
     const tp = projectPosition(guide, c);
     const pin = currentPin(guide);
     const goal = goalStop(walkStops, tp, guide.buildingId, guide.floor, pin);
@@ -123,7 +131,7 @@ function MapInner() {
     const route = routeTo(graph, walkStops, goal);
     const legs = routeSteps(route, startStop);
     // The walk itself, from where you are to the room, ending at the project's pin.
-    const path = [...routePath(route, startStop), { x: tp.x, z: tp.z }];
+    const path = [{ x: from.x, z: from.z }, ...routePath(route, startStop), { x: tp.x, z: tp.z }];
     const metres = c.settings.metresPerUnit;
     const views: StepView[] = legs.map((l, i) => ({
       title:

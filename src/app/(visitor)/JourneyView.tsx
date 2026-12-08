@@ -151,60 +151,109 @@ function JourneyPanel() {
 }
 
 /** The next stop, small by default. Tap it to see where it is and what to do; tap again to close. */
-/**
- * The top box swipes sideways through every stop still to come: the first card is where you're heading,
- * the rest peek in from the right so you can look ahead without leaving the page.
- */
 const stopKey = (st: Stop) => (st.kind === "project" ? st.project.id : st.kind === "event" ? st.event.id : "x");
 
+/**
+ * The top box pages through every stop still to come. Only one card shows at a time: a swipe or the
+ * Next button slides the row along and the incoming card fades and settles in, so looking ahead
+ * feels like turning a page rather than scrolling a strip.
+ */
 function StopCarousel({ stops }: { stops: Stop[] }) {
   const { visitedPicks } = useProgress();
-  const track = useRef<HTMLOListElement>(null);
   const [at, setAt] = useState(0);
+  const [drag, setDrag] = useState<number | null>(null);
+  const startX = useRef(0);
+  const width = useRef(1);
+  const last = stops.length - 1;
+  const cur = Math.min(at, last);
   let projectsBefore = 0;
   const numbered = stops.map((st) => {
     const n = visitedPicks + projectsBefore + 1;
     if (st.kind === "project") projectsBefore++;
     return n;
   });
-  const go = (i: number) => {
-    const li = track.current?.children[i] as HTMLElement | undefined;
-    const first = track.current?.children[0] as HTMLElement | undefined;
-    if (li && first && track.current)
-      track.current.scrollTo({ left: li.offsetLeft - first.offsetLeft, behavior: "smooth" });
-  };
+  const go = (i: number) => setAt(Math.max(0, Math.min(last, i)));
+  // Past either end the row gives a little, then springs back.
+  const offset = drag === null ? 0 : (cur === 0 && drag > 0) || (cur === last && drag < 0) ? drag / 3 : drag;
   return (
     <div>
-      <ol
-        ref={track}
-        className="-mx-3 flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-px-3 px-3 [scrollbar-width:none] md:-mx-4 md:scroll-px-4 md:px-4"
-        data-testid="stop-carousel"
-        aria-label="Stops still to come"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const w = (el.children[0] as HTMLElement | undefined)?.offsetWidth ?? 1;
-          setAt(Math.round(el.scrollLeft / (w + 8)));
+      <div
+        className="overflow-hidden"
+        style={{ touchAction: "pan-y" }}
+        onPointerDown={(e) => {
+          if (stops.length < 2 || (e.target as HTMLElement).closest("a,button")) return;
+          startX.current = e.clientX;
+          width.current = e.currentTarget.offsetWidth;
+          setDrag(0);
+          e.currentTarget.setPointerCapture(e.pointerId);
         }}
+        onPointerMove={(e) => drag !== null && setDrag(e.clientX - startX.current)}
+        onPointerUp={() => {
+          if (drag === null) return;
+          if (drag < -width.current * 0.18) go(cur + 1);
+          else if (drag > width.current * 0.18) go(cur - 1);
+          setDrag(null);
+        }}
+        onPointerCancel={() => setDrag(null)}
       >
-        {stops.map((st, i) => (
-          <li key={stopKey(st) + i} className={`flex-none snap-start ${stops.length > 1 ? "w-[88%]" : "w-full"}`}>
-            <NextCard stop={st} n={numbered[i]} first={i === 0} />
-          </li>
-        ))}
-      </ol>
-      {stops.length > 1 && (
-        <div className="mt-2 flex items-center justify-center gap-1.5" role="group" aria-label="Pick a stop">
+        <ol
+          data-testid="stop-carousel"
+          aria-label="Stops still to come"
+          className="flex items-start"
+          style={{
+            transform: `translateX(calc(${-cur * 100}% + ${offset}px))`,
+            transition: drag === null ? "transform 520ms cubic-bezier(.22,1,.36,1)" : "none",
+          }}
+        >
           {stops.map((st, i) => (
-            <button
+            <li
               key={stopKey(st) + i}
-              aria-label={`Stop ${numbered[i]}`}
-              aria-current={i === at ? "true" : undefined}
-              onClick={() => go(i)}
-              className="grid h-6 place-items-center px-0.5"
+              aria-hidden={i !== cur}
+              inert={i !== cur}
+              className="w-full flex-none px-px"
+              style={{
+                opacity: i === cur ? 1 : 0,
+                transform: i === cur ? "none" : `translateX(${i > cur ? 24 : -24}px) scale(.96)`,
+                transition: "opacity 420ms ease, transform 520ms cubic-bezier(.22,1,.36,1)",
+                transitionDelay: i === cur ? "80ms" : "0ms",
+              }}
             >
-              <i className={`block h-1.5 rounded-full transition-all ${i === at ? "w-5 bg-ink" : "w-1.5 bg-line"}`} />
-            </button>
+              <NextCard stop={st} n={numbered[i]} first={i === 0} />
+            </li>
           ))}
+        </ol>
+      </div>
+      {stops.length > 1 && (
+        <div className="mt-1.5 flex items-center gap-2">
+          <button
+            className="min-h-9 px-1 text-[13px] font-semibold underline disabled:invisible"
+            onClick={() => go(cur - 1)}
+            disabled={cur === 0}
+          >
+            Back
+          </button>
+          <div className="flex flex-1 items-center justify-center gap-1.5" role="group" aria-label="Pick a stop">
+            {stops.map((st, i) => (
+              <button
+                key={stopKey(st) + i}
+                aria-label={`Stop ${numbered[i]}`}
+                aria-current={i === cur ? "true" : undefined}
+                onClick={() => go(i)}
+                className="grid h-6 place-items-center px-0.5"
+              >
+                <i
+                  className={`block h-1.5 rounded-full transition-all duration-300 ${i === cur ? "w-5 bg-ink" : "w-1.5 bg-line"}`}
+                />
+              </button>
+            ))}
+          </div>
+          <button
+            className="min-h-9 px-1 text-[13px] font-semibold underline disabled:invisible"
+            onClick={() => go(cur + 1)}
+            disabled={cur === last}
+          >
+            Next stop
+          </button>
         </div>
       )}
     </div>

@@ -434,7 +434,8 @@ function FitOnMount({ at }: { at: Point }) {
     const tz = at.z * 0.5;
     controls.target.set(tx, 0, tz);
     // Looking down from high up: the courtyard and the paths between the blocks stay in view.
-    camera.position.set(tx - 14 * k, 92 * k, tz + 40 * k);
+    const start = new THREE.Vector3(-14, 92, 40).normalize().multiplyScalar(clampZoom(101 * k));
+    camera.position.set(tx + start.x, start.y, tz + start.z);
     controls.update();
     // Only on first mount; later framing is up to the visitor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -448,8 +449,8 @@ function KeepOnCampus() {
     const controls = raw as unknown as { target: THREE.Vector3 } | null;
     if (!controls) return;
     const t = controls.target;
-    const cx = Math.max(-48, Math.min(48, t.x));
-    const cz = Math.max(-34, Math.min(34, t.z));
+    const cx = Math.max(-40, Math.min(40, t.x));
+    const cz = Math.max(-28, Math.min(30, t.z));
     if (cx !== t.x || cz !== t.z || t.y !== 0) {
       camera.position.add(new THREE.Vector3(cx - t.x, 0, cz - t.z));
       t.set(cx, 0, cz);
@@ -457,6 +458,10 @@ function KeepOnCampus() {
   });
   return null;
 }
+
+const MIN_ZOOM = 30;
+const MAX_ZOOM = 130;
+const clampZoom = (d: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, d));
 
 function CameraRig({ focus }: { focus: Focus | null }) {
   // OrbitControls registers itself as the default controls (makeDefault).
@@ -477,7 +482,7 @@ function CameraRig({ focus }: { focus: Focus | null }) {
     if (dir.y < 0.5) dir.set(-14, 92, 40).normalize();
     const toP = focus.eyeLevel
       ? new THREE.Vector3(focus.x + focus.distance, EYE_CAMERA, focus.z)
-      : toT.clone().add(dir.multiplyScalar(focus.distance));
+      : toT.clone().add(dir.multiplyScalar(clampZoom(focus.distance)));
     anim.current = {
       t0: performance.now(),
       fromT: controls.target.clone(),
@@ -746,8 +751,12 @@ export default function CampusScene(props: CampusSceneProps) {
         minPolarAngle={0.3}
         // No lower than this: from the side, the blocks hide each other and the route behind them.
         maxPolarAngle={0.95}
-        minDistance={12}
-        maxDistance={170}
+        // A narrow zoom band: close enough to read a building, never so close the campus is lost, never
+        // so far it shrinks to a speck. Zoom is slowed so one pinch doesn't lurch.
+        minDistance={MIN_ZOOM}
+        maxDistance={MAX_ZOOM}
+        zoomSpeed={0.6}
+        rotateSpeed={0.6}
         screenSpacePanning={false}
       />
       <KeepOnCampus />

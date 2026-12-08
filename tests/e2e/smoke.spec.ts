@@ -52,7 +52,9 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
 
   // The top box swipes sideways through the stops still to come.
   const carousel = page.getByTestId("stop-carousel");
-  await expect(carousel.getByRole("listitem")).toHaveCount(7);
+  await expect(carousel.locator("li")).toHaveCount(7);
+  await page.getByRole("button", { name: "Next stop" }).click();
+  await expect(page.getByRole("button", { name: "Stop 2", exact: true })).toHaveAttribute("aria-current", "true");
   await page.getByRole("button", { name: "Stop 3", exact: true }).click();
   await expect(page.getByRole("button", { name: "Stop 3", exact: true })).toHaveAttribute("aria-current", "true");
   await expect(carousel.getByTestId("later-stop").first()).toContainText("Then");
