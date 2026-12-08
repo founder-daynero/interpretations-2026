@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CampusMap2D } from "@/components/CampusMap2D";
 import dynamic from "next/dynamic";
 import { LazyCampusScene as CampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
@@ -31,6 +31,13 @@ import {
 const StreetView = dynamic(() => import("@/components/streetview/StreetView"), { ssr: false });
 
 const FLOORS = [5, 4, 3, 2, 1, 0];
+/** How long the opening look at the whole campus holds before flying to step 1, and the flight. */
+const INTRO_HOLD = 1400;
+const INTRO_FLIGHT = 1700;
+/** The scene's FAR_ZOOM, repeated here so the map page doesn't pull three.js into its own bundle. */
+const FAR_ZOOM = 240;
+/** Preview builds replay the opening on every visit and offer a Replay button. */
+const INTRO_ALWAYS = process.env.NEXT_PUBLIC_INTRO_ALWAYS === "1";
 const floorShort = (f: number) => (f === 0 ? "G" : String(f));
 
 export function MapView() {
@@ -160,29 +167,44 @@ function MapInner() {
   // When the route starts indoors, open that floor so the yellow line is visible from the first step
   // instead of hidden under a roof.
   const firstLeg = directions?.legs[0];
+  /**
+   * The opening sequence. "overview": the whole campus, whole blocks, the whole route drawn over them.
+   * "guiding": following the steps, with the buildings the route doesn't enter ghosted. "free": the
+   * visitor zoomed out to the campus themselves, so nothing is ghosted.
+   */
+  const [intro, setIntro] = useState<"overview" | "flying" | "guiding" | "free">("guiding");
   const floor =
-    floorChoice !== undefined
-      ? floorChoice
-      : mode === "3d" && firstLeg && firstLeg.buildingId !== OUTDOORS
-        ? firstLeg.floor
-        : null;
+    intro === "overview"
+      ? null
+      : floorChoice !== undefined
+        ? floorChoice
+        : mode === "3d" && firstLeg && firstLeg.buildingId !== OUTDOORS
+          ? firstLeg.floor
+          : null;
   const [step, setStep] = useState({ key: "", i: 0 });
   const stepKey = `${guide?.id}-${directions?.goal.id}`;
   const stepIndex = step.key === stepKey ? step.i : 0;
   /** Show step `i` on the map: fly to it and, inside a building, open its floor. */
-  const goToStep = (i: number) => {
+  const goToStep = (i: number, duration?: number) => {
     if (!directions) return;
     const n = directions.views.length;
     const k = Math.max(0, Math.min(n - 1, i));
     setStep({ key: stepKey, i: k });
+    setIntro("guiding");
     if (mode !== "3d") return;
     const leg = directions.legs[k];
     if (!leg) {
-      flyTo(directions.tp.x, directions.tp.z, 34);
+      setFocus({ x: directions.tp.x, z: directions.tp.z, distance: 34, key: Date.now(), duration });
       setFloor(guide?.floor ?? null);
       return;
     }
-    flyTo((leg.start.x + leg.end.x) / 2, (leg.start.z + leg.end.z) / 2, leg.kind === "lift" ? 40 : 48);
+    setFocus({
+      x: (leg.start.x + leg.end.x) / 2,
+      z: (leg.start.z + leg.end.z) / 2,
+      distance: leg.kind === "lift" ? 40 : 48,
+      key: Date.now(),
+      duration,
+    });
     setFloor(leg.buildingId === OUTDOORS ? null : leg.kind === "lift" ? (leg.toFloor ?? null) : leg.floor);
   };
   const streetAtStep = () => {
@@ -191,6 +213,63 @@ function MapInner() {
     const s = leg ? nearestStop(walkStops, leg.start, leg.buildingId, leg.floor) : directions.goal;
     if (s) setStreet(s);
   };
+  // Play the opening once per route per visit: the campus as it stands, so the model can be matched to
+  // the real blocks, then down to where step 1 starts.
+  const goToStepRef = useRef(goToStep);
+  useEffect(() => {
+    goToStepRef.current = goToStep;
+  });
+  const [replays, setReplays] = useState(0);
+  // The 3D scene has drawn its first frames: the hold on the campus counts from here, not from when the
+  // page asked for it, or a slow phone would spend the hold compiling shaders.
+  const [sceneReady, setSceneReady] = useState(false);
+  const introKey = mode === "3d" && directions ? `interp26-intro:${stepKey}` : null;
+  useEffect(() => {
+    if (!introKey) return;
+    if (!INTRO_ALWAYS && !replays && sessionStorage.getItem(introKey)) return;
+    sessionStorage.setItem(introKey, "1");
+    const start = setTimeout(() => {
+      setIntro("overview");
+      setBuilding(null);
+      // Open straight on the whole campus, pulled back further on a portrait screen so it all fits.
+      const box = document.querySelector("[data-testid=map-3d]")?.getBoundingClientRect();
+      const aspect = box ? box.width / Math.max(1, box.height) : 1;
+      const distance = Math.min(FAR_ZOOM, 100 * (aspect < 1.2 ? 1.2 / aspect : 1));
+      // Centred on the blocks themselves, not the plan's origin, so no building is cut off at an edge.
+      const xs = c.buildings.flatMap((b) => [b.x - b.w / 2, b.x + b.w / 2]);
+      const zs = c.buildings.flatMap((b) => [b.z - b.d / 2, b.z + b.d / 2]);
+      const mid = (v: number[]) => (v.length ? (Math.min(...v) + Math.max(...v)) / 2 : 0);
+      setFocus({ x: mid(xs), z: mid(zs), distance, key: Date.now(), duration: 0, far: true });
+    }, 0);
+    return () => clearTimeout(start);
+  }, [introKey, replays, c.buildings]);
+  useEffect(() => {
+    if (intro !== "overview" || !sceneReady) return;
+    const hold = setTimeout(() => {
+      goToStepRef.current(0, INTRO_FLIGHT);
+      setIntro("flying");
+    }, INTRO_HOLD);
+    return () => clearTimeout(hold);
+  }, [intro, sceneReady, replays]);
+  useEffect(() => {
+    if (intro !== "flying") return;
+    const landed = setTimeout(() => setIntro("guiding"), INTRO_FLIGHT);
+    return () => clearTimeout(landed);
+  }, [intro]);
+  /** A touch during the opening hands the map over at once: no flight the visitor didn't ask for. */
+  const stopIntro = () => {
+    if (intro === "overview") setIntro("guiding");
+  };
+  // The buildings the route goes into, and where it starts and ends; the rest are ghosted while guiding.
+  const routeBuildings = useMemo(() => {
+    if (!directions || !guide) return null;
+    const ids = [...directions.legs.map((l) => l.buildingId), guide.buildingId, from.buildingId];
+    return new Set(ids.filter((id): id is string => Boolean(id) && id !== OUTDOORS));
+  }, [directions, guide, from.buildingId]);
+  const ghost =
+    (intro === "guiding" || intro === "flying") && routeBuildings && !selected
+      ? c.buildings.filter((b) => !routeBuildings.has(b.id)).map((b) => b.id)
+      : undefined;
   const showSteps = Boolean(directions && !selected && mode !== null);
   // Draw the leg being guided along the real walks, not door to door, so the line matches the steps.
   const guidingNext = guide && next?.kind === "project" && next.id === guide.id;
@@ -222,6 +301,11 @@ function MapInner() {
               onSelectBuilding={(id) => setBuilding(id || null)}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
               paused={!!street}
+              ghost={ghost}
+              routeOnTop={intro === "overview"}
+              farZoom={intro === "overview" || intro === "flying"}
+              onUserMove={stopIntro}
+              onReady={() => setSceneReady(true)}
             />
           </div>
         ) : mode === "loading" ? (
@@ -282,6 +366,7 @@ function MapInner() {
                   onClick={() => {
                     setBuilding(null);
                     setFloor(null);
+                    setIntro("free");
                     flyTo(0, 0, 90);
                   }}
                 >
@@ -336,6 +421,15 @@ function MapInner() {
             )}
           </div>
         </div>
+        {INTRO_ALWAYS && mode === "3d" && directions && (
+          <button
+            className="absolute top-3 right-3 z-10 min-h-10 rounded-full border border-fixed-ink bg-yellow px-3.5 text-[13px] font-semibold text-fixed-ink shadow-sm"
+            onClick={() => setReplays((n) => n + 1)}
+            data-testid="replay-intro"
+          >
+            Replay intro
+          </button>
+        )}
         {/* TRIZ 7 (nested doll): the floor rail opens inside a building, or when a route step goes indoors,
             where floors mean something; over the whole campus and the courtyard it did nothing. */}
         {mode === "3d" && (selected || floor !== null) && (
@@ -521,7 +615,9 @@ function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; o
   const term = q.trim().toLowerCase();
   const buildings = c.buildings.filter((b) => !term || b.name.toLowerCase().includes(term));
   // An interest name ("film", "games") finds its projects too, so a visitor can search by what they like.
-  const clusterHit = new Set(c.clusters.filter((k) => term && (k.name + " " + k.official).toLowerCase().includes(term)).map((k) => k.id));
+  const clusterHit = new Set(
+    c.clusters.filter((k) => term && (k.name + " " + k.official).toLowerCase().includes(term)).map((k) => k.id),
+  );
   const projects = term
     ? c.projects
         .filter(

@@ -34,6 +34,10 @@ export interface Focus {
   key: number;
   /** Stand at eye level, `distance` east of the target, looking west down the courtyard. */
   eyeLevel?: boolean;
+  /** How long the flight takes, in ms. Default 900; 0 jumps; longer for the opening flight. */
+  duration?: number;
+  /** Allow pulling back past the usual zoom limit, to fit the whole campus on a narrow phone. */
+  far?: boolean;
 }
 
 const UPPER_HEIGHT = UPPER_STOREYS * STOREY_HEIGHT;
@@ -163,7 +167,14 @@ function Block({ b, pal, storeys, whole }: { b: Building; pal: Palette; storeys:
   return (
     <>
       {(Object.entries(parts) as [Part, THREE.BufferGeometry][]).map(([part, g]) => (
-        <mesh key={part} geometry={g} raycast={() => null} castShadow={part !== "rail"} receiveShadow>
+        <mesh
+          key={part}
+          geometry={g}
+          raycast={() => null}
+          castShadow={part !== "rail"}
+          userData={{ castShadow: part !== "rail" }}
+          receiveShadow
+        >
           {part === "rail" ? (
             <meshStandardMaterial color={pal.parts.rail} transparent opacity={0.55} depthWrite={false} />
           ) : part === "brick" ? (
@@ -181,11 +192,59 @@ function Block({ b, pal, storeys, whole }: { b: Building; pal: Palette; storeys:
   );
 }
 
+/**
+ * Fades a block between solid and ghost: the solid parts fade out and hide, a faint outline of the
+ * block fades in. Materials only turn transparent while they fade, so solid blocks keep drawing in
+ * the cheap opaque pass.
+ */
+function useGhostFade(ghost: boolean) {
+  const solid = useRef<THREE.Group>(null);
+  const edge = useRef<THREE.LineBasicMaterial>(null);
+  const v = useRef(ghost ? 0 : 1);
+  const drawn = useRef(-1);
+  useFrame((_, dt) => {
+    const target = ghost ? 0 : 1;
+    if (v.current !== target) {
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const stepBy = reduce ? 1 : Math.min(1, dt / 0.45);
+      v.current = target > v.current ? Math.min(target, v.current + stepBy) : Math.max(target, v.current - stepBy);
+    }
+    if (drawn.current === v.current || !solid.current) return;
+    drawn.current = v.current;
+    const k = v.current;
+    // Ease the fade so the block lingers a moment, then drops away.
+    const e = k * k * (3 - 2 * k);
+    solid.current.visible = e > 0.01;
+    solid.current.traverse((o) => {
+      const m = (o as THREE.Mesh | THREE.LineSegments).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      for (const mat of Array.isArray(m) ? m : [m]) {
+        const base = (mat.userData.base ??= {
+          opacity: mat.opacity,
+          transparent: mat.transparent,
+          depthWrite: mat.depthWrite,
+        }) as { opacity: number; transparent: boolean; depthWrite: boolean };
+        const fading = e < 1;
+        mat.opacity = base.opacity * e;
+        if (mat.transparent !== (fading || base.transparent)) {
+          mat.transparent = fading || base.transparent;
+          mat.needsUpdate = true;
+        }
+        mat.depthWrite = fading ? false : base.depthWrite;
+      }
+      o.castShadow = e > 0.5 && o.userData.castShadow !== false;
+    });
+    if (edge.current) edge.current.opacity = 0.5 * (1 - e);
+  });
+  return { solid, edge };
+}
+
 function BuildingBlock({
   b,
   pal,
   selected,
   floor,
+  ghost = false,
   onSelect,
 }: {
   b: Building;
@@ -193,8 +252,11 @@ function BuildingBlock({
   selected: boolean;
   /** Cut the block away above this floor; null draws it whole. */
   floor: number | null;
+  /** Off the route: drawn as a faint outline so the route's own buildings stand out. */
+  ghost?: boolean;
   onSelect: () => void;
 }) {
+  const { solid, edge } = useGhostFade(ghost);
   const [hover, setHover] = useState(false);
   const storeys = 1 + b.upperFloors;
   const full = GROUND_HEIGHT + b.upperFloors * STOREY_HEIGHT;
@@ -214,37 +276,48 @@ function BuildingBlock({
   const top = plate === null ? full : plate + low;
   return (
     <group position={[b.x, 0, b.z]} rotation={[0, b.rotation, 0]}>
-      <Block b={b} pal={pal} storeys={cut} whole={plate === null} />
-      {plate !== null && (
-        <>
-          {/* The floor you picked: its plate, and walls cut off at waist height. */}
-          <mesh position={[0, plate - 0.15, 0]} raycast={() => null}>
-            <boxGeometry args={[b.w, 0.3, b.d]} />
-            <meshStandardMaterial color={pal.floor} roughness={0.95} />
-          </mesh>
-          {(
-            [
-              [b.w, wall, 0, b.d / 2 - wall / 2],
-              [b.w, wall, 0, -b.d / 2 + wall / 2],
-              [wall, b.d, b.w / 2 - wall / 2, 0],
-              [wall, b.d, -b.w / 2 + wall / 2, 0],
-            ] as const
-          ).map(([w, d, x, z], i) => (
-            <mesh key={i} position={[x, plate + low / 2, z]} raycast={() => null}>
-              <boxGeometry args={[w, low, d]} />
-              <meshStandardMaterial color={cut === 0 ? pal.terra : pal.upper} roughness={0.85} />
+      <group ref={solid}>
+        <Block b={b} pal={pal} storeys={cut} whole={plate === null} />
+        {plate !== null && (
+          <>
+            {/* The floor you picked: its plate, and walls cut off at waist height. */}
+            <mesh position={[0, plate - 0.15, 0]} raycast={() => null}>
+              <boxGeometry args={[b.w, 0.3, b.d]} />
+              <meshStandardMaterial color={pal.floor} roughness={0.95} />
             </mesh>
-          ))}
-          {/* The floors above, as see-through glass, so the block still reads as a whole building. */}
-          <mesh position={[0, (plate + low + full) / 2, 0]} raycast={() => null}>
-            <boxGeometry args={[b.w, full - plate - low, b.d]} />
-            <meshStandardMaterial color={pal.upper} transparent opacity={0.16} depthWrite={false} />
-          </mesh>
-          <lineSegments geometry={outline} position={[0, full / 2, 0]} raycast={() => null}>
-            <lineBasicMaterial color="#9a9a9a" transparent opacity={0.6} />
+            {(
+              [
+                [b.w, wall, 0, b.d / 2 - wall / 2],
+                [b.w, wall, 0, -b.d / 2 + wall / 2],
+                [wall, b.d, b.w / 2 - wall / 2, 0],
+                [wall, b.d, -b.w / 2 + wall / 2, 0],
+              ] as const
+            ).map(([w, d, x, z], i) => (
+              <mesh key={i} position={[x, plate + low / 2, z]} raycast={() => null}>
+                <boxGeometry args={[w, low, d]} />
+                <meshStandardMaterial color={cut === 0 ? pal.terra : pal.upper} roughness={0.85} />
+              </mesh>
+            ))}
+            {/* The floors above, as see-through glass, so the block still reads as a whole building. */}
+            <mesh position={[0, (plate + low + full) / 2, 0]} raycast={() => null}>
+              <boxGeometry args={[b.w, full - plate - low, b.d]} />
+              <meshStandardMaterial color={pal.upper} transparent opacity={0.16} depthWrite={false} />
+            </mesh>
+            <lineSegments geometry={outline} position={[0, full / 2, 0]} raycast={() => null}>
+              <lineBasicMaterial color="#9a9a9a" transparent opacity={0.6} />
+            </lineSegments>
+          </>
+        )}
+        {plate === null && !lit && (
+          <lineSegments geometry={roofEdge} position={[0, full + lift + 0.02, 0]} raycast={() => null}>
+            <lineBasicMaterial color={pal.blue} />
           </lineSegments>
-        </>
-      )}
+        )}
+      </group>
+      {/* The ghost: the block's outline alone, faded in as the solid block fades out. */}
+      <lineSegments geometry={outline} position={[0, full / 2, 0]} raycast={() => null}>
+        <lineBasicMaterial ref={edge} color={pal.muted} transparent opacity={0} depthWrite={false} />
+      </lineSegments>
       {/* Tap target over the whole footprint. */}
       <mesh
         position={[0, (plate ?? full + lift) + 0.05, 0]}
@@ -262,18 +335,15 @@ function BuildingBlock({
         <planeGeometry args={[b.w, b.d]} />
         <meshBasicMaterial color={pal.blue} transparent opacity={lit ? 0.28 : 0} depthWrite={false} />
       </mesh>
-      {plate === null && !lit && (
-        <lineSegments geometry={roofEdge} position={[0, full + lift + 0.02, 0]} raycast={() => null}>
-          <lineBasicMaterial color={pal.blue} />
-        </lineSegments>
-      )}
       {lit && (
         <lineSegments geometry={outline} position={[0, full / 2, 0]} raycast={() => null}>
           <lineBasicMaterial color={pal.blue} />
         </lineSegments>
       )}
       <Html position={[0, top + 2.2, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-        <span className="border-2 border-[#e52e82] bg-white px-1.5 py-0.5 font-display text-sm whitespace-nowrap text-fixed-ink">
+        <span
+          className={`border-2 bg-white px-1.5 py-0.5 font-display text-sm whitespace-nowrap text-fixed-ink transition-opacity duration-500 ${ghost ? "border-[#bbb] opacity-45" : "border-[#e52e82]"}`}
+        >
           {b.name}
         </span>
       </Html>
@@ -414,7 +484,14 @@ function ShadowsOnce({ deps }: { deps: unknown[] }) {
     const id = requestAnimationFrame(() => {
       get().gl.shadowMap.needsUpdate = true;
     });
-    return () => cancelAnimationFrame(id);
+    // And once more after a ghost fade has finished, so faded blocks stop casting shadows.
+    const late = setTimeout(() => {
+      get().gl.shadowMap.needsUpdate = true;
+    }, 520);
+    return () => {
+      cancelAnimationFrame(id);
+      clearTimeout(late);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [get, ...deps]);
   return null;
@@ -443,6 +520,16 @@ function FitOnMount({ at }: { at: Point }) {
   return null;
 }
 
+/** Calls `onReady` once the scene has drawn a few frames, so timed sequences start when it's visible. */
+function OnFirstFrames({ onReady }: { onReady?: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => {
+    frames.current += 1;
+    if (frames.current === 3) onReady?.();
+  });
+  return null;
+}
+
 /** Stops the map being dragged off the campus: the point you orbit stays over the site. */
 function KeepOnCampus() {
   useFrame(({ controls: raw, camera }) => {
@@ -461,6 +548,8 @@ function KeepOnCampus() {
 
 const MIN_ZOOM = 30;
 const MAX_ZOOM = 130;
+/** The opening's limit: far enough to fit the whole campus in a portrait phone. */
+export const FAR_ZOOM = 240;
 const clampZoom = (d: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, d));
 
 function CameraRig({ focus }: { focus: Focus | null }) {
@@ -473,6 +562,7 @@ function CameraRig({ focus }: { focus: Focus | null }) {
     toT: THREE.Vector3;
     fromP: THREE.Vector3;
     toP: THREE.Vector3;
+    ms: number;
   } | null>(null);
   useEffect(() => {
     if (!focus || !controls) return;
@@ -482,20 +572,21 @@ function CameraRig({ focus }: { focus: Focus | null }) {
     if (dir.y < 0.5) dir.set(-14, 92, 40).normalize();
     const toP = focus.eyeLevel
       ? new THREE.Vector3(focus.x + focus.distance, EYE_CAMERA, focus.z)
-      : toT.clone().add(dir.multiplyScalar(clampZoom(focus.distance)));
+      : toT.clone().add(dir.multiplyScalar(focus.far ? focus.distance : clampZoom(focus.distance)));
     anim.current = {
       t0: performance.now(),
       fromT: controls.target.clone(),
       toT,
       fromP: camera.position.clone(),
       toP,
+      ms: focus.duration ?? 900,
     };
   }, [focus, controls, camera]);
   useFrame(() => {
     const a = anim.current;
     if (!a || !controls) return;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const k = reduce ? 1 : Math.min(1, (performance.now() - a.t0) / 900);
+    const k = reduce ? 1 : Math.min(1, (performance.now() - a.t0) / a.ms);
     const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     controls.target.lerpVectors(a.fromT, a.toT, e);
     camera.position.lerpVectors(a.fromP, a.toP, e);
@@ -573,6 +664,16 @@ export interface CampusSceneProps {
   onSelectProject: (id: string) => void;
   /** Stop drawing while something covers the map (street view), so the two scenes don't share the CPU. */
   paused?: boolean;
+  /** Buildings off the route, drawn as faint outlines. */
+  ghost?: string[];
+  /** Draw the route over the blocks, not hidden inside them: for the opening look at the whole campus. */
+  routeOnTop?: boolean;
+  /** Lift the zoom limit and thin the haze, while the opening shows the whole campus and flies in. */
+  farZoom?: boolean;
+  /** The visitor touched the map: an opening flight in progress should stop and hand over. */
+  onUserMove?: () => void;
+  /** Called once, after the scene's first few frames are on screen. */
+  onReady?: () => void;
 }
 
 export default function CampusScene(props: CampusSceneProps) {
@@ -598,6 +699,8 @@ export default function CampusScene(props: CampusSceneProps) {
     return () => mq.removeEventListener("change", update);
   }, []);
   const pinned = new Set(stops.map((s) => s.id));
+  const ghosted = new Set(props.ghost ?? []);
+  const ghostKey = [...ghosted].sort().join(",");
   if (!pal) return null;
 
   return (
@@ -611,10 +714,12 @@ export default function CampusScene(props: CampusSceneProps) {
       dpr={[1, 2]}
       frameloop={props.paused ? "never" : "always"}
       style={{ touchAction: "none" }}
+      onPointerDown={props.onUserMove}
+      onWheel={props.onUserMove}
       onPointerMissed={() => props.onSelectBuilding("")}
     >
       <color attach="background" args={[pal.bg]} />
-      <fog attach="fog" args={[pal.bg, 110, 240]} />
+      <fog attach="fog" args={[pal.bg, props.farZoom ? 220 : 110, props.farZoom ? 420 : 240]} />
       {/* Bright tropical sun, as in the footage: warm key light from high in the south, soft sky fill. */}
       <hemisphereLight args={["#ffffff", "#d8c8a8", 1.5]} />
       <directionalLight
@@ -633,7 +738,7 @@ export default function CampusScene(props: CampusSceneProps) {
         shadow-camera-near={10}
         shadow-camera-far={200}
       />
-      {pal.shadows !== false && <ShadowsOnce deps={[floor, c.buildings]} />}
+      {pal.shadows !== false && <ShadowsOnce deps={[floor, c.buildings, ghostKey]} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -1]} receiveShadow>
         <planeGeometry args={[140, 110]} />
         <meshStandardMaterial color={pal.ground} />
@@ -680,6 +785,7 @@ export default function CampusScene(props: CampusSceneProps) {
           pal={pal}
           selected={props.selectedBuilding === b.id}
           floor={floor}
+          ghost={ghosted.has(b.id)}
           onSelect={() => props.onSelectBuilding(b.id)}
         />
       ))}
@@ -727,6 +833,8 @@ export default function CampusScene(props: CampusSceneProps) {
           lineWidth={i === 0 ? 6 : 3}
           transparent
           opacity={i === 0 ? 1 : 0.45}
+          depthTest={!props.routeOnTop}
+          renderOrder={props.routeOnTop ? 5 : 0}
         />
       ))}
       {stops.map((s) => (
@@ -754,7 +862,7 @@ export default function CampusScene(props: CampusSceneProps) {
         // A narrow zoom band: close enough to read a building, never so close the campus is lost, never
         // so far it shrinks to a speck. Zoom is slowed so one pinch doesn't lurch.
         minDistance={MIN_ZOOM}
-        maxDistance={MAX_ZOOM}
+        maxDistance={props.farZoom ? FAR_ZOOM : MAX_ZOOM}
         zoomSpeed={0.6}
         rotateSpeed={0.6}
         screenSpacePanning={false}
@@ -762,6 +870,7 @@ export default function CampusScene(props: CampusSceneProps) {
       <KeepOnCampus />
       <FitOnMount at={from} />
       <CameraRig focus={focus} />
+      <OnFirstFrames onReady={props.onReady} />
     </Canvas>
   );
 }
