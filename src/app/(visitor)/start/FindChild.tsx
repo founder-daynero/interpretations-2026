@@ -176,12 +176,6 @@ export function FindChild({
   };
   return (
     <Frame label="Find your child’s project" onBack={onBack}>
-      <div className="flex justify-end gap-4">
-        <button className={textBtn} onClick={onExplore}>
-          Skip to the exhibition
-        </button>
-      </div>
-      <p className="text-[12px] font-bold tracking-[0.13em] text-muted uppercase">Find your child&apos;s project</p>
       <h1 className={h1}>What&apos;s your child&apos;s full name?</h1>
       <form onSubmit={search} className="my-5 flex gap-2" autoComplete="off">
         <label className="sr-only" htmlFor="child-name">
@@ -199,6 +193,9 @@ export function FindChild({
         />
         <button className={primaryBtn}>Find</button>
       </form>
+      <button className={`${textBtn} mb-5 self-start`} onClick={onExplore}>
+        Skip, just pick what to see
+      </button>
       <div aria-live="polite" className="flex flex-col gap-2.5">
         {asked && !list.length && (
           <p>
