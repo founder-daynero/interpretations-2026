@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { floorName } from "@/lib/domain/campus";
 import { ButtonLink } from "@/components/ui";
 import type { Stop } from "@/lib/domain/routing";
@@ -166,6 +166,7 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
   const moved = useRef(false);
   const width = useRef(1);
+  const [boxW, setBoxW] = useState(1);
   const last = stops.length - 1;
   const cur = Math.min(at, last);
   let projectsBefore = 0;
@@ -180,6 +181,26 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
   };
   // Past either end the card gives a little, then springs back.
   const offset = drag === null ? 0 : (cur === 0 && drag > 0) || (cur === last && drag < 0) ? drag / 3 : drag;
+  // While dragging, the card you are pulling in fades and settles with your finger, so the gap never
+  // shows blank; on release everything eases to rest.
+  const p = Math.min(1, Math.abs(offset) / boxW);
+  const incoming = offset < 0 ? cur + 1 : offset > 0 ? cur - 1 : -1;
+  const cardStyle = (i: number): CSSProperties => {
+    if (drag !== null && drag !== 0) {
+      if (i === cur) return { opacity: 1 - p * 0.5, transition: "none" };
+      if (i === incoming) {
+        const dir = i > cur ? 1 : -1;
+        return { opacity: p, transform: `translateX(${dir * 28 * (1 - p)}px) scale(${0.97 + 0.03 * p})`, transition: "none" };
+      }
+      return { opacity: 0, transition: "none" };
+    }
+    return {
+      opacity: i === cur ? 1 : 0,
+      transform: i === cur ? "none" : `translateX(${i > cur ? 28 : -28}px) scale(.97)`,
+      transition: "opacity 440ms ease, transform 560ms cubic-bezier(.22,1,.36,1)",
+      transitionDelay: i === cur ? "90ms" : "0ms",
+    };
+  };
   const end = () => {
     if (drag !== null && moved.current) {
       if (drag < -width.current * 0.16) go(cur + 1);
@@ -205,6 +226,7 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
         start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
         moved.current = false;
         width.current = e.currentTarget.offsetWidth;
+        setBoxW(width.current);
       }}
       onPointerMove={(e) => {
         const st = start.current;
@@ -249,12 +271,7 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
             aria-hidden={i !== cur}
             inert={i !== cur}
             className="w-full flex-none"
-            style={{
-              opacity: i === cur ? 1 : 0,
-              transform: i === cur ? "none" : `translateX(${i > cur ? 28 : -28}px) scale(.97)`,
-              transition: "opacity 440ms ease, transform 560ms cubic-bezier(.22,1,.36,1)",
-              transitionDelay: i === cur ? "90ms" : "0ms",
-            }}
+            style={cardStyle(i)}
           >
             <NextCard stop={st} n={numbered[i]} first={i === 0} />
           </li>
