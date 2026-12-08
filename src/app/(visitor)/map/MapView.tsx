@@ -521,7 +521,7 @@ function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; o
   const term = q.trim().toLowerCase();
   const buildings = c.buildings.filter((b) => !term || b.name.toLowerCase().includes(term));
   // An interest name ("film", "games") finds its projects too, so a visitor can search by what they like.
-  const clusterHit = new Set(c.clusters.filter((k) => term && k.name.toLowerCase().includes(term)).map((k) => k.id));
+  const clusterHit = new Set(c.clusters.filter((k) => term && (k.name + " " + k.official).toLowerCase().includes(term)).map((k) => k.id));
   const projects = term
     ? c.projects
         .filter(

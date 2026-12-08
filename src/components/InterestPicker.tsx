@@ -1,37 +1,27 @@
 "use client";
-import { useState } from "react";
-import {
-  CLUSTER_ICONS,
-  Check,
-  Footer,
-  Label,
-  cardClass,
-  inkOn,
-  primaryBtn,
-  textBtn,
-} from "@/components/OnboardingParts";
+import { useMemo, useState } from "react";
+import { Footer, Label, primaryBtn } from "@/components/OnboardingParts";
 import type { ClusterId, Preferences } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 
 /**
- * Every interest as a card: a coloured strip with the cluster's icon, then its name. Tap the ones you
- * like and they turn yellow. Untouched interests stay neutral, so the journey can still add a
- * discovery pick from them.
+ * The disciplines on show, as chips a visitor can scan in a few seconds: the discipline, how many
+ * projects carry it, and two of their names, so "Creative technology" means something concrete before
+ * it is tapped. A live line under the chips says how many projects the picks cover. Picking nothing is
+ * allowed: the route is then a mix.
  */
 export function InterestPicker({
   initial,
   onDone,
-  title = "What draws you in?",
-  intro = "Pick a few. You can change them later.",
-  cta = "Continue",
-  surprise = "I’m open to anything",
+  title = "What do you want to see?",
+  intro = "Pick the fields you care about. We’ll route you through the projects that use them.",
+  cta = "Show my route",
 }: {
   initial?: Preferences;
   onDone: (prefs: Preferences) => void;
   title?: string;
   intro?: string;
   cta?: string;
-  surprise?: string;
 }) {
   const c = useCatalog();
   const [picked, setPicked] = useState<Set<ClusterId>>(
@@ -42,6 +32,15 @@ export function InterestPicker({
           .map(([k]) => k as ClusterId),
       ),
   );
+  const members = useMemo(() => {
+    const m = new Map<ClusterId, string[]>();
+    for (const p of c.projects) for (const k of p.clusters) m.set(k, [...(m.get(k) ?? []), p.title]);
+    return m;
+  }, [c.projects]);
+  const covered = useMemo(
+    () => c.projects.filter((p) => p.clusters.some((k) => picked.has(k))).length,
+    [c.projects, picked],
+  );
   const toggle = (id: ClusterId) =>
     setPicked((s) => {
       const next = new Set(s);
@@ -49,66 +48,50 @@ export function InterestPicker({
       else next.add(id);
       return next;
     });
-  const build = () => onDone(Object.fromEntries([...picked].map((id) => [id, "like"])) as Preferences);
+  const done = () => onDone(Object.fromEntries([...picked].map((id) => [id, "like"])) as Preferences);
 
   return (
     <div className="flex flex-col">
       <Label title={title} hint={intro} />
-      <ul className="grid grid-cols-1 gap-[9px] sm:grid-cols-2">
-        {c.clusters.map((t) => {
-          const on = picked.has(t.id);
-          return (
-            <li key={t.id}>
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggle(t.id)}
-                className={`${cardClass(on)} h-full min-h-[82px] items-stretch overflow-hidden`}
-              >
-                <span
-                  aria-hidden
-                  className="grid w-[64px] flex-none place-items-center border-r border-line"
-                  style={{ background: t.color, color: inkOn(t.color) }}
+      <ul className="flex flex-wrap gap-2" aria-label="Disciplines">
+        {c.clusters
+          .filter((t) => members.has(t.id))
+          .map((t) => {
+            const on = picked.has(t.id);
+            const names = members.get(t.id) ?? [];
+            return (
+              <li key={t.id} className="max-w-full">
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(t.id)}
+                  title={t.official}
+                  className={`flex min-h-11 max-w-full flex-col items-start rounded-card border px-3.5 py-2 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
+                    on ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line bg-bg text-ink hover:border-ink"
+                  }`}
                 >
-                  <svg
-                    viewBox="0 0 32 32"
-                    className="size-8"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.7}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    {CLUSTER_ICONS[t.id]}
-                  </svg>
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-3.5 pr-2 pl-4">
-                  <span
-                    aria-hidden
-                    className={`text-[10px] font-bold tracking-[0.1em] uppercase ${on ? "text-fixed-ink/70" : "text-muted"}`}
-                  >
-                    Interest{on ? " · Picked" : ""}
+                  <span className="flex items-baseline gap-2">
+                    <span className="text-[16px] leading-tight font-semibold">{t.name}</span>
+                    <span className={`text-[12px] ${on ? "text-fixed-ink/70" : "text-muted"}`}>{names.length}</span>
                   </span>
-                  <span className="font-display text-[24px] leading-none">{t.name}</span>
-                </span>
-                <span className="p-3">
-                  <Check on={on} />
-                </span>
-              </button>
-            </li>
-          );
-        })}
+                  <span className={`line-clamp-1 text-[12px] ${on ? "text-fixed-ink/75" : "text-muted"}`}>
+                    {names.slice(0, 2).join(", ")}
+                    {names.length > 2 ? "…" : ""}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
       </ul>
       <Footer
-        status={picked.size ? `${picked.size} interest${picked.size === 1 ? "" : "s"} picked` : "Your day. Your way."}
+        status={
+          picked.size
+            ? `${covered} of ${c.projects.length} projects match`
+            : "Nothing picked? You’ll get a mix across every field."
+        }
       >
-        {!picked.size && (
-          <button type="button" className={`${textBtn} self-center`} onClick={() => onDone({})}>
-            {surprise}
-          </button>
-        )}
-        <button type="button" disabled={!picked.size} onClick={build} className={primaryBtn}>
-          {cta}
+        <button type="button" onClick={done} className={primaryBtn} data-testid="show-route">
+          {picked.size ? cta : "Show me a mix"}
         </button>
       </Footer>
     </div>

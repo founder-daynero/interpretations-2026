@@ -1,33 +1,49 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { CLUSTER_ICONS, inkOn } from "@/components/OnboardingParts";
+import { inkOn } from "@/components/OnboardingParts";
 import { floorName } from "@/lib/domain/campus";
 import type { Cluster, ClusterId, Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useVisitor } from "@/lib/visitor/hooks";
 
 /**
- * Every project as a tile, grouped under the same interests the visitor sorted at the start. Interests
- * they picked come first. Each project sits under one interest only (one they picked if it has one,
- * otherwise whichever of its interests is shortest so far), so the page lists 35 tiles, not 100.
- * Tapping a tile opens its details in place; the full page is one more tap for sharing and badges.
+ * Every project, filtered by discipline. The chips start on the disciplines the visitor picked at the
+ * start; tapping one adds or removes it, and each chip's number says how many projects carry it. The
+ * find box matches titles, descriptions and the other words people use for a field ("HCI", "3D
+ * printing", "documentary"). Projects that match more of the chosen disciplines come first. Tapping a
+ * tile opens its details in place.
  */
 export function ProjectList() {
   const c = useCatalog();
   const s = useVisitor();
   const [open, setOpen] = useState<string | null>(null);
-
-  const picked = useMemo(
+  const [query, setQuery] = useState("");
+  const [chosen, setChosen] = useState<Set<ClusterId>>(
     () =>
       new Set(
         Object.entries(s.prefs)
           .filter(([, v]) => v === "like" || v === "love")
           .map(([k]) => k as ClusterId),
       ),
-    [s.prefs],
   );
-  const groups = useMemo(() => groupByInterest(c.projects, c.clusters, picked), [c.projects, c.clusters, picked]);
+  const toggle = (id: ClusterId) =>
+    setChosen((x) => {
+      const next = new Set(x);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const counts = useMemo(() => {
+    const m = new Map<ClusterId, number>();
+    for (const p of c.projects) for (const k of p.clusters) m.set(k, (m.get(k) ?? 0) + 1);
+    return m;
+  }, [c.projects]);
+  const shown = useMemo(
+    () => filterProjects(c.projects, c.clusters, chosen, query),
+    [c.projects, c.clusters, chosen, query],
+  );
 
   // Escape closes an open tile.
   useEffect(() => {
@@ -37,80 +53,87 @@ export function ProjectList() {
     return () => removeEventListener("keydown", onKey);
   }, [open]);
 
+  const filtering = chosen.size > 0 || query.trim() !== "";
   return (
     <div>
-      <h1 className="text-[clamp(42px,7vw,68px)]">All {c.projects.length} projects</h1>
+      <h1 className="text-[clamp(42px,7vw,68px)]">Projects</h1>
       <p className="mt-2 max-w-[52ch] text-muted">
-        Sorted by the interests you picked at the start{picked.size ? ", yours first" : ""}. Tap a project to read about
-        it.
+        Filter by the skills and fields you&apos;re looking for. Tap a project to read about it.
       </p>
-      <nav
-        aria-label="Jump to an interest"
-        className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
-      >
-        {groups.map(({ cluster: k, projects }) => (
-          <a
-            key={k.id}
-            href={`#interest-${k.id}`}
-            className="flex min-h-10 flex-none items-center gap-2 rounded-control border border-line px-2.5 text-[14px] font-semibold whitespace-nowrap text-ink no-underline"
-          >
-            <i aria-hidden className="inline-block size-3 flex-none rounded-full" style={{ background: k.color }} />
-            {k.name}
-            <span className="text-muted">{projects.length}</span>
-          </a>
-        ))}
-      </nav>
-
-      {groups.map(({ cluster: k, projects }) => (
-        <section
-          key={k.id}
-          id={`interest-${k.id}`}
-          aria-labelledby={`interest-${k.id}-title`}
-          className="mt-8 scroll-mt-[calc(var(--header-h)+12px)]"
+      <div className="sticky top-[var(--header-h)] z-10 -mx-4 mt-4 border-b border-line bg-bg/95 px-4 pt-2 pb-3 backdrop-blur sm:mx-0 sm:px-0">
+        <label className="flex min-h-11 items-center gap-2 rounded-control border border-line px-3 focus-within:border-ink">
+          <span className="sr-only">Find a project or a skill</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find a project or a skill, e.g. HCI, 3D printing"
+            className="min-w-0 flex-1 bg-transparent text-[16px] outline-none"
+          />
+        </label>
+        <ul
+          aria-label="Filter by discipline"
+          className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap"
         >
-          <header className="flex items-stretch overflow-hidden rounded-card border border-line">
-            <span
-              aria-hidden
-              className="grid w-14 flex-none place-items-center"
-              style={{ background: k.color, color: inkOn(k.color) }}
+          {c.clusters
+            .filter((k) => counts.get(k.id))
+            .map((k) => {
+              const on = chosen.has(k.id);
+              return (
+                <li key={k.id} className="flex-none">
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    title={k.official}
+                    onClick={() => toggle(k.id)}
+                    className={`flex min-h-10 items-center gap-1.5 rounded-control border px-2.5 text-[14px] font-semibold whitespace-nowrap transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.96] ${
+                      on ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line text-ink hover:border-ink"
+                    }`}
+                  >
+                    {k.name}
+                    <span className={on ? "text-fixed-ink/70" : "text-muted"}>{counts.get(k.id)}</span>
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+        <p className="mt-1.5 flex items-center gap-3 text-[13px] text-muted" aria-live="polite">
+          <span>
+            {shown.length} of {c.projects.length} projects
+          </span>
+          {filtering && (
+            <button
+              type="button"
+              className="min-h-8 underline underline-offset-2"
+              onClick={() => {
+                setChosen(new Set());
+                setQuery("");
+              }}
             >
-              <svg
-                viewBox="0 0 32 32"
-                className="size-7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.7}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {CLUSTER_ICONS[k.id]}
-              </svg>
-            </span>
-            <span className="min-w-0 flex-1 px-3.5 py-2.5">
-              <span className="eyebrow block text-[11px] text-muted">
-                {picked.has(k.id) ? "Your interest" : "Interest"} · {projects.length} project
-                {projects.length === 1 ? "" : "s"}
-              </span>
-              <h2 id={`interest-${k.id}-title`} className="text-[28px]">
-                {k.name}
-              </h2>
-              <p className="text-[14px] text-muted">{k.blurb}</p>
-            </span>
-          </header>
-          <ul className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-            {projects.map((p) => (
-              <ProjectTile
-                key={p.id}
-                project={p}
-                home={k}
-                open={open === p.id}
-                onToggle={() => setOpen((o) => (o === p.id ? null : p.id))}
-                status={s.collected.includes(p.id) ? "Collected" : s.picks.includes(p.id) ? "In your plan" : undefined}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+              Clear filters
+            </button>
+          )}
+        </p>
+      </div>
+
+      {shown.length === 0 ? (
+        <p className="mt-8 text-muted">No project matches that yet. Try another word, or clear the filters.</p>
+      ) : (
+        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4" data-testid="project-grid">
+          {shown.map(({ project: p, home }, i) => (
+            <ProjectTile
+              key={p.id}
+              project={p}
+              home={home}
+              index={i}
+              chosen={chosen}
+              open={open === p.id}
+              onToggle={() => setOpen((o) => (o === p.id ? null : p.id))}
+              status={s.picks.includes(p.id) ? "In your plan" : undefined}
+            />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -118,22 +141,29 @@ export function ProjectList() {
 function ProjectTile({
   project: p,
   home,
+  index,
+  chosen,
   open,
   onToggle,
   status,
 }: {
   project: Project;
   home: Cluster;
+  index: number;
+  chosen: Set<ClusterId>;
   open: boolean;
   onToggle: () => void;
   status?: string;
 }) {
   const c = useCatalog();
   const b = c.buildings.find((x) => x.id === p.buildingId);
-  const others = p.clusters.filter((k) => k !== home.id).map((k) => c.clusters.find((x) => x.id === k)!);
+  const tags = p.clusters.map((k) => c.clusters.find((x) => x.id === k)!).filter(Boolean);
   const panel = `project-${p.id}-more`;
   return (
-    <li className={open ? "col-span-full" : ""}>
+    <li
+      className={`tile-in ${open ? "col-span-full" : ""}`}
+      style={{ animationDelay: `${Math.min(index, 12) * 28}ms` }}
+    >
       <div
         className={`overflow-hidden rounded-card border bg-panel transition-[border-color] ${open ? "border-fixed-ink dark:border-ink" : "border-transparent"}`}
       >
@@ -158,13 +188,18 @@ function ProjectTile({
               {c.buildingName(p.buildingId)}
               {status ? ` · ${status}` : ""}
             </span>
-            {others.length > 0 && (
-              <span className="mt-1.5 flex gap-1" aria-label={`Also: ${others.map((k) => k.name).join(", ")}`}>
-                {others.map((k) => (
-                  <i key={k.id} className="inline-block size-2.5 rounded-full" style={{ background: k.color }} />
-                ))}
-              </span>
-            )}
+            <span className="mt-1.5 flex flex-wrap gap-1">
+              {tags.map((k) => (
+                <span
+                  key={k.id}
+                  className={`border px-1.5 py-px text-[11px] leading-snug font-semibold ${
+                    chosen.has(k.id) ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line text-muted"
+                  }`}
+                >
+                  {k.name}
+                </span>
+              ))}
+            </span>
           </span>
           {open && (
             <span className="self-start text-[14px] font-semibold underline" aria-hidden>
@@ -224,17 +259,29 @@ function ProjectTile({
   );
 }
 
-/** One interest per project: one the visitor picked if any, else the least-filled of its own interests. */
-function groupByInterest(projects: Project[], clusters: Cluster[], picked: Set<ClusterId>) {
-  const buckets = new Map<ClusterId, Project[]>(clusters.map((k) => [k.id, []]));
-  for (const p of [...projects].sort((a, b) => a.n - b.n)) {
-    const mine = p.clusters.filter((k) => picked.has(k));
-    const pool = mine.length ? mine : p.clusters;
-    const home = pool.reduce((best, k) =>
-      (buckets.get(k)?.length ?? 0) < (buckets.get(best)?.length ?? 0) ? k : best,
-    );
-    buckets.get(home)?.push(p);
-  }
-  const ordered = [...clusters.filter((k) => picked.has(k.id)), ...clusters.filter((k) => !picked.has(k.id))];
-  return ordered.map((k) => ({ cluster: k, projects: buckets.get(k.id) ?? [] })).filter((g) => g.projects.length);
+/**
+ * The projects to show: any that carry one of the chosen disciplines (all, if none is chosen) and match
+ * the find box. Those matching more chosen disciplines come first, then by project number. Each keeps
+ * one "home" discipline for its colour: a chosen one if it has one.
+ */
+function filterProjects(projects: Project[], clusters: Cluster[], chosen: Set<ClusterId>, query: string) {
+  const q = query.trim().toLowerCase();
+  const byId = new Map(clusters.map((k) => [k.id, k]));
+  return projects
+    .map((p) => {
+      const hits = p.clusters.filter((k) => chosen.has(k)).length;
+      const words = [
+        p.title,
+        p.fullTitle,
+        p.oneLiner,
+        String(p.n),
+        ...p.clusters.flatMap((k) => [byId.get(k)?.name ?? "", byId.get(k)?.official ?? ""]),
+      ]
+        .join(" ")
+        .toLowerCase();
+      const home = byId.get(p.clusters.find((k) => chosen.has(k)) ?? p.clusters[0]) ?? clusters[0];
+      return { project: p, home, hits, words };
+    })
+    .filter((x) => (chosen.size === 0 || x.hits > 0) && (!q || q.split(/\s+/).every((w) => x.words.includes(w))))
+    .sort((a, b) => b.hits - a.hits || a.project.n - b.project.n);
 }

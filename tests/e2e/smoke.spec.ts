@@ -1,35 +1,26 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/** Taps interests on the picker by name, then moves on to time and entrance. */
+/** Taps disciplines on the picker by name, then "Show my route". */
 async function pickInterests(page: Page, question: string, names: string[]) {
   await expect(page.getByRole("heading", { name: question })).toBeVisible();
   for (const name of names) {
-    const tile = page.getByRole("button", { name: new RegExp(`^${name}`) });
-    await tile.click();
-    await expect(tile).toHaveAttribute("aria-pressed", "true");
+    const chip = page.getByRole("button", { name: new RegExp(`^${name}`) });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
   }
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: names.length ? "Show my route" : "Show me a mix" }).click();
 }
 
-test("a gate link starts onboarding and builds a journey that opens on the map", async ({ page }) => {
+test("a gate link reaches the map in three taps and builds a five-stop journey", async ({ page }) => {
   await page.goto("/g/rizq");
-  await expect(page.getByRole("heading", { name: "Welcome to Interpretations" })).toBeVisible();
-  await page.getByRole("button", { name: "Get started" }).click();
-
   await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Continue/ })).toBeDisabled();
+  // Tap 1: who. Tap 2: one or more disciplines. Tap 3: show the route.
   await page.getByRole("button", { name: "Parent", exact: true }).click();
-  await page.getByRole("button", { name: /I’m thinking of Srishti for my child/ }).click();
-  await page.getByRole("button", { name: "Continue as Future Srishti parent" }).click();
-
-  await pickInterests(page, "What would you like to see?", ["Sound and machines", "Nature and climate"]);
-
-  await page.getByRole("radio", { name: /Time to wander/ }).click();
-  // The scanned gate is already the starting point.
-  await expect(page.getByRole("combobox", { name: "Where are you starting?" })).toHaveValue("rizq");
-  await page.getByRole("button", { name: "Find my route" }).click();
+  await pickInterests(page, "What would you like to see?", ["Sound design", "Creative technology"]);
 
   await expect(page).toHaveURL(/\/map$/);
+  // The scanned gate is where the route starts, so the map doesn't ask.
+  await expect(page.getByTestId("here-status")).not.toContainText("Where are you?");
   await page.getByRole("link", { name: "My plan" }).click();
   await expect(page.getByTestId("next-stop")).toBeVisible();
   await expect(page.getByTestId("journey-here")).toBeVisible();
@@ -37,7 +28,7 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
   await expect(page.getByTestId("here-chip")).toHaveAttribute("href", "/map?here=1");
   // The whole journey shows without a tap, in its own scroll box under the pinned destination.
   const timeline = page.getByTestId("timeline");
-  await expect(timeline.getByRole("listitem")).toHaveCount(7);
+  await expect(timeline.getByRole("listitem")).toHaveCount(5);
   await expect(page.getByTestId("next-stop")).toContainText("Heading to");
   await expect(page.getByRole("link", { name: "See all 35 projects" })).toBeVisible();
 
@@ -52,9 +43,9 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
 
   // The top box swipes sideways through the stops still to come.
   const carousel = page.getByTestId("stop-carousel");
-  await expect(carousel.locator("li")).toHaveCount(7);
+  await expect(carousel.locator("li")).toHaveCount(5);
   const region = page.getByRole("region", { name: /Stops still to come/ });
-  await expect(region).toHaveAttribute("aria-label", /1 of 7/);
+  await expect(region).toHaveAttribute("aria-label", /1 of 5/);
   // Drag the card itself to the left, as a finger would.
   const box = (await region.boundingBox())!;
   const y = box.y + box.height / 2;
@@ -63,35 +54,26 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
   await page.mouse.move(box.x + box.width * 0.5, y, { steps: 6 });
   await page.mouse.move(box.x + box.width * 0.2, y, { steps: 6 });
   await page.mouse.up();
-  await expect(region).toHaveAttribute("aria-label", /2 of 7/);
+  await expect(region).toHaveAttribute("aria-label", /2 of 5/);
   await region.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(region).toHaveAttribute("aria-label", /3 of 7/);
-  await expect(carousel.locator('li[aria-hidden="false"]')).toContainText("Stop 3 of 7");
+  await expect(region).toHaveAttribute("aria-label", /3 of 5/);
+  await expect(carousel.locator('li[aria-hidden="false"]')).toContainText("Stop 3 of 5");
 });
 
-test("the time picked sets the number of stops", async ({ page }) => {
-  await page.goto("/g/rooh");
-  await page.getByRole("button", { name: "Get started" }).click();
+test("the picker says how many projects the chosen disciplines cover", async ({ page }) => {
+  await page.goto("/start");
   await page.getByRole("button", { name: "Student", exact: true }).click();
-  await page.getByRole("button", { name: /I study at another MAHE institute/ }).click();
-  await page.getByRole("button", { name: "Continue as MAHE student" }).click();
-  await page.getByRole("button", { name: "I’m open to anything" }).click();
-  await page.getByRole("radio", { name: /A quick look/ }).click();
-  await page.getByRole("button", { name: "Find my route" }).click();
-  await expect(page).toHaveURL(/\/map$/);
-  await page.getByRole("link", { name: "My plan" }).click();
-  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(3);
+  await expect(page.getByText("Nothing picked? You’ll get a mix across every field.")).toBeVisible();
+  await page.getByRole("button", { name: /^AI and machine learning/ }).click();
+  await expect(page.getByText(/^\d+ of 35 projects match$/)).toBeVisible();
+  await expect(page.getByTestId("show-route")).toHaveText("Show my route");
 });
 
-test("an industry professional goes through interests to the map", async ({ page }) => {
+test("an industry professional goes through disciplines to the map", async ({ page }) => {
   await page.goto("/g/rooh");
-  await page.getByRole("button", { name: "Get started" }).click();
   await page.getByRole("button", { name: "Industry professional", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Skip to the map" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Continue as Industry professional" }).click();
-  await pickInterests(page, "Which fields are you scouting?", ["Sound and machines"]);
-  await page.getByRole("button", { name: "Find my route" }).click();
+  await pickInterests(page, "Which fields are you scouting?", ["Interaction design", "Film, video and animation"]);
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "My plan" }).click();
   await expect(page.getByTestId("next-stop")).toBeVisible();
@@ -99,35 +81,27 @@ test("an industry professional goes through interests to the map", async ({ page
 
 test("a Srishti parent finds their child's project and is taken to it on the map", async ({ page }) => {
   await page.goto("/g/rooh");
-  await page.getByRole("button", { name: "Get started" }).click();
   await page.getByRole("button", { name: "Parent", exact: true }).click();
-  await page.getByRole("button", { name: /My child studies at Srishti/ }).click();
-  await page.getByRole("button", { name: /See my child’s project first/ }).click();
-  await page.getByRole("button", { name: "Continue as Srishti parent" }).click();
+  await page.getByRole("button", { name: /Is your child exhibiting/ }).click();
 
   await page.getByRole("searchbox", { name: "Child's full name" }).fill("aadhithan karthik");
   await page.getByRole("button", { name: "Find", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Aadhithan Karthik/ })).toBeVisible();
   await page.getByRole("button", { name: "Add to my route and continue" }).click();
 
-  // Then interests, time and entrance, like everyone else, with the child's project kept on the route.
-  await expect(page.getByText(/is on your route/)).toBeVisible();
-  await pickInterests(page, "What draws you in?", ["Nature and climate"]);
-  await page.getByRole("radio", { name: /A quick look/ }).click();
-  await page.getByRole("button", { name: "Find my route" }).click();
+  // Then disciplines, like everyone else, with the child's project kept as the first stop.
+  await expect(page.getByText(/is your first stop/)).toBeVisible();
+  await pickInterests(page, "What draws you in?", ["Writing and journalism"]);
   await expect(page).toHaveURL(/\/map\?to=p32$/);
   await page.getByRole("link", { name: "My plan", exact: true }).click();
-  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(3);
+  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(5);
   await expect(page.getByTestId("timeline")).toContainText("Space Fish");
 });
 
 test("a misspelt child's name suggests close matches", async ({ page }) => {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Get started" }).click();
   await page.getByRole("button", { name: "Parent", exact: true }).click();
-  await page.getByRole("button", { name: /My child studies at Srishti/ }).click();
-  await page.getByRole("button", { name: /See my child’s project first/ }).click();
-  await page.getByRole("button", { name: "Continue as Srishti parent" }).click();
+  await page.getByRole("button", { name: /Is your child exhibiting/ }).click();
   await page.getByRole("searchbox", { name: "Child's full name" }).fill("Aadhitan Karthik");
   await page.getByRole("button", { name: "Find", exact: true }).click();
   await expect(page.getByText(/No exact match/)).toBeVisible();
@@ -138,20 +112,15 @@ test("a misspelt child's name suggests close matches", async ({ page }) => {
 test("back goes to the previous step, by button or by the phone's back gesture", async ({ page }) => {
   await page.goto("/start");
   const welcome = page.getByRole("dialog", { name: "Welcome" });
-  await page.getByRole("button", { name: "Get started" }).click();
-  await page.getByRole("button", { name: "Student", exact: true }).click();
-  await page.getByRole("button", { name: /I’m thinking of joining Srishti/ }).click();
-  await page.getByRole("button", { name: "Continue as Future Srishti student" }).click();
-  await expect(page.getByRole("heading", { name: "What would you love to make?" })).toBeVisible();
-  await page.getByRole("button", { name: "I’m open to anything" }).click();
-  await expect(page.getByRole("heading", { name: /Make a little time for it/ })).toBeVisible();
+  await page.getByRole("button", { name: "Parent", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "What would you like to see?" })).toBeVisible();
+  await page.getByRole("button", { name: /Is your child exhibiting/ }).click();
+  await expect(page.getByRole("searchbox", { name: "Child's full name" })).toBeVisible();
 
-  await welcome.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { name: "What would you love to make?" })).toBeVisible();
+  await welcome.getByRole("button", { name: "Back" }).first().click();
+  await expect(page.getByRole("heading", { name: "What would you like to see?" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
-  await welcome.getByRole("button", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { name: "Welcome to Interpretations" })).toBeVisible();
 });
 
 test("screens below the main tabs have a back button", async ({ page }) => {
@@ -164,25 +133,21 @@ test("screens below the main tabs have a back button", async ({ page }) => {
   await expect(page).toHaveURL(/\/projects$/);
 });
 
-test("interests can be picked with the keyboard", async ({ page }) => {
+test("disciplines can be picked with the keyboard", async ({ page }) => {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Get started" }).click();
-  await page.getByRole("button", { name: "Skip this step" }).click();
-  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
-  await page.getByRole("button", { name: /^Sound and machines/ }).focus();
+  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: /^Sound design/ }).focus();
   await page.keyboard.press("Space");
-  await expect(page.getByText("1 interest picked")).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).focus();
+  await expect(page.getByRole("button", { name: /^Sound design/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("show-route").focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: /Make a little time for it/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/map$/);
 });
 
 test("attending an event adds it to the journey", async ({ page }) => {
   await page.goto("/g/rooh");
-  await page.getByRole("button", { name: "Get started" }).click();
-  await page.getByRole("button", { name: "Skip this step" }).click();
-  await page.getByRole("button", { name: "I’m open to anything" }).click();
-  await page.getByRole("button", { name: "Find my route" }).click();
+  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "Events", exact: true }).click();
   const first = page.getByTestId("events").getByRole("listitem").first();
@@ -199,11 +164,17 @@ test("attending an event adds it to the journey", async ({ page }) => {
 
 test("project list and detail pages", async ({ page }) => {
   await page.goto("/projects");
-  await expect(page.getByRole("heading", { name: "All 35 projects" })).toBeVisible();
-  // Tiles are grouped under the onboarding interests, each project once.
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { name: "Sound and machines" })).toBeVisible();
-  await expect(main.getByRole("region").getByRole("listitem")).toHaveCount(35);
+  const grid = page.getByTestId("project-grid");
+  await expect(grid.getByRole("listitem")).toHaveCount(35);
+  // Discipline chips narrow the grid; the search box also matches the words people search for.
+  await main.getByRole("button", { name: /^Sound design/ }).click();
+  await expect(main.getByText(/^\d+ of 35 projects$/)).toBeVisible();
+  const narrowed = await grid.getByRole("listitem").count();
+  expect(narrowed).toBeLessThan(35);
+  await main.getByRole("button", { name: "Clear filters" }).click();
+  await expect(grid.getByRole("listitem")).toHaveCount(35);
   // Tapping a tile opens its details in place, without leaving the page.
   const tile = main.getByRole("button", { name: /Miniverse/ });
   await tile.click();
@@ -226,43 +197,32 @@ test("the postcard preview renders in demo mode", async ({ page, request }) => {
 
 test("a first-time visitor can skip every question and still get a plan", async ({ page }) => {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Skip the questions" }).click();
+  await page.getByRole("button", { name: "Skip, just show me the map" }).click();
   await expect(page).toHaveURL(/\/map$/);
   // No gate scanned and none picked, so the map asks where they are rather than guessing a gate.
   await expect(page.getByTestId("here-status")).toContainText("Where are you?");
   await page.getByRole("link", { name: "My plan", exact: true }).click();
-  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(7);
+  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(5);
 });
 
 test("every main section is one tap away in plain words", async ({ page }) => {
   await page.goto("/projects");
   const nav = page.getByRole("navigation", { name: "Sections" });
-  // Badges are opt-in, so a visitor who has not said who they are sees four tabs.
+  // Badges are off for this exhibition: four tabs for everyone.
   await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Events"]);
   await expect(page.getByRole("banner").getByRole("button", { name: "Back" })).toHaveCount(0);
 });
 
-test("badges stay hidden for parents until they switch them on", async ({ page }) => {
-  await page.goto("/");
-  await page.evaluate(() =>
-    localStorage.setItem(
-      "interp26-visitor",
-      JSON.stringify({ version: 1, persona: "prospective-parent", onboarded: true, picks: ["p3", "p12", "p20"] }),
-    ),
-  );
-  await page.reload();
-  const nav = page.getByRole("navigation", { name: "Sections" });
-  await expect(nav.getByRole("link", { name: "Badges" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Save/ })).toHaveCount(0);
-  await page.getByText("Collect badges as you go").click();
-  await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Badges", "Events"]);
-});
-
-test("students get badges from the start", async ({ page }) => {
+test("no badges, even for students", async ({ page }) => {
   await page.goto("/projects");
   await page.evaluate(() =>
     localStorage.setItem("interp26-visitor", JSON.stringify({ version: 1, persona: "srishti-student" })),
   );
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Badges" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText([
+    "Map",
+    "My plan",
+    "Projects",
+    "Events",
+  ]);
 });

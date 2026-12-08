@@ -226,3 +226,19 @@ a {
   background: var(--yellow);
   color: var(--fixed-ink);
 }
+
+/* Project tiles settle in when the filter changes: a short rise and fade, staggered by position. */
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.tile-in {
+  animation: tile-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-in {
+    animation: none;
+  }
+}

@@ -5,14 +5,35 @@
  * site measurement is known.
  */
 
-export const CLUSTER_IDS = ["eco", "mem", "perf", "comm", "sound", "hist", "make", "image"] as const;
+/**
+ * Disciplines, in the words a recruiter or studio lead would search for. Each project carries two to
+ * four. They replaced the sign-up book's thematic clusters ("Nature and climate" and so on), which told
+ * an outside visitor nothing about the skills on show. The type keeps the name "cluster" so routing,
+ * fairness and the admin keep working unchanged.
+ */
+export const CLUSTER_IDS = [
+  "interaction",
+  "code",
+  "ai",
+  "sound",
+  "fab",
+  "print",
+  "film",
+  "graphic",
+  "space",
+  "material",
+  "perf",
+  "writing",
+  "research",
+  "archive",
+] as const;
 export type ClusterId = (typeof CLUSTER_IDS)[number];
 
 export interface Cluster {
   id: ClusterId;
-  /** Plain-words name shown on the interest picker. */
+  /** The discipline as shown on the interest picker and filters. */
   name: string;
-  /** Official cluster name from the sign-up book. */
+  /** Other words people search for, such as "HCI, UX, tangible interfaces". Matched by the map's find box. */
   official: string;
   blurb: string;
   color: string;

@@ -145,7 +145,6 @@ function JourneyPanel() {
           See all {c.projects.length} projects
         </ButtonLink>
       </div>
-      <BadgeSwitch />
     </section>
   );
 }
@@ -407,37 +406,6 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
           ))}
       </div>
     </div>
-  );
-}
-
-/**
- * Badges are a side game. Students start with it on; parents and industry visitors only see this one
- * line, so it never competes with finding the next project.
- */
-function BadgeSwitch() {
-  const on = useBadgesOn();
-  const hydrated = useHydrated();
-  const { setBadges } = useActions();
-  if (!hydrated) return null;
-  return (
-    <label className="flex flex-none cursor-pointer items-center gap-3 rounded-card border border-line px-3 py-2 text-[14px]">
-      <span className="min-w-0 flex-1">
-        <strong>Collect badges as you go</strong>
-        <span className="block text-[13px] text-muted">A tap-your-phone game at each project. Optional.</span>
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
-        data-testid="badge-switch"
-        className="peer sr-only"
-        checked={on}
-        onChange={(e) => setBadges(e.target.checked)}
-      />
-      <span
-        aria-hidden
-        className="relative h-7 w-12 flex-none rounded-full bg-line transition-colors peer-checked:bg-yellow peer-focus-visible:outline-2 after:absolute after:top-1 after:left-1 after:size-5 after:rounded-full after:bg-bg after:shadow after:transition-transform peer-checked:after:translate-x-5"
-      />
-    </label>
   );
 }
 

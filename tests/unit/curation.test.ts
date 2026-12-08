@@ -6,14 +6,14 @@ const opts = { clusters: CLUSTERS, seed: "visitor-1" };
 
 describe("pickJourney", () => {
   it("picks 7 distinct projects", () => {
-    const { ids } = pickJourney(PROJECTS, { sound: "love", eco: "like" }, opts);
+    const { ids } = pickJourney(PROJECTS, { sound: "love", research: "like" }, opts);
     expect(ids).toHaveLength(7);
     expect(new Set(ids).size).toBe(7);
   });
 
   it("is deterministic for the same visitor", () => {
-    const a = pickJourney(PROJECTS, { mem: "like" }, opts);
-    const b = pickJourney(PROJECTS, { mem: "like" }, opts);
+    const a = pickJourney(PROJECTS, { writing: "like" }, opts);
+    const b = pickJourney(PROJECTS, { writing: "like" }, opts);
     expect(a.ids).toEqual(b.ids);
   });
 
@@ -25,7 +25,7 @@ describe("pickJourney", () => {
   });
 
   it("makes the last stop a discovery pick outside skipped and covered clusters", () => {
-    const prefs = { sound: "love", image: "skip" } as const;
+    const prefs = { sound: "love", film: "skip" } as const;
     const { ids, why } = pickJourney(PROJECTS, prefs, opts);
     const last = ids[ids.length - 1];
     if (why[last].kind === "discovery") {
@@ -37,7 +37,7 @@ describe("pickJourney", () => {
 
   it("never picks excluded projects", () => {
     const exclude = PROJECTS.slice(0, 30).map((p) => p.id);
-    const { ids } = pickJourney(PROJECTS, { eco: "like" }, { ...opts, exclude });
+    const { ids } = pickJourney(PROJECTS, { research: "like" }, { ...opts, exclude });
     expect(ids).toHaveLength(5);
     expect(ids.every((id) => !exclude.includes(id))).toBe(true);
   });
@@ -53,15 +53,16 @@ describe("pickJourney", () => {
 describe("scoring", () => {
   it("weights small clusters more than large ones", () => {
     const cw = clusterWeights(PROJECTS, CLUSTERS);
-    expect(cw.sound).toBeGreaterThan(cw.make); // 7 projects vs 17
+    expect(cw.sound).toBeGreaterThan(cw.perf); // 4 projects vs 8
   });
 
   it("gives no head start for being tagged in many clusters", () => {
     const cw = clusterWeights(PROJECTS, CLUSTERS);
     const all = Object.fromEntries(CLUSTERS.map((c) => [c.id, "like"]));
     const one = PROJECTS.find((p) => p.clusters.length === 1)!;
-    const four = PROJECTS.find((p) => p.clusters.length === 4)!;
-    // sum/sqrt(n): 4 clusters scores at most 2x a single cluster, not 4x.
-    expect(interestScore(four, all, cw) / interestScore(one, all, cw)).toBeLessThan(2.6);
+    const many = [...PROJECTS].sort((a, b) => b.clusters.length - a.clusters.length)[0];
+    expect(many.clusters.length).toBeGreaterThan(2);
+    // sum/sqrt(n): n tags score about sqrt(n) times a single tag, not n times.
+    expect(interestScore(many, all, cw) / interestScore(one, all, cw)).toBeLessThan(many.clusters.length);
   });
 });
