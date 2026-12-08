@@ -63,7 +63,8 @@ function MapInner() {
   );
   const walkStops = useMemo(() => buildStops(walks), [walks]);
   // Whole buildings first; pick a floor to cut them open.
-  const [floor, setFloor] = useState<number | null>(null);
+  // undefined until the visitor picks: then the route's first step decides (see below).
+  const [floorChoice, setFloor] = useState<number | null | undefined>(undefined);
   // Street view: where you stand, and the project it guides you to.
   const [street, setStreet] = useState<Stop | null>(null);
   const [guideTo, setGuideTo] = useState<string | null | undefined>(undefined);
@@ -160,6 +161,15 @@ function MapInner() {
       minutes: walkMinutes(from, { ...tp, buildingId: guide.buildingId, floor: guide.floor }, c.buildings, c.settings),
     };
   }, [guide, walkStops, from, graph, c]);
+  // When the route starts indoors, open that floor so the yellow line is visible from the first step
+  // instead of hidden under a roof.
+  const firstLeg = directions?.legs[0];
+  const floor =
+    floorChoice !== undefined
+      ? floorChoice
+      : mode === "3d" && firstLeg && firstLeg.buildingId !== OUTDOORS
+        ? firstLeg.floor
+        : null;
   const [step, setStep] = useState({ key: "", i: 0 });
   const stepKey = `${guide?.id}-${directions?.goal.id}`;
   const stepIndex = step.key === stepKey ? step.i : 0;
