@@ -119,12 +119,8 @@ function MapInner() {
     // in any building; elsewhere outdoors means the courtyard. Matching the start to the "You are here"
     // pin keeps step 1 and the yellow line beginning where the visitor actually stands.
     const startStop =
-      nearestStop(
-        walkStops,
-        from,
-        from.buildingId ?? (from.source === "gate" ? undefined : OUTDOORS),
-        from.floor,
-      ) ?? nearestStop(walkStops, from);
+      nearestStop(walkStops, from, from.buildingId ?? (from.source === "gate" ? undefined : OUTDOORS), from.floor) ??
+      nearestStop(walkStops, from);
     const tp = projectPosition(guide, c);
     const pin = currentPin(guide);
     const goal = goalStop(walkStops, tp, guide.buildingId, guide.floor, pin);
@@ -379,6 +375,12 @@ function MapInner() {
               minutes={directions.minutes}
               onStreetView={walkStops.length ? streetAtStep : undefined}
             />
+            <Link
+              href={`/directions?to=${guide!.id}`}
+              className="pointer-events-auto mx-auto mt-1 block w-fit rounded-control bg-bg/90 px-3 py-1 text-sm font-semibold text-ink underline"
+            >
+              Step list with door photos
+            </Link>
           </div>
         )}
         {!showSteps && (
@@ -508,7 +510,6 @@ function MapInner() {
   );
 }
 
-
 /**
  * One box finds a project (by name or number) or a building (TRIZ 6, universality): it replaces the
  * building drop-down, which couldn't find a project at all.
@@ -525,9 +526,7 @@ function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; o
     ? c.projects
         .filter(
           (p) =>
-            p.title.toLowerCase().includes(term) ||
-            String(p.n) === term ||
-            p.clusters.some((k) => clusterHit.has(k)),
+            p.title.toLowerCase().includes(term) || String(p.n) === term || p.clusters.some((k) => clusterHit.has(k)),
         )
         .slice(0, 8)
     : [];
