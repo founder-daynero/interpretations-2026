@@ -138,7 +138,13 @@ export function Onboarding() {
       <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col gap-5 px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
         <SmiLogo className="w-[min(240px,60vw)] self-start" />
         <Logo tone="dark" className="mt-2 w-[min(360px,74vw)]" priority />
-        <p className="eyebrow text-yellow">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
+        {/* Two lines on a phone, so the time never wraps onto a line of its own after a stray dot. */}
+        <p className="eyebrow flex flex-col text-yellow sm:flex-row sm:gap-[0.6em]">
+          <span>SMI Projects Exhibition</span>
+          <span>
+            <span className="hidden sm:inline">· </span>18–19 December · 10 AM – 4 PM
+          </span>
+        </p>
         <h1 className="text-[clamp(40px,8vw,88px)]">
           Who&apos;s <span className="highlight">visiting?</span>
         </h1>
@@ -147,15 +153,14 @@ export function Onboarding() {
           map a route.
         </p>
         <div
-          className="grid max-w-[640px] grid-cols-1 gap-2 sm:grid-cols-3"
+          className="grid max-w-[760px] grid-cols-1 gap-2 sm:grid-cols-3"
           role="group"
           aria-label="I’m visiting as a"
         >
-          {GROUPS.map((g, i) => (
+          {GROUPS.map((g) => (
             <button
               key={g.id}
-              autoFocus={i === 0}
-              className={`${onBlueBtn} min-h-14 border-yellow bg-yellow text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]`}
+              className={`${onBlueBtn} min-h-14 border-yellow bg-yellow whitespace-nowrap text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]`}
               onClick={() => {
                 setPersona(g.persona);
                 setStep("interests");

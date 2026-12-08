@@ -53,20 +53,20 @@ export function InterestPicker({
   return (
     <div className="flex flex-col">
       <Label title={title} hint={intro} />
-      <ul className="flex flex-wrap gap-2" aria-label="Disciplines">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Disciplines">
         {c.clusters
           .filter((t) => members.has(t.id))
           .map((t) => {
             const on = picked.has(t.id);
             const names = members.get(t.id) ?? [];
             return (
-              <li key={t.id} className="max-w-full">
+              <li key={t.id} className="min-w-0">
                 <button
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggle(t.id)}
                   title={t.official}
-                  className={`flex min-h-11 max-w-full flex-col items-start rounded-card border px-3.5 py-2 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
+                  className={`flex h-full min-h-11 w-full flex-col items-start rounded-card border px-3.5 py-2 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
                     on ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line bg-bg text-ink hover:border-ink"
                   }`}
                 >

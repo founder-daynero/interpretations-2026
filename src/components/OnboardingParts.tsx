@@ -29,14 +29,17 @@ export function Frame({
 }) {
   return (
     <div className="min-h-full bg-bg text-ink">
-      <header className="flex h-[72px] items-center gap-3 border-b border-line px-[max(4.5vw,16px)] md:h-[88px] md:gap-5">
-        {onBack && <BackButton onClick={onBack} />}
-        <Logo className="w-[112px] md:w-[150px]" />
-        <p className="ml-auto hidden text-right text-[11px] leading-relaxed tracking-[0.12em] uppercase sm:block">
-          Srishti Manipal Institute
-          <br />
-          <span className="text-muted">Your exhibition companion</span>
-        </p>
+      <header className="border-b border-line">
+        {/* Same width as the content below, so the back button and logo line up with the page's left edge. */}
+        <div className="mx-auto flex h-[72px] max-w-[680px] items-center gap-3 px-[max(4.5vw,16px)] md:h-[88px] md:gap-5">
+          {onBack && <BackButton onClick={onBack} />}
+          <Logo className="w-[112px] md:w-[150px]" />
+          <p className="ml-auto hidden text-right text-[11px] leading-relaxed tracking-[0.12em] uppercase sm:block">
+            Srishti Manipal Institute
+            <br />
+            <span className="text-muted">Your exhibition companion</span>
+          </p>
+        </div>
       </header>
       <div className="mx-auto flex max-w-[680px] flex-col px-[max(4.5vw,16px)] pt-6 md:pt-9">
         <div className="mb-6 flex items-center justify-between">
@@ -86,7 +89,8 @@ export function Title({ lead, word }: { lead: string; word: string }) {
     <h1 className="text-[clamp(48px,9vw,80px)] leading-[0.98]">
       {lead}
       <br />
-      <span className="ml-[0.19em] inline-block -rotate-1 bg-yellow px-[0.08em] leading-[1.06] text-fixed-ink">
+      {/* Pulled left by its own padding, so its letters line up with the line above. */}
+      <span className="-ml-[0.08em] inline-block -rotate-1 bg-yellow px-[0.08em] leading-[1.06] text-fixed-ink">
         {word}
       </span>
     </h1>
