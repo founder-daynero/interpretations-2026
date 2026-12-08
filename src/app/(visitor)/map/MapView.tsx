@@ -191,6 +191,11 @@ function MapInner() {
     const s = leg ? nearestStop(walkStops, leg.start, leg.buildingId, leg.floor) : directions.goal;
     if (s) setStreet(s);
   };
+  /** Street view of the courtyard: from the fixed 360° button, or by tapping the lawn itself. */
+  const openCourtyard = () => {
+    const s = nearestStop(walkStops, from, OUTDOORS, 0);
+    if (s) setStreet(s);
+  };
   const showSteps = Boolean(directions && !selected && mode !== null);
   // Draw the leg being guided along the real walks, not door to door, so the line matches the steps.
   const guidingNext = guide && next?.kind === "project" && next.id === guide.id;
@@ -213,10 +218,7 @@ function MapInner() {
               walks={walks}
               walkStops={walkStops}
               onSelectStop={setStreet}
-              onSelectCourtyard={() => {
-                const s = nearestStop(walkStops, from, OUTDOORS, 0);
-                if (s) setStreet(s);
-              }}
+              onSelectCourtyard={openCourtyard}
               focus={focus}
               selectedBuilding={building}
               onSelectBuilding={(id) => setBuilding(id || null)}
@@ -238,7 +240,7 @@ function MapInner() {
             />
           </div>
         ) : null}
-        <div className="absolute inset-x-3 top-3 flex items-start gap-2">
+        <div className="absolute top-3 right-16 left-3 flex items-start gap-2">
           <div className="relative mr-auto min-w-0">
             {/* One pill does three jobs: where you are (tap to fly back to it), Change, and Campus to
                 zoom out. It replaces the separate Whole campus and Me buttons. */}
@@ -336,6 +338,18 @@ function MapInner() {
             )}
           </div>
         </div>
+        {/* The courtyard's street view, pinned top right so it never drifts or hides behind a block as the
+            camera moves. The floor rail sits under it. */}
+        {mode === "3d" && walkStops.length > 0 && (
+          <button
+            onClick={openCourtyard}
+            className="absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-full border-2 border-fixed-ink bg-[#3bc0ce] font-condensed text-[13px] font-bold text-fixed-ink shadow-[0_2px_0_#000] transition-transform duration-150 ease-out active:scale-95"
+            data-testid="courtyard-street-view"
+            aria-label="Street view of the courtyard"
+          >
+            360°
+          </button>
+        )}
         {/* TRIZ 7 (nested doll): the floor rail opens inside a building, or when a route step goes indoors,
             where floors mean something; over the whole campus and the courtyard it did nothing. */}
         {mode === "3d" && (selected || floor !== null) && (
@@ -521,7 +535,9 @@ function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; o
   const term = q.trim().toLowerCase();
   const buildings = c.buildings.filter((b) => !term || b.name.toLowerCase().includes(term));
   // An interest name ("film", "games") finds its projects too, so a visitor can search by what they like.
-  const clusterHit = new Set(c.clusters.filter((k) => term && (k.name + " " + k.official).toLowerCase().includes(term)).map((k) => k.id));
+  const clusterHit = new Set(
+    c.clusters.filter((k) => term && (k.name + " " + k.official).toLowerCase().includes(term)).map((k) => k.id),
+  );
   const projects = term
     ? c.projects
         .filter(
