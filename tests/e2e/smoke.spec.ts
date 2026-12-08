@@ -53,11 +53,21 @@ test("a gate link starts onboarding and builds a journey that opens on the map",
   // The top box swipes sideways through the stops still to come.
   const carousel = page.getByTestId("stop-carousel");
   await expect(carousel.locator("li")).toHaveCount(7);
-  await page.getByRole("button", { name: "Next stop" }).click();
-  await expect(page.getByRole("button", { name: "Stop 2", exact: true })).toHaveAttribute("aria-current", "true");
-  await page.getByRole("button", { name: "Stop 3", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Stop 3", exact: true })).toHaveAttribute("aria-current", "true");
-  await expect(carousel.getByTestId("later-stop").first()).toContainText("Then");
+  const region = page.getByRole("region", { name: /Stops still to come/ });
+  await expect(region).toHaveAttribute("aria-label", /1 of 7/);
+  // Drag the card itself to the left, as a finger would.
+  const box = (await region.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.8, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, y, { steps: 6 });
+  await page.mouse.move(box.x + box.width * 0.2, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(region).toHaveAttribute("aria-label", /2 of 7/);
+  await region.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(region).toHaveAttribute("aria-label", /3 of 7/);
+  await expect(carousel.locator('li[aria-hidden="false"]')).toContainText("Stop 3 of 7");
 });
 
 test("the time picked sets the number of stops", async ({ page }) => {

@@ -154,15 +154,17 @@ function JourneyPanel() {
 const stopKey = (st: Stop) => (st.kind === "project" ? st.project.id : st.kind === "event" ? st.event.id : "x");
 
 /**
- * The top box pages through every stop still to come. Only one card shows at a time: a swipe or the
- * Next button slides the row along and the incoming card fades and settles in, so looking ahead
- * feels like turning a page rather than scrolling a strip.
+ * The top box pages through every stop still to come. Only one card shows at a time; you move by
+ * swiping (or dragging) the card itself. The row slides on an ease-out and the incoming card fades and
+ * settles in, so looking ahead feels like turning a page rather than scrolling a strip.
  */
 function StopCarousel({ stops }: { stops: Stop[] }) {
   const { visitedPicks } = useProgress();
   const [at, setAt] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
-  const startX = useRef(0);
+  const [swiped, setSwiped] = useState(false);
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const moved = useRef(false);
   const width = useRef(1);
   const last = stops.length - 1;
   const cur = Math.min(at, last);
@@ -172,89 +174,96 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
     if (st.kind === "project") projectsBefore++;
     return n;
   });
-  const go = (i: number) => setAt(Math.max(0, Math.min(last, i)));
-  // Past either end the row gives a little, then springs back.
+  const go = (i: number) => {
+    setAt(Math.max(0, Math.min(last, i)));
+    setSwiped(true);
+  };
+  // Past either end the card gives a little, then springs back.
   const offset = drag === null ? 0 : (cur === 0 && drag > 0) || (cur === last && drag < 0) ? drag / 3 : drag;
+  const end = () => {
+    if (drag !== null && moved.current) {
+      if (drag < -width.current * 0.16) go(cur + 1);
+      else if (drag > width.current * 0.16) go(cur - 1);
+    }
+    start.current = null;
+    setDrag(null);
+  };
   return (
-    <div>
-      <div
-        className="overflow-hidden"
-        style={{ touchAction: "pan-y" }}
-        onPointerDown={(e) => {
-          if (stops.length < 2 || (e.target as HTMLElement).closest("a,button")) return;
-          startX.current = e.clientX;
-          width.current = e.currentTarget.offsetWidth;
-          setDrag(0);
-          e.currentTarget.setPointerCapture(e.pointerId);
+    <div
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={`Stops still to come, ${cur + 1} of ${stops.length}. Swipe or use the arrow keys.`}
+      tabIndex={stops.length > 1 ? 0 : undefined}
+      className="overflow-hidden rounded-card outline-offset-2"
+      style={{ touchAction: "pan-y" }}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight") go(cur + 1);
+        if (e.key === "ArrowLeft") go(cur - 1);
+      }}
+      onPointerDown={(e) => {
+        if (stops.length < 2) return;
+        start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        moved.current = false;
+        width.current = e.currentTarget.offsetWidth;
+      }}
+      onPointerMove={(e) => {
+        const st = start.current;
+        if (!st) return;
+        const dx = e.clientX - st.x;
+        if (!moved.current) {
+          // A sideways move starts a swipe; a mostly vertical one is the page scrolling.
+          if (Math.abs(dx) < 8) return;
+          if (Math.abs(e.clientY - st.y) > Math.abs(dx)) {
+            start.current = null;
+            return;
+          }
+          moved.current = true;
+          e.currentTarget.setPointerCapture(st.id);
+        }
+        setDrag(dx);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      // Starting a drag on a link would otherwise drag the link itself and cancel the swipe.
+      onDragStart={(e) => e.preventDefault()}
+      // A swipe that ends over a button or link must not also press it.
+      onClickCapture={(e) => {
+        if (moved.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          moved.current = false;
+        }
+      }}
+    >
+      <ol
+        data-testid="stop-carousel"
+        className="flex items-start"
+        style={{
+          transform: `translateX(calc(${-cur * 100}% + ${offset}px))`,
+          transition: drag === null ? "transform 560ms cubic-bezier(.22,1,.36,1)" : "none",
         }}
-        onPointerMove={(e) => drag !== null && setDrag(e.clientX - startX.current)}
-        onPointerUp={() => {
-          if (drag === null) return;
-          if (drag < -width.current * 0.18) go(cur + 1);
-          else if (drag > width.current * 0.18) go(cur - 1);
-          setDrag(null);
-        }}
-        onPointerCancel={() => setDrag(null)}
       >
-        <ol
-          data-testid="stop-carousel"
-          aria-label="Stops still to come"
-          className="flex items-start"
-          style={{
-            transform: `translateX(calc(${-cur * 100}% + ${offset}px))`,
-            transition: drag === null ? "transform 520ms cubic-bezier(.22,1,.36,1)" : "none",
-          }}
-        >
-          {stops.map((st, i) => (
-            <li
-              key={stopKey(st) + i}
-              aria-hidden={i !== cur}
-              inert={i !== cur}
-              className="w-full flex-none px-px"
-              style={{
-                opacity: i === cur ? 1 : 0,
-                transform: i === cur ? "none" : `translateX(${i > cur ? 24 : -24}px) scale(.96)`,
-                transition: "opacity 420ms ease, transform 520ms cubic-bezier(.22,1,.36,1)",
-                transitionDelay: i === cur ? "80ms" : "0ms",
-              }}
-            >
-              <NextCard stop={st} n={numbered[i]} first={i === 0} />
-            </li>
-          ))}
-        </ol>
-      </div>
-      {stops.length > 1 && (
-        <div className="mt-1.5 flex items-center gap-2">
-          <button
-            className="min-h-9 px-1 text-[13px] font-semibold underline disabled:invisible"
-            onClick={() => go(cur - 1)}
-            disabled={cur === 0}
+        {stops.map((st, i) => (
+          <li
+            key={stopKey(st) + i}
+            aria-hidden={i !== cur}
+            inert={i !== cur}
+            className="w-full flex-none"
+            style={{
+              opacity: i === cur ? 1 : 0,
+              transform: i === cur ? "none" : `translateX(${i > cur ? 28 : -28}px) scale(.97)`,
+              transition: "opacity 440ms ease, transform 560ms cubic-bezier(.22,1,.36,1)",
+              transitionDelay: i === cur ? "90ms" : "0ms",
+            }}
           >
-            Back
-          </button>
-          <div className="flex flex-1 items-center justify-center gap-1.5" role="group" aria-label="Pick a stop">
-            {stops.map((st, i) => (
-              <button
-                key={stopKey(st) + i}
-                aria-label={`Stop ${numbered[i]}`}
-                aria-current={i === cur ? "true" : undefined}
-                onClick={() => go(i)}
-                className="grid h-6 place-items-center px-0.5"
-              >
-                <i
-                  className={`block h-1.5 rounded-full transition-all duration-300 ${i === cur ? "w-5 bg-ink" : "w-1.5 bg-line"}`}
-                />
-              </button>
-            ))}
-          </div>
-          <button
-            className="min-h-9 px-1 text-[13px] font-semibold underline disabled:invisible"
-            onClick={() => go(cur + 1)}
-            disabled={cur === last}
-          >
-            Next stop
-          </button>
-        </div>
+            <NextCard stop={st} n={numbered[i]} first={i === 0} />
+          </li>
+        ))}
+      </ol>
+      {stops.length > 1 && !swiped && (
+        <p className="mt-1.5 text-center text-[12px] text-muted" aria-hidden>
+          Swipe the card to see the next stop
+        </p>
       )}
     </div>
   );
@@ -282,33 +291,39 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
 
   return (
     <div
-      className={`h-full rounded-card border border-fixed-ink text-fixed-ink ${first ? "bg-coral" : "bg-[#fdf6a8]"}`}
+      className="h-full rounded-card border border-fixed-ink bg-coral text-fixed-ink select-none"
       data-testid={first ? "next-stop" : "later-stop"}
     >
-      <button
-        className="flex w-full items-center gap-3 p-3 text-left"
-        aria-expanded={open}
-        aria-controls={`stop-more-${stopKey(stop)}`}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className="grid size-14 flex-none place-items-center bg-fixed-ink font-display text-[26px] text-yellow">
+      <div className="flex items-start gap-3 p-3 pb-2.5">
+        <span className="grid size-[52px] flex-none place-items-center bg-fixed-ink font-display text-[26px] leading-none text-yellow">
           {project ? n : formatHHMM(stop.arrive)}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="eyebrow block">
-            {project
-              ? `${first ? "Heading to" : `Then · around ${formatHHMM(stop.arrive)}`} · stop ${n} of ${s.picks.length}`
-              : `${first ? "Next" : "Then"} · live at ${formatHHMM(stop.arrive)}`}
-          </span>
-          <span className="block font-display text-[26px] leading-[0.95]">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="eyebrow truncate text-[11px]">
+              {project
+                ? first
+                  ? `Heading to · stop ${n} of ${s.picks.length}`
+                  : `Stop ${n} of ${s.picks.length} · around ${formatHHMM(stop.arrive)}`
+                : `${first ? "Next" : "Then"} · live at ${formatHHMM(stop.arrive)}`}
+            </span>
+            <button
+              className="-my-2 flex-none px-1 py-2 text-[13px] font-semibold underline underline-offset-2"
+              aria-expanded={open}
+              aria-controls={`stop-more-${stopKey(stop)}`}
+              onClick={() => setOpen((o) => !o)}
+            >
+              {open ? "Less" : "Details"}
+            </button>
+          </div>
+          <h3 className="mt-0.5 font-display text-[26px] leading-[0.95]">
             {project ? project.title : stop.kind === "event" ? stop.event.title : ""}
-          </span>
-          <span className={`mt-0.5 text-[15px] leading-snug ${open ? "block" : "line-clamp-1"}`}>
+          </h3>
+          <p className={`mt-1 text-[14px] leading-snug ${open ? "" : "line-clamp-1"}`}>
             {project ? project.oneLiner : stop.kind === "event" ? stop.event.description : ""}
-          </span>
-        </span>
-        <span className="text-sm font-semibold whitespace-nowrap underline">{open ? "Less" : "Details"}</span>
-      </button>
+          </p>
+        </div>
+      </div>
       <div id={`stop-more-${stopKey(stop)}`} hidden={!open} className="border-t border-fixed-ink px-3 pt-2.5 pb-3">
         <p className="text-sm">
           {project
@@ -360,6 +375,7 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
           )}
         </div>
         {project &&
+          first &&
           (atStop ? (
             <p className="mt-2.5 text-sm font-semibold">
               {badges ? "You’re here. Tap the badge at the back of the room to collect it." : "You’re here. Enjoy it."}
