@@ -757,18 +757,6 @@ export default function CampusScene(props: CampusSceneProps) {
         <circleGeometry args={[1, 64]} />
         <meshStandardMaterial color={pal.court} />
       </mesh>
-      {props.onSelectCourtyard && (
-        <Html position={[COURTYARD.x - COURTYARD.rx * 0.6, 1.2, COURTYARD.z]} center zIndexRange={[15, 5]}>
-          <button
-            onClick={props.onSelectCourtyard}
-            className="grid size-11 place-items-center rounded-full border-2 border-fixed-ink bg-[#3bc0ce] font-condensed text-[13px] font-bold text-fixed-ink shadow-[0_2px_0_#000]"
-            data-testid="courtyard-street-view"
-            aria-label="Street view of the courtyard"
-          >
-            360°
-          </button>
-        </Html>
-      )}
       <Scenery pal={pal} trees={trees} />
       {LANDMARKS.map((l) => (
         <group key={l.id}>
