@@ -155,10 +155,12 @@ function Route({ door }: { door: RoomDoor }) {
     }
     const mpu = c.settings.metresPerUnit;
     let prev = start.walk.buildingId;
+    let prevFloor = start.floor;
     let metres = 0;
     const views: View[] = steps.map((st) => {
-      const text = legText(st, prev, { buildingName: c.buildingName });
+      const text = legText(st, prev, { buildingName: c.buildingName }, prevFloor);
       prev = st.buildingId;
+      prevFloor = st.toFloor ?? st.floor;
       const path = st.stops.map((s) => ({ x: s.x, z: s.z }));
       if (st.kind === "lift") return { kind: "lift", text, detail: "Stairs or lift", path };
       let units = 0;

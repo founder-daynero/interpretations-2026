@@ -185,6 +185,21 @@ export const DOORS: { a: DoorSide; b: DoorSide; label?: string; labelBack?: stri
     label: "To RTA",
     labelBack: "To Rooh and RANG",
   },
+  // ROOH's main staircase: the reception walk passes its foot at 0:30 (the stairs ahead-left, by the
+  // sculptures), where the stairs clip starts; the clip ends on the 1st floor at room 103, which the
+  // 1st-floor walk passes at 0:58.
+  {
+    a: { walk: "rooh-g", t: 30.25, at: 0.44 },
+    b: { walk: "rooh-stairs-1", t: 0, at: 0.91 },
+    label: "Up the stairs to the 1st floor",
+    labelBack: "Back to the reception",
+  },
+  {
+    a: { walk: "rooh-stairs-1", t: 34.5, at: 0.53 },
+    b: { walk: "rooh-1", t: 58, at: 0.46 },
+    label: "Into the 1st floor",
+    labelBack: "Down the main stairs",
+  },
 ];
 
 /**
@@ -575,24 +590,24 @@ export const LIFT_LOBBIES = [
   "rta-3",
 ];
 
-/** Lift lobbies a walk passes later on, not at its start: RANG's 3rd-floor walk ends at the lift (1:05). */
-export const LIFT_LOBBIES_AT: DoorSide[] = [{ walk: "rang-3", t: 65.5, at: 0.28 }];
+/**
+ * Lift lobbies a walk passes later on, not at its start: RANG's 3rd-floor walk ends at the lift (1:05).
+ * The others were matched by eye from the stills: each floor's lift sits beside the same fire-exit stairs
+ * (and, in RTA, the electrical room) as the lobbies the 3rd and 4th-floor walks start at, and on the plan
+ * the stop is within 5 m (RANG 5) to 11 m (RTA 4) of those lobbies. `at` is the fire exit's double door.
+ */
+export const LIFT_LOBBIES_AT: DoorSide[] = [
+  { walk: "rang-3", t: 65.5, at: 0.28 },
+  { walk: "rang-5", t: 10.25, at: 0.57 },
+  { walk: "rta-2", t: 30, at: 0.68 },
+  { walk: "rta-4", t: 28, at: 0.75 },
+];
 
 /**
  * Walks where no lift, stairs or door to the rest of the campus shows in the footage yet. You reach them
  * from the building's floor buttons; the route can't lead there until a link is found.
  */
-export const NOT_YET_LINKED = [
-  "rang-5",
-  "rang-rta-1",
-  "rta-2",
-  "rta-4",
-  "rooh-1",
-  "rooh-stairs-1",
-  "rooh-3",
-  "rooh-4",
-  "rooh-5",
-];
+export const NOT_YET_LINKED = ["rang-rta-1", "rooh-3", "rooh-4", "rooh-5"];
 
 export type Hop = { kind: "walk"; to: Stop } | { kind: "lift"; to: Stop; fromFloor: number; toFloor: number };
 
