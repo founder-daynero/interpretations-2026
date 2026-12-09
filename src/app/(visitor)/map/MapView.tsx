@@ -129,6 +129,14 @@ function MapInner() {
     const legs = routeSteps(route, startStop);
     // The walk itself, from where you are to the room, ending at the project's pin.
     const path = [{ x: from.x, z: from.z }, ...routePath(route, startStop), { x: tp.x, z: tp.z }];
+    // The street-view spots the walk passes, shown as dots to tap for a look around.
+    const onRoute: Stop[] = [startStop];
+    for (let s: Stop = startStop, i = 0; i < 400; i++) {
+      const hop = route.next.get(s.id);
+      if (!hop) break;
+      onRoute.push(hop.to);
+      s = hop.to;
+    }
     const metres = c.settings.metresPerUnit;
     const views: StepView[] = legs.map((l, i) => ({
       title:
@@ -151,6 +159,7 @@ function MapInner() {
     return {
       legs,
       path,
+      onRoute,
       views,
       goal,
       tp,
@@ -215,8 +224,7 @@ function MapInner() {
               collected={s.collected}
               showAll={false}
               floor={floor}
-              walks={walks}
-              walkStops={walkStops}
+              walkStops={directions?.onRoute}
               onSelectStop={setStreet}
               onSelectCourtyard={openCourtyard}
               focus={focus}

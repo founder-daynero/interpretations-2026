@@ -9,7 +9,7 @@
  * round-canopy trees, lit by a low sun that casts shadows where the phone can afford it.
  *
  * Floors: pick one and every block is cut away just above it, like a doll's house, so you see that
- * floor's plate with its street-view walks (dotted lines; tap a dot to stand there) and its
+ * floor's plate with the street-view spots along the route (tap a dot to stand there) and its
  * projects. With no floor picked the blocks are drawn whole.
  */
 import { Html, Line, OrbitControls } from "@react-three/drei";
@@ -20,7 +20,7 @@ import { projectPosition } from "@/lib/domain/campus";
 import { COURTYARD, LANDMARKS } from "@/lib/domain/seed";
 import { GROUND_HEIGHT, LAMPS, LAWNS, STOREY_HEIGHT, UPPER_STOREYS, plantTrees } from "./scenery";
 import { ROOF_LIFT, blockGeometry, courtSides, type Part } from "./facade";
-import { positionAt, type Stop, type Walk } from "@/lib/streetview/walks";
+import { type Stop } from "@/lib/streetview/walks";
 import type { Building, Point } from "@/lib/domain/types";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import type { Here } from "@/lib/visitor/hooks";
@@ -281,51 +281,33 @@ function BuildingBlock({
   );
 }
 
-/** Street-view walks on the picked floor: a dotted line per walk, and a dot at each stop to stand on. */
-function WalkPaths({
-  walks,
-  stops,
-  floor,
-  onSelectStop,
-}: {
-  walks: Walk[];
-  stops: Stop[];
-  floor: number;
-  onSelectStop: (s: Stop) => void;
-}) {
+/**
+ * Street-view spots along the route on the picked floor: a dot to tap and stand there. No lines; the
+ * route is already drawn, and dots closer than a few metres are merged so they don't stack.
+ */
+function WalkDots({ stops, floor, onSelectStop }: { stops: Stop[]; floor: number; onSelectStop: (s: Stop) => void }) {
   const y = floorY(floor) + 0.12;
-  const onFloor = walks.filter((w) => w.floor === floor && w.floorTo === undefined);
+  const shown: Stop[] = [];
+  for (const s of stops) {
+    if (s.floor !== floor || s.walk.floorTo !== undefined) continue;
+    if (shown.some((k) => Math.hypot(k.x - s.x, k.z - s.z) < 3)) continue;
+    shown.push(s);
+  }
   return (
     <group>
-      {onFloor.map((w) => (
-        <Line
-          key={w.id}
-          points={Array.from({ length: 40 }, (_, i) => {
-            const p = positionAt(w, (i / 39) * (w.r.length / w.fps));
-            return [p.x, y, p.z] as [number, number, number];
-          })}
-          color="#3bc0ce"
-          lineWidth={2}
-          dashed
-          dashSize={0.6}
-          gapSize={0.4}
-        />
+      {shown.map((s) => (
+        <mesh
+          key={s.id}
+          position={[s.x, y + 0.1, s.z]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectStop(s);
+          }}
+        >
+          <cylinderGeometry args={[0.55, 0.55, 0.2, 16]} />
+          <meshBasicMaterial color="#3bc0ce" />
+        </mesh>
       ))}
-      {stops
-        .filter((s) => s.floor === floor && s.walk.floorTo === undefined && s.index % 2 === 0)
-        .map((s) => (
-          <mesh
-            key={s.id}
-            position={[s.x, y + 0.1, s.z]}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelectStop(s);
-            }}
-          >
-            <cylinderGeometry args={[0.55, 0.55, 0.2, 16]} />
-            <meshBasicMaterial color="#3bc0ce" />
-          </mesh>
-        ))}
     </group>
   );
 }
@@ -561,8 +543,7 @@ export interface CampusSceneProps {
   showAll: boolean;
   /** Cut every block away above this floor (0 = ground). Null draws whole blocks. */
   floor?: number | null;
-  /** Street-view walks, drawn as dotted paths on the picked floor. */
-  walks?: Walk[];
+  /** Street-view spots to draw as dots on the picked floor (the ones along the route). */
   walkStops?: Stop[];
   onSelectStop?: (s: Stop) => void;
   /** Tapping the courtyard (or its label) opens street view there. */
@@ -729,8 +710,8 @@ export default function CampusScene(props: CampusSceneProps) {
           </button>
         </Html>
       ))}
-      {floor !== null && props.walks && props.walkStops && props.onSelectStop && (
-        <WalkPaths walks={props.walks} stops={props.walkStops} floor={floor} onSelectStop={props.onSelectStop} />
+      {floor !== null && props.walkStops && props.onSelectStop && (
+        <WalkDots stops={props.walkStops} floor={floor} onSelectStop={props.onSelectStop} />
       )}
       <YouAreHere at={from} color={pal.blue} y={floor !== null && from.floor === floor ? level : 0.1} />
       <OrbitControls
