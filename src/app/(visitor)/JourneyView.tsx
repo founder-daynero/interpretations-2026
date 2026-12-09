@@ -258,7 +258,7 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
     >
       <ol
         data-testid="stop-carousel"
-        className="flex items-start"
+        className="flex"
         style={{
           transform: `translateX(calc(${-cur * 100}% + ${offset}px))`,
           transition: drag === null ? "transform 560ms cubic-bezier(.22,1,.36,1)" : "none",
@@ -305,50 +305,42 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
   const atStop = from.source === "chosen" && from.buildingId === buildingId;
   const why = project ? s.why[project.id] : undefined;
 
+  const title = project ? project.title : stop.kind === "event" ? stop.event.title : "";
+  const line = project ? project.oneLiner : stop.kind === "event" ? stop.event.description : "";
+  const eyebrow = project
+    ? first
+      ? `Heading to · stop ${n} of ${s.picks.length}`
+      : `Stop ${n} of ${s.picks.length} · around ${formatHHMM(stop.arrive)}`
+    : `${first ? "Next" : "Then"} · live at ${formatHHMM(stop.arrive)}`;
+  const textLink = "text-[14px] leading-5 font-semibold underline decoration-1 underline-offset-[3px]";
+
   return (
+    // Every card in the carousel is as tall as the tallest, with its buttons along the bottom, so a
+    // swipe never leaves an empty band under a shorter card.
     <div
-      className="h-full rounded-card border border-fixed-ink bg-coral text-fixed-ink select-none"
+      className="flex h-full flex-col rounded-card border border-fixed-ink bg-coral p-4 text-fixed-ink select-none"
       data-testid={first ? "next-stop" : "later-stop"}
     >
-      <div className="flex items-start gap-3 p-3 pb-2.5">
-        <span className="grid size-[52px] flex-none place-items-center bg-fixed-ink font-display text-[26px] leading-none text-yellow">
+      {/* The number box is as tall as the eyebrow and one line of title beside it. */}
+      <div className="flex items-start gap-3">
+        <span className="grid size-11 flex-none place-items-center bg-fixed-ink font-display text-[22px] leading-none text-yellow">
           {project ? n : formatHHMM(stop.arrive)}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="eyebrow truncate text-[11px]">
-              {project
-                ? first
-                  ? `Heading to · stop ${n} of ${s.picks.length}`
-                  : `Stop ${n} of ${s.picks.length} · around ${formatHHMM(stop.arrive)}`
-                : `${first ? "Next" : "Then"} · live at ${formatHHMM(stop.arrive)}`}
-            </span>
-            <button
-              className="-my-2 flex-none px-1 py-2 text-[13px] font-semibold underline underline-offset-2"
-              aria-expanded={open}
-              aria-controls={`stop-more-${stopKey(stop)}`}
-              onClick={() => setOpen((o) => !o)}
-            >
-              {open ? "Less" : "Details"}
-            </button>
-          </div>
-          <h3 className="mt-0.5 font-display text-[26px] leading-[0.95]">
-            {project ? project.title : stop.kind === "event" ? stop.event.title : ""}
-          </h3>
-          <p className={`mt-1 text-[14px] leading-snug ${open ? "" : "line-clamp-1"}`}>
-            {project ? project.oneLiner : stop.kind === "event" ? stop.event.description : ""}
-          </p>
+          <p className="eyebrow truncate !text-[11px] !leading-[14px] !tracking-[0.1em]">{eyebrow}</p>
+          <h3 className="mt-1 line-clamp-2 font-display text-[26px] leading-[26px] text-balance">{title}</h3>
         </div>
       </div>
-      <div id={`stop-more-${stopKey(stop)}`} hidden={!open} className="border-t border-fixed-ink px-3 pt-2.5 pb-3">
-        <p className="text-sm">
+      <p className={`mt-3 text-[15px] leading-[1.4] ${open ? "" : "line-clamp-2"}`}>{line}</p>
+      <div id={`stop-more-${stopKey(stop)}`} hidden={!open} className="mt-3 border-t border-fixed-ink/30 pt-3">
+        <p className="text-[14px] leading-5">
           {project
             ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, room ${project.room}` : ""}${project.roomConfirmed ? `, ${floorName(project.floor)}` : ""}.`
             : stop.kind === "event"
               ? `${c.buildingName(stop.event.buildingId)}, ${stop.event.room}.`
               : ""}
         </p>
-        <p className="mt-1 flex flex-wrap gap-1">
+        <p className="mt-2 flex flex-wrap gap-1.5 empty:hidden">
           {(why?.kind === "match"
             ? why.clusters.map((k) => c.clusters.find((x) => x.id === k)?.name ?? k)
             : why?.kind === "discovery"
@@ -368,42 +360,46 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
           ))}
         </p>
         {project && c.zones.some((z) => z.buildingId === project.buildingId) && (
-          <p className="mt-2 text-sm">Tricky to find. The map has a street view that walks you there.</p>
+          <p className="mt-2 text-[14px] leading-5">Tricky to find. The map has a street view that walks you there.</p>
         )}
       </div>
-      <div className="px-3 pb-3">
-        <div className="grid grid-cols-2 gap-2">
-          <ButtonLink variant="dark" className="min-h-10 px-2" href={project ? `/map?to=${project.id}` : "/map"}>
-            Show on map
+      <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
+        <ButtonLink variant="dark" className="px-2" href={project ? `/map?to=${project.id}` : "/map"}>
+          Show on map
+        </ButtonLink>
+        {project ? (
+          <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href={`/projects/${project.n}`}>
+            About it
           </ButtonLink>
-          {project ? (
-            <ButtonLink
-              variant="dark"
-              className="min-h-10 !bg-transparent px-2 !text-fixed-ink"
-              href={`/projects/${project.n}`}
-            >
-              About it
-            </ButtonLink>
-          ) : (
-            <ButtonLink variant="dark" className="min-h-10 !bg-transparent px-2 !text-fixed-ink" href="/live">
-              All events
-            </ButtonLink>
-          )}
-        </div>
-        {project &&
-          first &&
-          (atStop ? (
-            <p className="mt-2.5 text-sm font-semibold">
-              {badges ? "You’re here. Tap the badge at the back of the room to collect it." : "You’re here. Enjoy it."}
+        ) : (
+          <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href="/live">
+            All events
+          </ButtonLink>
+        )}
+      </div>
+      {/* One quiet row under the buttons on every card: "I'm here" on the stop you're heading to, details on all. */}
+      <div className="mt-3 flex min-h-6 items-center justify-between gap-3">
+        {project && first ? (
+          atStop ? (
+            <p className="text-[14px] leading-5 font-semibold">
+              {badges ? "You’re here. Tap the badge at the back of the room." : "You’re here. Enjoy it."}
             </p>
           ) : (
-            <button
-              className="mt-2 min-h-10 w-full font-condensed text-[15px] font-semibold tracking-[0.05em] uppercase underline"
-              onClick={() => setHere(buildingId)}
-            >
+            <button className={`-my-2.5 py-2.5 ${textLink}`} onClick={() => setHere(buildingId)}>
               I&apos;m at this stop
             </button>
-          ))}
+          )
+        ) : (
+          <span />
+        )}
+        <button
+          className={`-my-2.5 flex-none py-2.5 ${textLink}`}
+          aria-expanded={open}
+          aria-controls={`stop-more-${stopKey(stop)}`}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? "Fewer details" : "Details"}
+        </button>
       </div>
     </div>
   );
