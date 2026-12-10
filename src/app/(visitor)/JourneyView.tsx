@@ -8,6 +8,7 @@ import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, useBadgesOn, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
+import { replacingScreen } from "@/lib/visitor/history";
 
 /**
  * The home screen: where you are and a way to the map, the next stop as one card with its actions
@@ -19,7 +20,10 @@ export function JourneyView() {
   const router = useRouter();
 
   useEffect(() => {
-    if (hydrated && !s.onboarded) router.replace("/start");
+    if (hydrated && !s.onboarded) {
+      replacingScreen();
+      router.replace("/start");
+    }
   }, [hydrated, s.onboarded, router]);
 
   if (!hydrated || !s.onboarded) return <p className="p-5 text-muted">Loading your plan…</p>;
