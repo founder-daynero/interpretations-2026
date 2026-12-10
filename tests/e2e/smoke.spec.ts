@@ -210,7 +210,43 @@ test("every main section is one tap away in plain words", async ({ page }) => {
   const nav = page.getByRole("navigation", { name: "Sections" });
   // Badges are off for this exhibition: four tabs for everyone.
   await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Events"]);
-  await expect(page.getByRole("banner").getByRole("button", { name: "Back" })).toHaveCount(0);
+});
+
+test("every screen has a back button, and start over returns to the welcome without losing the plan", async ({
+  page,
+}) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: "Show me a mix" }).click();
+  await expect(page).toHaveURL(/\/map/);
+  const banner = page.getByRole("banner");
+  // The tabs have one too: back goes to the screen before, here from Projects to the map.
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await banner.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/map/);
+
+  // Start over opens the welcome; its back (or "Back to my plan") leaves the plan as it was.
+  await banner.getByTestId("start-over").click();
+  const welcome = page.getByRole("dialog", { name: "Welcome" });
+  await expect(welcome.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
+  await welcome.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/map/);
+  await page.goto("/");
+  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(5);
+});
+
+test("opened fresh, back on the plan goes to the welcome instead of leaving the guide", async ({ page }) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: "Show me a mix" }).click();
+  await expect(page).toHaveURL(/\/map/);
+  // A new tab on the plan, as from a bookmark: nothing earlier in this tab.
+  const fresh = await page.context().newPage();
+  await fresh.goto("/");
+  await fresh.getByRole("banner").getByRole("button", { name: "Back" }).click();
+  await expect(fresh).toHaveURL(/\/start$/);
+  await expect(fresh.getByRole("dialog", { name: "Welcome" }).getByRole("button", { name: "Back to my plan" })).toBeVisible();
 });
 
 test("no badges, even for students", async ({ page }) => {

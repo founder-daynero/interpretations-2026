@@ -8,7 +8,8 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, useVisitor } from "@/lib/visitor/hooks";
 import { PERSONAS, type PersonaId, type VisitorGroup } from "@/lib/visitor/personas";
 import { visitorStore } from "@/lib/visitor/state";
-import { Frame, Title, textBtn } from "@/components/OnboardingParts";
+import { BackButton, Frame, Title, textBtn } from "@/components/OnboardingParts";
+import { useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
 
 const onBlueBtn =
@@ -50,6 +51,8 @@ export function Onboarding() {
     asked === "swipe" || asked === "pace" ? "interests" : STEPS.includes(asked as Step) ? (asked as Step) : "welcome";
   const setStep = (next: Step) => router.push(next === "welcome" ? "/start" : `/start?step=${next}`, { scroll: false });
   const back = () => router.back();
+  // The welcome's own back: to the screen before it in this tab, or to the plan if there is one.
+  const leave = useBack(s.onboarded ? "/" : null);
   // The child's project a Srishti parent found, kept for the route once interests are picked.
   const [child, setChild] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -136,7 +139,15 @@ export function Onboarding() {
         className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]"
       />
       <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col gap-5 px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
-        <SmiLogo className="w-[min(240px,60vw)] self-start" />
+        <div className="flex items-center gap-3">
+          {leave.canGoBack && (
+            <BackButton
+              onClick={leave.back}
+              className="size-10 !border-white/40 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink md:size-11"
+            />
+          )}
+          <SmiLogo className="w-[min(240px,60vw)]" />
+        </div>
         <Logo tone="dark" className="mt-2 w-[min(360px,74vw)]" priority />
         {/* Two lines on a phone, so the time never wraps onto a line of its own after a stray dot. */}
         <p className="eyebrow flex flex-col text-yellow sm:flex-row sm:gap-[0.6em]">

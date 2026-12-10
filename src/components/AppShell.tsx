@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useBadgesOn, useHydrated, useProgress } from "@/lib/visitor/hooks";
 import { VisitorSync } from "./VisitorSync";
 import { EventReminders } from "./EventReminders";
 import { Logo, SmiLogo } from "./Brand";
 import { BackButton } from "./OnboardingParts";
+import { useBack, useRecordTrail } from "@/lib/visitor/history";
 
 const TABS = [
   {
@@ -47,12 +48,10 @@ const TABS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const router = useRouter();
-  /** Back to the previous screen; opened from a link or a QR code with nothing before it, up one level. */
-  const back = () => {
-    if (window.history.length > 1) router.back();
-    else router.push(path === "/" ? "/start" : path.startsWith("/projects/") ? "/projects" : "/");
-  };
+  useRecordTrail();
+  // Back on every screen, tabs included: the last screen in this tab, or one level up when the guide
+  // was opened fresh from a QR code or link (the plan's level up is the welcome).
+  const { back } = useBack();
   const hydrated = useHydrated();
   const { points } = useProgress();
   // Badges are opt-in (students by default): for everyone else the tab and the save pill stay out of the way.
@@ -60,14 +59,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tabs = badges ? TABS : TABS.filter((t) => t.href !== "/scrapbook");
   // The journey and map tabs are full-screen maps, so they drop the page padding and footer.
   const fullBleed = path === "/" || path === "/map";
-  // The bottom bar's own screens have nothing to go back to, so they show no back arrow.
-  const topLevel = TABS.some((t) => t.href === path || `${t.href}/` === path);
   const isOn = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const active = tabs.findIndex((t) => isOn(t.href));
   return (
     <>
       <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-3 border-b border-line bg-bg px-[max(4.5vw,16px)] md:gap-4">
-        {!topLevel && <BackButton onClick={back} className="size-10 md:size-11" />}
+        <BackButton onClick={back} className="size-10 md:size-11" />
         <Link
           href="/"
           className="mr-auto flex items-center gap-3 text-ink no-underline"
@@ -115,6 +112,26 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+        {/* Back to the welcome to answer again. Nothing is lost: the plan only changes once a new one is made. */}
+        <Link
+          href="/start"
+          data-testid="start-over"
+          className="flex min-h-10 flex-none items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink md:min-h-11 md:px-3.5 md:text-[14px]"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4 flex-none"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" />
+          </svg>
+          Start over
+        </Link>
         {badges && (
         <Link
           href="/account"
