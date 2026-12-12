@@ -211,7 +211,8 @@ function MapInner() {
         : null;
   const [step, setStep] = useState({ key: "", i: 0 });
   // The step cards are open: draw the step being read bold and fade the rest of the route.
-  const [stepsOpen, setStepsOpen] = useState(false);
+  // The steps are always in view beside the destination, so the step being read is always drawn bold.
+  const stepsOpen = true;
   const stepKey = `${guide?.id}-${directions?.goal.id}`;
   const stepIndex = step.key === stepKey ? step.i : 0;
   /** Show step `i` on the map: fly to it and, inside a building, open its floor. */
@@ -513,7 +514,7 @@ function MapInner() {
             ))}
           </div>
         )}
-        {(mode === "3d" || mode === "2d") && (selected || floor !== null || mode === "2d") && !(showSteps && stepsOpen) && (
+        {(mode === "3d" || mode === "2d") && (selected || floor !== null || mode === "2d") && (
           <div
             role="group"
             aria-label="Floor"
@@ -553,11 +554,6 @@ function MapInner() {
                 // Ticks the stop off: "You are here" moves to it and the route goes on to the next stop.
                 markCollected(guide!.id);
                 setGuideTo(undefined);
-              }}
-              onOpenChange={(o) => {
-                setStepsOpen(o);
-                // Opening the cards zooms in on the step you're on.
-                if (o && !stepsOpen) goToStep(stepIndex);
               }}
             />
             <Link
