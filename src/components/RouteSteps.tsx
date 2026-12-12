@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 export interface StepView {
   title: string;
@@ -16,8 +16,8 @@ interface Props {
   to: string;
   minutes: number;
   onStreetView?: () => void;
-  /** Told when the cards open or fold away, so the map can pick out the step being read. */
-  onOpenChange?: (open: boolean) => void;
+  /** On the last step, Next turns into "I'm here": it ticks the stop off and moves the route on. */
+  onArrive?: () => void;
 }
 
 function Progress({ n, index }: { n: number; index: number }) {
@@ -44,17 +44,10 @@ function Badge({ children, on }: { children: string; on?: boolean }) {
  * The route to the next stop as one card per step, swiped sideways with native scroll snapping.
  * Swiping to a card, or the arrows, moves the map to that step.
  */
-export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, onOpenChange }: Props) {
+export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, onArrive }: Props) {
   const track = useRef<HTMLOListElement>(null);
   const settling = useRef(false);
   // Every new step buzzes once, so a glance at the phone isn't needed to notice it moved on.
-  // TRIZ 7 (nested doll): one line while you walk, the full card one tap away, so the map stays visible.
-  const [open, setOpen] = useState(false);
-  const told = useRef(onOpenChange);
-  useEffect(() => {
-    told.current = onOpenChange;
-  });
-  useEffect(() => told.current?.(open), [open]);
   const indexRef = useRef(index);
   useEffect(() => {
     indexRef.current = index;
@@ -71,10 +64,10 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
   useEffect(() => {
     const el = track.current;
     if (!el) return;
-    // Opening the card lands on the current step, not the first one.
+    // Lands on the current step, not the first one.
     const cur = el.children[indexRef.current] as HTMLElement | undefined;
     settling.current = true;
-    if (cur) el.scrollLeft = cur.offsetLeft - 12;
+    if (cur) el.scrollLeft = cur.offsetLeft;
     const t = setTimeout(() => (settling.current = false), 300);
     const io = new IntersectionObserver(
       (entries) => {
@@ -88,12 +81,12 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
       clearTimeout(t);
       io.disconnect();
     };
-  }, [steps, onIndex, open]);
+  }, [steps, onIndex]);
   // Scroll to the step when it is picked some other way (the arrows).
   useEffect(() => {
     const li = track.current?.children[index] as HTMLElement | undefined;
     if (!li || !track.current) return;
-    const left = li.offsetLeft - 12;
+    const left = li.offsetLeft;
     if (Math.abs(track.current.scrollLeft - left) < 4) return;
     settling.current = true;
     track.current.scrollTo({
@@ -128,7 +121,7 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
       const li = track.current.children[k] as HTMLElement | undefined;
       if (li)
         track.current.scrollTo({
-          left: li.offsetLeft - 12,
+          left: li.offsetLeft,
           behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
         });
       if (k !== index) onIndex(k);
@@ -138,130 +131,76 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
       if (track.current) track.current.style.scrollSnapType = "";
     },
   };
-  // The folded bar swipes too: left for the next step, right for the one before.
-  const swipe = useRef<{ x: number; y: number } | null>(null);
-  const swiped = useRef(false);
-  const barSwipe = {
-    onPointerDown: (e: React.PointerEvent) => {
-      swipe.current = { x: e.clientX, y: e.clientY };
-      swiped.current = false;
-    },
-    onPointerUp: (e: React.PointerEvent) => {
-      const st = swipe.current;
-      swipe.current = null;
-      if (!st) return;
-      const dx = e.clientX - st.x;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - st.y)) {
-        swiped.current = true;
-        onIndex(Math.max(0, Math.min(steps.length - 1, index + (dx < 0 ? 1 : -1))));
-      }
-    },
-    // A swipe isn't also a tap that opens the cards.
-    onClickCapture: (e: React.MouseEvent) => {
-      if (swiped.current) {
-        e.stopPropagation();
-        swiped.current = false;
-      }
-    },
-  };
-  const cur = steps[index];
-  if (!open)
-    return (
-      <section aria-label={`Steps to ${to}`} className="pointer-events-auto px-3" data-testid="route-steps">
-        <div
-          className="flex touch-pan-y items-center gap-1.5 rounded-card border border-fixed-ink bg-yellow p-1.5 pl-3 text-fixed-ink shadow-[0_6px_20px_#0003] select-none"
-          {...barSwipe}
-        >
-          <button
-            className="min-h-11 min-w-0 flex-1 text-left"
-            aria-expanded={false}
-            onClick={() => setOpen(true)}
-            data-testid="step-bar"
-          >
-            <span className="block truncate text-[11px] font-semibold tracking-[0.08em] uppercase">
-              Step {index + 1} of {steps.length} · {minutes} min to {to}
-            </span>
-            <b key={index} className="step-in block truncate font-condensed text-[17px] leading-tight">
-              {cur?.title}
-            </b>
-          </button>
-          <button
-            className="min-h-11 flex-none rounded-control px-2 text-[13px] font-semibold underline"
-            onClick={() => setOpen(true)}
-          >
-            All steps
-          </button>
-          <button
-            className="min-h-11 flex-none rounded-control bg-fixed-ink px-4 text-[14px] font-semibold text-yellow disabled:opacity-40"
-            onClick={() => onIndex(index + 1)}
-            disabled={index === steps.length - 1}
-          >
-            Next
-          </button>
-        </div>
-      </section>
-    );
+  const last = index === steps.length - 1;
+  const step = (k: number) => onIndex(Math.max(0, Math.min(steps.length - 1, k)));
+  // TRIZ 1 (segmentation) and 7 (nesting): where you're going on the left, how to get there on the right,
+  // both always in view, so no tap is spent opening the steps.
   return (
-    <section aria-label={`Steps to ${to}`} className="pointer-events-auto" data-testid="route-steps">
-      <div className="mx-3 mb-1.5 flex items-center gap-2 rounded-full bg-yellow py-1 pr-1 pl-3 text-[12px] font-semibold text-fixed-ink shadow-sm">
-        <span className="truncate">
-          To {to} · {minutes} min
+    <section aria-label={`Steps to ${to}`} className="pointer-events-auto flex gap-2 px-3" data-testid="route-steps">
+      <div
+        className="flex w-[31%] max-w-36 flex-none flex-col rounded-card border border-fixed-ink bg-yellow p-2.5 text-fixed-ink shadow-[0_6px_20px_#0003]"
+        data-testid="step-destination"
+      >
+        <span className="text-[10px] font-semibold tracking-[0.08em] uppercase">To · {minutes} min</span>
+        <b className="mt-0.5 line-clamp-3 font-condensed text-[16px] leading-[1.1]">{to}</b>
+        <span className="mt-auto flex pt-2">
+          <Progress n={steps.length} index={index} />
         </span>
-        <Progress n={steps.length} index={index} />
-        <button
-          className="min-h-8 flex-none rounded-full bg-fixed-ink px-3 text-yellow"
-          aria-expanded
-          onClick={() => setOpen(false)}
-        >
-          Hide
-        </button>
       </div>
       <ol
         ref={track}
-        className="flex cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-3 pb-1 select-none [scrollbar-width:none] active:cursor-grabbing"
+        className="relative flex min-w-0 flex-1 cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain select-none [scrollbar-width:none] focus-visible:outline-2 active:cursor-grabbing"
+        tabIndex={0}
+        aria-label="Steps, swipe or use the arrow keys"
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          // The arrows move one whole card; the browser's own nudge of the scroll would fight that.
+          e.preventDefault();
+          step(index + (e.key === "ArrowRight" ? 1 : -1));
+        }}
         {...dragHandlers}
       >
         {steps.map((s, i) => (
           <li
             key={i}
             data-i={i}
-            className={`flex w-[84%] flex-none snap-start items-start gap-3 rounded-card border bg-bg p-3.5 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
+            aria-current={i === index ? "step" : undefined}
+            className={`flex w-[92%] flex-none snap-start flex-col rounded-card border bg-bg p-2.5 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
           >
-            <Badge on={i === index}>{s.badge}</Badge>
-            <span className="min-w-0 flex-1">
-              <span className="eyebrow block text-[11px] text-muted">
-                Step {i + 1} of {steps.length}
+            <span className="flex items-start gap-2.5">
+              <Badge on={i === index}>{s.badge}</Badge>
+              <span className="min-w-0 flex-1">
+                <span className="eyebrow block text-[10px] text-muted">
+                  Step {i + 1} of {steps.length}
+                </span>
+                <b className="block truncate font-condensed text-[17px] leading-tight font-bold">{s.title}</b>
+                <span className="line-clamp-2 block text-[13px] leading-snug text-muted">{s.detail}</span>
               </span>
-              <b className="block font-condensed text-[20px] leading-tight font-bold">{s.title}</b>
-              <span className="block text-[14px] text-muted">{s.detail}</span>
             </span>
+            {i === index && (onStreetView || (last && onArrive)) && (
+              <span className="mt-2 flex justify-end gap-1.5">
+                {onStreetView && (
+                  <button
+                    className="min-h-9 rounded-control bg-[#3bc0ce] px-3 text-[13px] font-semibold text-fixed-ink"
+                    onClick={onStreetView}
+                  >
+                    See this step
+                  </button>
+                )}
+                {last && onArrive && (
+                  <button
+                    className="min-h-9 rounded-control bg-fixed-ink px-3 text-[13px] font-semibold text-yellow"
+                    onClick={onArrive}
+                    data-testid="step-arrive"
+                  >
+                    I&apos;m here
+                  </button>
+                )}
+              </span>
+            )}
           </li>
         ))}
       </ol>
-      <div className="flex gap-2 px-3 pt-1">
-        <button
-          className="min-h-11 rounded-control border border-line bg-bg px-3 text-[14px] font-semibold disabled:opacity-40"
-          onClick={() => onIndex(index - 1)}
-          disabled={index === 0}
-        >
-          Back
-        </button>
-        <button
-          className="min-h-11 rounded-control border border-line bg-bg px-3 text-[14px] font-semibold disabled:opacity-40"
-          onClick={() => onIndex(index + 1)}
-          disabled={index === steps.length - 1}
-        >
-          Next
-        </button>
-        {onStreetView && (
-          <button
-            className="ml-auto min-h-11 rounded-control bg-[#3bc0ce] px-3.5 text-[14px] font-semibold text-fixed-ink"
-            onClick={onStreetView}
-          >
-            See this step
-          </button>
-        )}
-      </div>
     </section>
   );
 }

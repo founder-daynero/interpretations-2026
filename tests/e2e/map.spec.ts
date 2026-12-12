@@ -25,23 +25,21 @@ test("the map switches between the 3D campus and the 2D plan, with floors on the
   await expect(plan).toBeVisible();
   await page.getByRole("group", { name: "Floor" }).getByRole("button", { name: "Floor 2" }).click();
   await expect(plan).toHaveAttribute("aria-label", /Showing floor 2/);
-  // Opening the steps draws the current step on the plan.
-  await page.getByTestId("step-bar").click();
+  // The steps are always out, so the current step is drawn on the plan.
   await expect(page.getByTestId("active-leg")).toBeAttached();
   await views.getByRole("button", { name: "3D", exact: true }).click();
   await expect(page.getByTestId("map-3d").or(page.getByTestId("map-loading"))).toBeVisible();
 });
 
-test("the route shows as one step bar that opens into the full steps", async ({ page }) => {
+test("the destination sits beside the steps, which swipe without opening anything", async ({ page }) => {
   await page.goto("/map?to=p10");
   await settled(page);
-  const bar = page.getByTestId("step-bar");
-  await expect(bar).toContainText("Step 1 of");
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(bar).toContainText("Step 2 of");
-  await bar.click();
+  await expect(page.getByTestId("step-destination")).toContainText("Ghost of a Garden");
+  const current = page.getByTestId("route-steps").locator('li[aria-current="step"]');
+  await expect(current).toContainText("Step 1 of");
+  await page.getByRole("list", { name: /Steps, swipe/ }).press("ArrowRight");
+  await expect(current).toContainText("Step 2 of");
   await expect(page.getByRole("button", { name: "See this step" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Hide" })).toBeVisible();
 });
 
 test("the location pill recentres, changes and zooms out to the campus", async ({ page }) => {
@@ -64,7 +62,6 @@ test("street view opens at the current step, with a guide to the project", async
   const sv = page.getByRole("dialog", { name: "Street view" });
   await expect(async () => {
     if (!(await sv.isVisible())) {
-      if (await page.getByTestId("step-bar").isVisible()) await page.getByTestId("step-bar").click();
       await page.getByRole("button", { name: "See this step" }).click();
     }
     await expect(sv).toBeVisible({ timeout: 3000 });
