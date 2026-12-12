@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { inkOn } from "@/components/OnboardingParts";
+import { Swatch } from "@/components/ui";
 import { floorName } from "@/lib/domain/campus";
 import type { Cluster, ClusterId, Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
@@ -86,12 +87,14 @@ export function ProjectList() {
                     aria-pressed={on}
                     title={k.official}
                     onClick={() => toggle(k.id)}
+                    style={on ? { background: k.color, color: inkOn(k.color) } : undefined}
                     className={`flex min-h-10 items-center gap-1.5 rounded-control border px-2.5 text-[14px] font-semibold whitespace-nowrap transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.96] ${
-                      on ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line text-ink hover:border-ink"
+                      on ? "border-fixed-ink" : "border-line text-ink hover:border-ink"
                     }`}
                   >
+                    <Swatch color={k.color} className={`size-2.5 ${on ? "ring-1 ring-current" : ""}`} />
                     {k.name}
-                    <span className={on ? "text-fixed-ink/70" : "text-muted"}>{counts.get(k.id)}</span>
+                    <span className={on ? "opacity-75" : "text-muted"}>{counts.get(k.id)}</span>
                   </button>
                 </li>
               );
@@ -218,7 +221,7 @@ function ProjectTile({
                   key={id}
                   className="flex items-center gap-1.5 border border-line px-2 py-0.5 font-condensed text-[13px] font-semibold tracking-[0.04em] uppercase"
                 >
-                  <i className="inline-block size-2.5 rounded-full" style={{ background: k.color }} />
+                  <Swatch color={k.color} className="size-2.5" />
                   {k.name}
                 </span>
               );
@@ -262,7 +265,7 @@ function ProjectTile({
 /**
  * The projects to show: any that carry one of the chosen disciplines (all, if none is chosen) and match
  * the find box. Those matching more chosen disciplines come first, then by project number. Each keeps
- * one "home" discipline for its colour: a chosen one if it has one.
+ * one "home" discipline for its colour: its first.
  */
 function filterProjects(projects: Project[], clusters: Cluster[], chosen: Set<ClusterId>, query: string) {
   const q = query.trim().toLowerCase();
@@ -279,7 +282,8 @@ function filterProjects(projects: Project[], clusters: Cluster[], chosen: Set<Cl
       ]
         .join(" ")
         .toLowerCase();
-      const home = byId.get(p.clusters.find((k) => chosen.has(k)) ?? p.clusters[0]) ?? clusters[0];
+      // Always the first discipline, so a project keeps one colour here, on its page and on the map.
+      const home = byId.get(p.clusters[0]) ?? clusters[0];
       return { project: p, home, hits, words };
     })
     .filter((x) => (chosen.size === 0 || x.hits > 0) && (!q || q.split(/\s+/).every((w) => x.words.includes(w))))

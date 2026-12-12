@@ -163,7 +163,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!fullBleed && (
         <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-[max(3vw,16px)] pb-28 md:pb-10">
           <SmiLogo className="w-[220px]" />
-          <p className="eyebrow text-muted">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
         </footer>
       )}
     </>

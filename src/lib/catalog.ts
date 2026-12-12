@@ -4,6 +4,7 @@ import { CLUSTER_IDS, type Catalog, type ClusterId, type Settings } from "@/lib/
 import { asClips } from "@/lib/domain/clips";
 import { SEED_CATALOG } from "@/lib/domain/seed";
 import { supabasePublic } from "@/lib/supabase/server";
+import { clusterColour } from "@/lib/theme";
 import type {
   BuildingRow,
   ClusterRow,
@@ -45,7 +46,8 @@ async function loadFromDb(): Promise<LoadedCatalog> {
       name: c.name,
       official: c.official,
       blurb: c.blurb,
-      color: c.color,
+      // The brand colour from the code, not the row: the database may still hold the first draft's.
+      color: clusterColour(c.id),
     })),
     buildings: (buildings.data as BuildingRow[]).map((b) => ({
       id: b.id,

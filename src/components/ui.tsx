@@ -50,3 +50,16 @@ export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?:
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-card bg-panel p-5 ${className}`}>{children}</div>;
 }
+
+/**
+ * A cluster's colour dot. The faint grey ring keeps the black and white clusters visible on both themes.
+ */
+export function Swatch({ color, className = "size-3" }: { color: string; className?: string }) {
+  return (
+    <i
+      aria-hidden
+      className={`inline-block flex-none rounded-full shadow-[inset_0_0_0_1px_rgba(128,128,128,.6)] ${className}`}
+      style={{ background: color }}
+    />
+  );
+}

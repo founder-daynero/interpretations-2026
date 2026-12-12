@@ -11,11 +11,25 @@ async function settled(page: Page) {
   ).toBeVisible({ timeout: 20_000 });
 }
 
-test("the map is one view: the 3D campus, with no 2D/3D switch", async ({ page }) => {
-  await page.goto("/map");
+test("the map switches between the 3D campus and the 2D plan, with floors on the plan", async ({ page }) => {
+  await page.goto("/map?to=p10");
   await settled(page);
-  await expect(page.getByRole("group", { name: "Map view" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "2D", exact: true })).toHaveCount(0);
+  const views = page.getByRole("group", { name: "Map view" });
+  // Without WebGL there is only the plan, and no switch.
+  if (!(await views.isVisible())) {
+    await expect(page.getByRole("img", { name: /Campus plan/ })).toBeVisible();
+    return;
+  }
+  await views.getByRole("button", { name: "2D", exact: true }).click();
+  const plan = page.getByRole("img", { name: /Campus plan/ });
+  await expect(plan).toBeVisible();
+  await page.getByRole("group", { name: "Floor" }).getByRole("button", { name: "Floor 2" }).click();
+  await expect(plan).toHaveAttribute("aria-label", /Showing floor 2/);
+  // Opening the steps draws the current step on the plan.
+  await page.getByTestId("step-bar").click();
+  await expect(page.getByTestId("active-leg")).toBeAttached();
+  await views.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(page.getByTestId("map-3d").or(page.getByTestId("map-loading"))).toBeVisible();
 });
 
 test("the route shows as one step bar that opens into the full steps", async ({ page }) => {

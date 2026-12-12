@@ -1,25 +1,36 @@
 "use client";
-import type { CSSProperties } from "react";
 /**
- * Flat SVG campus plan. Always available: it is the accessible fallback when WebGL is off or the
- * 3D map can't load, and it works with keyboard and screen readers.
+ * The campus as a plan you can read at a glance: the 2D view beside the 3D campus, and the fallback when
+ * WebGL is off. It works with keyboard and screen readers.
+ *
+ * Depth without 3D: every block is drawn as a stack of floor bands under its roof (brick ground floor,
+ * white floors above, as on the 3D model), so the plan reads as buildings rather than flat boxes. Picking
+ * a floor lights that band in yellow on every block and fades the stops on other floors; each stop carries
+ * its floor in a small badge. Drag to move, pinch or scroll to zoom, or use the buttons.
  */
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { COURTYARD, LANDMARKS } from "@/lib/domain/seed";
 import { projectPosition } from "@/lib/domain/campus";
+import type { Point } from "@/lib/domain/types";
+import { inkOn } from "@/lib/theme";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
 
 const toDeg = (r: number) => (-r * 180) / Math.PI;
+const floorShort = (f: number) => (f === 0 ? "G" : String(f));
+/** Height of one floor band on the plan, in plan units. */
+const BAND = 0.75;
+const BRICK = "#b65a3c";
 
 /**
- * The campus plan in the v1.11 guide's look: a pale sage plate with white buildings with pink
- * outlines, the route in yellow on a dark green casing so it reads on the light ground, "You are
- * here" in pink. The shared tokens are re-pointed for this drawing only.
+ * The plan's look: a pale sage plate, a lawn courtyard, white blocks outlined in pink, the route in yellow
+ * on a dark green casing so it reads on the light ground, "You are here" in pink.
  */
 export const MAP_COLOURS = {
   "--panel": "#edf0e8",
   "--line": "#d4d9cc",
+  "--lawn": "#cfdcb9",
   "--muted": "#666660",
   "--ink": "#111111",
   "--bg": "#ffffff",
@@ -29,57 +40,233 @@ export const MAP_COLOURS = {
   "--casing": "#18352b",
 } as CSSProperties;
 
+export interface Box {
+  x: number;
+  z: number;
+  w: number;
+  h: number;
+}
+
+const pts = (p: Point[]) => p.map((q) => `${q.x},${q.z}`).join(" ");
+
 export function CampusMap2D({
   showAll = true,
   onSelectProject,
   onSelectBuilding,
   className = "",
+  legs: legsOverride,
+  activeLeg,
+  floor = null,
+  focus,
+  interactive = false,
 }: {
   showAll?: boolean;
   onSelectProject?: (id: string) => void;
   onSelectBuilding?: (id: string) => void;
   className?: string;
+  /** The route to draw, first leg bold (defaults to the plan's legs, door to door). */
+  legs?: Point[][];
+  /** The stretch for the step being read: drawn bold and moving, the rest of the route faded. */
+  activeLeg?: Point[];
+  /** The picked floor: its band lights up on every block, stops elsewhere fade. Null is every floor. */
+  floor?: number | null;
+  /** Ease the view to this box; a new key moves it again. */
+  focus?: (Box & { key: number }) | null;
+  /** Drag, pinch and scroll to move and zoom, with zoom buttons. */
+  interactive?: boolean;
 }) {
   const c = useCatalog();
   const s = useVisitor();
   const { plan, from } = usePlan();
-  const { stops, legs } = routeGeometry(plan, from, c);
-  const xs = [...c.buildings.flatMap((b) => [b.x - b.w, b.x + b.w]), ...c.gates.flatMap((g) => g.path.map((p) => p.x))];
-  const zs = [...c.buildings.flatMap((b) => [b.z - b.d, b.z + b.d]), ...c.gates.flatMap((g) => g.path.map((p) => p.z))];
-  const pad = 9;
-  const minX = Math.min(...xs) - pad;
-  const minZ = Math.min(...zs) - pad;
-  const w = Math.max(...xs) + pad - minX;
-  const h = Math.max(...zs) + pad - minZ;
+  const geo = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
+  const stops = geo.stops;
+  const legs = legsOverride ?? geo.legs;
+  const full = useMemo<Box>(() => {
+    const xs = [...c.buildings.flatMap((b) => [b.x - b.w, b.x + b.w]), ...c.gates.flatMap((g) => g.path.map((p) => p.x))];
+    const zs = [...c.buildings.flatMap((b) => [b.z - b.d, b.z + b.d]), ...c.gates.flatMap((g) => g.path.map((p) => p.z))];
+    const pad = 9;
+    const x = Math.min(...xs) - pad;
+    const z = Math.min(...zs) - pad;
+    return { x, z, w: Math.max(...xs) + pad - x, h: Math.max(...zs) + pad - z };
+  }, [c.buildings, c.gates]);
   const pinned = new Set(stops.map((x) => x.id));
 
-  return (
+  // The visible part of the plan. Starts at the whole campus.
+  const [view, setView] = useState<Box>(full);
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+  const svg = useRef<SVGSVGElement>(null);
+  const anim = useRef(0);
+
+  /** Ease to a box over ~0.9 s (at once with reduced motion), keeping it inside the campus. */
+  const easeTo = (to: Box) => {
+    cancelAnimationFrame(anim.current);
+    const fromBox = viewRef.current;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t0 = performance.now();
+    const step = () => {
+      const k = reduce ? 1 : Math.min(1, (performance.now() - t0) / 900);
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      setView({
+        x: fromBox.x + (to.x - fromBox.x) * e,
+        z: fromBox.z + (to.z - fromBox.z) * e,
+        w: fromBox.w + (to.w - fromBox.w) * e,
+        h: fromBox.h + (to.h - fromBox.h) * e,
+      });
+      if (k < 1) anim.current = requestAnimationFrame(step);
+    };
+    anim.current = requestAnimationFrame(step);
+  };
+  /** Fit a box to the plan's shape, never smaller than about a third of the campus. */
+  const fit = (b: Box): Box => {
+    const ratio = full.w / full.h;
+    let w = Math.max(b.w, full.w / 2.6);
+    let h = Math.max(b.h, full.h / 2.6);
+    if (w / h > ratio) h = w / ratio;
+    else w = h * ratio;
+    w = Math.min(w, full.w);
+    h = Math.min(h, full.h);
+    const cx = b.x + b.w / 2;
+    const cz = b.z + b.h / 2;
+    return {
+      x: Math.min(Math.max(cx - w / 2, full.x), full.x + full.w - w),
+      z: Math.min(Math.max(cz - h / 2, full.z), full.z + full.h - h),
+      w,
+      h,
+    };
+  };
+  const focusKey = focus?.key;
+  useEffect(() => {
+    if (focus) easeTo(fit(focus));
+    // Only a new request moves the view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey]);
+  useEffect(() => () => cancelAnimationFrame(anim.current), []);
+
+  // Drag to pan, two fingers or the wheel to zoom.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const moved = useRef(0);
+  const toPlan = (clientX: number, clientY: number, v = viewRef.current) => {
+    const r = svg.current!.getBoundingClientRect();
+    // meet: the plan is scaled to fit and centred.
+    const k = Math.min(r.width / v.w, r.height / v.h);
+    const ox = (r.width - v.w * k) / 2;
+    const oy = (r.height - v.h * k) / 2;
+    return { x: v.x + (clientX - r.left - ox) / k, z: v.z + (clientY - r.top - oy) / k, k };
+  };
+  const zoomAt = (factor: number, cx: number, cz: number) => {
+    const v = viewRef.current;
+    const w = Math.min(full.w, Math.max(full.w / 6, v.w * factor));
+    const h = (w / v.w) * v.h;
+    const nx = cx - ((cx - v.x) / v.w) * w;
+    const nz = cz - ((cz - v.z) / v.h) * h;
+    setView({
+      x: Math.min(Math.max(nx, full.x), full.x + full.w - w),
+      z: Math.min(Math.max(nz, full.z), full.z + full.h - h),
+      w,
+      h,
+    });
+  };
+  const handlers = interactive
+    ? {
+        onPointerDown: (e: React.PointerEvent) => {
+          cancelAnimationFrame(anim.current);
+          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pointers.current.size === 1) moved.current = 0;
+        },
+        onPointerMove: (e: React.PointerEvent) => {
+          const p = pointers.current.get(e.pointerId);
+          if (!p) return;
+          const v = viewRef.current;
+          if (pointers.current.size === 1) {
+            const k = toPlan(0, 0).k;
+            const dx = (e.clientX - p.x) / k;
+            const dz = (e.clientY - p.y) / k;
+            moved.current += Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y);
+            if (moved.current > 4) {
+              if (!svg.current?.hasPointerCapture(e.pointerId)) svg.current?.setPointerCapture(e.pointerId);
+              setView({
+                ...v,
+                x: Math.min(Math.max(v.x - dx, full.x), full.x + full.w - v.w),
+                z: Math.min(Math.max(v.z - dz, full.z), full.z + full.h - v.h),
+              });
+            }
+          } else if (pointers.current.size === 2) {
+            const [a, b] = [...pointers.current.entries()];
+            const other = a[0] === e.pointerId ? b[1] : a[1];
+            const before = Math.hypot(p.x - other.x, p.y - other.y);
+            const after = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+            moved.current += 10;
+            if (before > 0 && after > 0) {
+              const mid = toPlan((e.clientX + other.x) / 2, (e.clientY + other.y) / 2);
+              zoomAt(before / after, mid.x, mid.z);
+            }
+          }
+          pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        },
+        onPointerUp: (e: React.PointerEvent) => pointers.current.delete(e.pointerId),
+        onPointerCancel: (e: React.PointerEvent) => pointers.current.delete(e.pointerId),
+        // A drag isn't a tap on whatever it ended over.
+        onClickCapture: (e: React.MouseEvent) => {
+          if (moved.current > 4) e.stopPropagation();
+        },
+        onWheel: (e: React.WheelEvent) => {
+          const at = toPlan(e.clientX, e.clientY);
+          zoomAt(e.deltaY > 0 ? 1.12 : 1 / 1.12, at.x, at.z);
+        },
+      }
+    : {};
+
+  // Blocks drawn back to front (north first), so a nearer block's floors overlap the one behind.
+  const blocks = [
+    ...c.buildings.map((b) => ({ ...b, bands: b.upperFloors + 1, building: true })),
+    ...LANDMARKS.map((l) => ({ ...l, bands: 1, building: false, upperFloors: 0 })),
+  ].sort((a, b) => a.z - b.z);
+  const activeKey = activeLeg?.length ? `${activeLeg[0].x},${activeLeg[0].z},${activeLeg.length}` : "";
+
+  const plan2d = (
     <svg
-      viewBox={`${minX} ${minZ} ${w} ${h}`}
-      className={`h-auto w-full ${className}`}
+      ref={svg}
+      viewBox={`${view.x} ${view.z} ${view.w} ${view.h}`}
+      className={`h-auto w-full ${interactive ? "touch-none select-none" : ""} ${className}`}
       style={MAP_COLOURS}
       role="img"
-      aria-label={`Campus plan. You are ${from.label}. ${stops.length} stops on your route.`}
+      aria-label={`Campus plan. You are ${from.label}. ${stops.length} stops on your route.${floor !== null ? ` Showing ${floor === 0 ? "the ground floor" : `floor ${floor}`}.` : ""}`}
+      {...handlers}
     >
-      <rect x={minX} y={minZ} width={w} height={h} fill="var(--panel)" />
-      <ellipse cx={COURTYARD.x} cy={COURTYARD.z} rx={COURTYARD.rx} ry={COURTYARD.rz} fill="var(--line)" />
-      <text x={0} y={0.8} textAnchor="middle" fontSize={2.2} fill="var(--muted)">
+      <style>{`
+        .leg-draw { stroke-dasharray: 1; animation: leg-draw .7s cubic-bezier(.2,.7,.2,1) both; }
+        .leg-flow { animation: leg-flow 1.4s linear infinite; }
+        @keyframes leg-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+        @keyframes leg-flow { to { stroke-dashoffset: -2.8; } }
+        @media (prefers-reduced-motion: reduce) { .leg-draw, .leg-flow { animation: none; } }
+      `}</style>
+      <defs>
+        <filter id="block-shadow" x="-20%" y="-20%" width="140%" height="160%">
+          <feDropShadow dx="0.9" dy="1.6" stdDeviation="1.1" floodColor="#18352b" floodOpacity="0.28" />
+        </filter>
+      </defs>
+      <rect x={full.x - 200} y={full.z - 200} width={full.w + 400} height={full.h + 400} fill="var(--panel)" />
+      <ellipse
+        cx={COURTYARD.x}
+        cy={COURTYARD.z}
+        rx={COURTYARD.rx}
+        ry={COURTYARD.rz}
+        fill="var(--lawn)"
+        stroke="#b7c99d"
+        strokeWidth={0.3}
+      />
+      <text x={0} y={0.8} textAnchor="middle" fontSize={2.2} fill="#55704a">
         Courtyard
       </text>
-      {LANDMARKS.map((l) => (
-        <g key={l.id} transform={`translate(${l.x} ${l.z}) rotate(${toDeg(l.rotation)})`}>
-          <rect x={-l.w / 2} y={-l.d / 2} width={l.w} height={l.d} fill="var(--line)" rx={0.5} />
-          <text y={0.6} textAnchor="middle" fontSize={1.6} fill="var(--muted)">
-            {l.name}
-          </text>
-        </g>
-      ))}
       {c.gates
         .filter((g) => g.active)
         .map((g) => (
           <g key={g.id}>
             <polyline
-              points={g.path.map((p) => `${p.x},${p.z}`).join(" ")}
+              points={pts(g.path)}
               fill="none"
               stroke="var(--muted)"
               strokeWidth={0.4}
@@ -97,33 +284,53 @@ export function CampusMap2D({
             </text>
           </g>
         ))}
-      {c.buildings.map((b) => (
-        <g
-          key={b.id}
-          transform={`translate(${b.x} ${b.z}) rotate(${toDeg(b.rotation)})`}
-          onClick={() => onSelectBuilding?.(b.id)}
-          style={{ cursor: onSelectBuilding ? "pointer" : undefined }}
-        >
-          <rect
-            x={-b.w / 2}
-            y={-b.d / 2}
-            width={b.w}
-            height={b.d}
-            fill="#ffffff"
-            stroke="var(--here)"
-            strokeWidth={0.6}
-          />
-          <text
-            y={-b.d / 2 + 3.2}
-            textAnchor="middle"
-            fontSize={3}
-            fill="#000000"
-            style={{ fontFamily: "var(--font-heading), sans-serif" }}
+      {blocks.map((b) => {
+        const rect = (fill: string, stroke: string, sw: number) => (
+          <rect x={-b.w / 2} y={-b.d / 2} width={b.w} height={b.d} fill={fill} stroke={stroke} strokeWidth={sw} />
+        );
+        const at = `rotate(${toDeg(b.rotation)})`;
+        return (
+          <g
+            key={b.id}
+            onClick={() => b.building && onSelectBuilding?.(b.id)}
+            style={{ cursor: b.building && onSelectBuilding ? "pointer" : undefined }}
           >
-            {b.name}
-          </text>
-        </g>
-      ))}
+            {/* The stack, ground floor lowest: each band shows as a sliver under the one above it. */}
+            <g filter="url(#block-shadow)">
+              {Array.from({ length: b.bands }, (_, i) => {
+                const f = i;
+                const lit = floor === f && b.building;
+                return (
+                  <g key={f} transform={`translate(${b.x} ${b.z + (b.bands - f) * BAND}) ${at}`}>
+                    {rect(
+                      lit ? "#fbed21" : f === 0 ? BRICK : f % 2 ? "#ebe6df" : "#f7f4ef",
+                      lit ? "#111111" : "#bfaea4",
+                      lit ? 0.3 : 0.18,
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+            <g transform={`translate(${b.x} ${b.z}) ${at}`}>
+              {rect("#ffffff", b.building ? "var(--here)" : "#c9b9b0", b.building ? 0.6 : 0.3)}
+              <text
+                y={b.building ? -b.d / 2 + 3.2 : 0.6}
+                textAnchor="middle"
+                fontSize={b.building ? 3 : 1.6}
+                fill={b.building ? "#000000" : "var(--muted)"}
+                style={b.building ? { fontFamily: "var(--font-heading), sans-serif" } : undefined}
+              >
+                {b.name}
+              </text>
+              {b.building && floor !== null && (
+                <text y={-b.d / 2 + 5.6} textAnchor="middle" fontSize={1.7} fontWeight={700} fill="var(--muted)">
+                  {floor === 0 ? "Ground floor" : `Floor ${floor}`}
+                </text>
+              )}
+            </g>
+          </g>
+        );
+      })}
       {showAll &&
         c.projects
           .filter((p) => !pinned.has(p.id))
@@ -137,7 +344,7 @@ export function CampusMap2D({
                 cy={q.z}
                 r={0.9}
                 fill={got ? "var(--ok)" : "var(--muted)"}
-                opacity={0.6}
+                opacity={floor !== null && p.floor !== floor ? 0.25 : 0.6}
                 onClick={() => onSelectProject?.(p.id)}
                 style={{ cursor: onSelectProject ? "pointer" : undefined }}
               >
@@ -148,54 +355,95 @@ export function CampusMap2D({
       {legs.map((leg, i) => (
         <polyline
           key={`casing-${i}`}
-          points={leg.map((p) => `${p.x},${p.z}`).join(" ")}
+          points={pts(leg)}
           fill="none"
           stroke="var(--casing)"
           strokeWidth={i === 0 ? 1.6 : 1.2}
           strokeLinejoin="round"
           strokeLinecap="round"
-          opacity={i === 0 ? 1 : 0.55}
+          opacity={activeLeg ? 0.25 : i === 0 ? 1 : 0.55}
         />
       ))}
       {legs.map((leg, i) => (
         <polyline
           key={i}
-          points={leg.map((p) => `${p.x},${p.z}`).join(" ")}
+          points={pts(leg)}
           fill="none"
           stroke="var(--coral)"
           strokeWidth={i === 0 ? 0.9 : 0.6}
           strokeLinejoin="round"
           strokeLinecap="round"
-          opacity={i === 0 ? 1 : 0.55}
+          opacity={activeLeg ? 0.3 : i === 0 ? 1 : 0.55}
         />
       ))}
-      {stops.map((st) => (
-        <g
-          key={st.id}
-          onClick={() => st.kind === "project" && onSelectProject?.(st.id)}
-          style={{ cursor: onSelectProject ? "pointer" : undefined }}
-        >
-          <circle
-            cx={st.x}
-            cy={st.z}
-            r={1.9}
-            fill={st.index === 1 ? "var(--coral)" : "var(--bg)"}
-            stroke="var(--coral)"
-            strokeWidth={0.5}
+      {activeLeg && activeLeg.length > 1 && (
+        <g key={activeKey} data-testid="active-leg">
+          <polyline
+            points={pts(activeLeg)}
+            pathLength={1}
+            className="leg-draw"
+            fill="none"
+            stroke="var(--casing)"
+            strokeWidth={2.2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
           />
-          <text
-            x={st.x}
-            y={st.z + 0.75}
-            textAnchor="middle"
-            fontSize={2}
-            fontWeight={800}
-            fill={st.index === 1 ? "#000000" : "var(--ink)"}
-          >
-            {st.kind === "event" ? "★" : st.index}
-          </text>
-          <title>{st.label}</title>
+          <polyline
+            points={pts(activeLeg)}
+            pathLength={1}
+            className="leg-draw"
+            fill="none"
+            stroke="var(--coral)"
+            strokeWidth={1.3}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          <polyline
+            points={pts(activeLeg)}
+            className="leg-flow"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth={0.45}
+            strokeDasharray="0.6 2.2"
+            strokeLinecap="round"
+            opacity={0.9}
+          />
         </g>
-      ))}
+      )}
+      {stops.map((st) => {
+        const off = floor !== null && st.floor !== floor;
+        const r = st.index === 1 ? 2.5 : 2.1;
+        return (
+          <g
+            key={st.id}
+            onClick={() => st.kind === "project" && onSelectProject?.(st.id)}
+            style={{ cursor: onSelectProject ? "pointer" : undefined }}
+            opacity={off ? 0.35 : 1}
+          >
+            <circle cx={st.x} cy={st.z} r={r + 0.55} fill="#ffffff" />
+            <circle cx={st.x} cy={st.z} r={r} fill={st.color} stroke="#111111" strokeWidth={0.45} />
+            <text
+              x={st.x}
+              y={st.z + (st.index === 1 ? 0.9 : 0.75)}
+              textAnchor="middle"
+              fontSize={st.index === 1 ? 2.5 : 2.1}
+              fontWeight={800}
+              fill={inkOn(st.color)}
+            >
+              {st.kind === "event" ? "★" : st.index}
+            </text>
+            {st.kind === "project" && (
+              <g transform={`translate(${st.x + r * 0.75} ${st.z - r * 0.95})`}>
+                <rect x={-0.2} y={-1.05} width={2.2} height={1.8} rx={0.45} fill="#111111" stroke="#ffffff" strokeWidth={0.2} />
+                <text x={0.9} y={0.32} textAnchor="middle" fontSize={1.25} fontWeight={800} fill="#ffffff">
+                  {floorShort(st.floor)}
+                </text>
+              </g>
+            )}
+            <title>{`${st.label}, ${st.floor === 0 ? "ground floor" : `floor ${st.floor}`}`}</title>
+          </g>
+        );
+      })}
       <g data-testid="you-are-here">
         <title>{`You are here, ${from.label}`}</title>
         <circle className="here-pulse" cx={from.x} cy={from.z} r={2.6} fill="var(--here)" />
@@ -209,5 +457,44 @@ export function CampusMap2D({
         </g>
       </g>
     </svg>
+  );
+
+  if (!interactive) return plan2d;
+  const zoomed = view.w < full.w - 0.5;
+  const centre = () => {
+    const v = viewRef.current;
+    return { x: v.x + v.w / 2, z: v.z + v.h / 2 };
+  };
+  return (
+    <div className="relative h-full w-full">
+      {plan2d}
+      <div className="absolute top-12 left-3 flex flex-col overflow-hidden rounded-card border border-line bg-bg text-ink shadow-sm">
+        <button
+          className="size-10 text-xl font-semibold"
+          aria-label="Zoom in"
+          onClick={() => {
+            const m = centre();
+            zoomAt(1 / 1.4, m.x, m.z);
+          }}
+        >
+          +
+        </button>
+        <button
+          className="size-10 border-t border-line text-xl font-semibold"
+          aria-label="Zoom out"
+          onClick={() => {
+            const m = centre();
+            zoomAt(1.4, m.x, m.z);
+          }}
+        >
+          −
+        </button>
+        {zoomed && (
+          <button className="h-10 border-t border-line px-1 text-[11px] font-bold" onClick={() => easeTo(full)}>
+            All
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

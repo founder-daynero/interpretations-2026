@@ -16,6 +16,8 @@ interface Props {
   to: string;
   minutes: number;
   onStreetView?: () => void;
+  /** Told when the cards open or fold away, so the map can pick out the step being read. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 function Progress({ n, index }: { n: number; index: number }) {
@@ -42,19 +44,21 @@ function Badge({ children, on }: { children: string; on?: boolean }) {
  * The route to the next stop as one card per step, swiped sideways with native scroll snapping.
  * Swiping to a card, or the arrows, moves the map to that step.
  */
-export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }: Props) {
+export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, onOpenChange }: Props) {
   const track = useRef<HTMLOListElement>(null);
   const settling = useRef(false);
-  // TRIZ 28 (mechanics substitution): directions by ear and by touch, so nobody has to read small
-  // text while walking. "Read aloud" speaks each step as it comes up; every new step buzzes once.
-  const [speaking, setSpeaking] = useState(false);
+  // Every new step buzzes once, so a glance at the phone isn't needed to notice it moved on.
   // TRIZ 7 (nested doll): one line while you walk, the full card one tap away, so the map stays visible.
   const [open, setOpen] = useState(false);
+  const told = useRef(onOpenChange);
+  useEffect(() => {
+    told.current = onOpenChange;
+  });
+  useEffect(() => told.current?.(open), [open]);
   const indexRef = useRef(index);
   useEffect(() => {
     indexRef.current = index;
   }, [index]);
-  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
@@ -63,16 +67,6 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
     }
     navigator.vibrate?.(35);
   }, [index]);
-  useEffect(() => {
-    if (!speaking || !canSpeak) return;
-    const s = steps[index];
-    if (!s) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(`Step ${index + 1} of ${steps.length}. ${s.title}. ${s.detail}`);
-    u.rate = 0.95;
-    speechSynthesis.speak(u);
-  }, [speaking, index, steps, canSpeak]);
-  useEffect(() => () => void (canSpeak && speechSynthesis.cancel()), [canSpeak]);
   // The card mostly in view is the current step.
   useEffect(() => {
     const el = track.current;
@@ -109,11 +103,75 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
     const t = setTimeout(() => (settling.current = false), 450);
     return () => clearTimeout(t);
   }, [index]);
+  // Fingers swipe the cards with native scrolling. A mouse or trackpad click-drag swipes them too: the
+  // track follows the pointer, then lets go onto the next or previous card.
+  const drag = useRef<{ x: number; left: number; id: number } | null>(null);
+  const dragHandlers = {
+    onPointerDown: (e: React.PointerEvent<HTMLOListElement>) => {
+      if (e.pointerType === "touch" || !track.current) return;
+      drag.current = { x: e.clientX, left: track.current.scrollLeft, id: e.pointerId };
+      track.current.style.scrollSnapType = "none";
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLOListElement>) => {
+      const d = drag.current;
+      if (!d || !track.current) return;
+      if (Math.abs(e.clientX - d.x) > 3 && !track.current.hasPointerCapture(d.id)) track.current.setPointerCapture(d.id);
+      track.current.scrollLeft = d.left - (e.clientX - d.x);
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLOListElement>) => {
+      const d = drag.current;
+      drag.current = null;
+      if (!d || !track.current) return;
+      track.current.style.scrollSnapType = "";
+      const dx = e.clientX - d.x;
+      const k = Math.abs(dx) > 40 ? Math.max(0, Math.min(steps.length - 1, index + (dx < 0 ? 1 : -1))) : index;
+      const li = track.current.children[k] as HTMLElement | undefined;
+      if (li)
+        track.current.scrollTo({
+          left: li.offsetLeft - 12,
+          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        });
+      if (k !== index) onIndex(k);
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+      if (track.current) track.current.style.scrollSnapType = "";
+    },
+  };
+  // The folded bar swipes too: left for the next step, right for the one before.
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const barSwipe = {
+    onPointerDown: (e: React.PointerEvent) => {
+      swipe.current = { x: e.clientX, y: e.clientY };
+      swiped.current = false;
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const st = swipe.current;
+      swipe.current = null;
+      if (!st) return;
+      const dx = e.clientX - st.x;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - st.y)) {
+        swiped.current = true;
+        onIndex(Math.max(0, Math.min(steps.length - 1, index + (dx < 0 ? 1 : -1))));
+      }
+    },
+    // A swipe isn't also a tap that opens the cards.
+    onClickCapture: (e: React.MouseEvent) => {
+      if (swiped.current) {
+        e.stopPropagation();
+        swiped.current = false;
+      }
+    },
+  };
   const cur = steps[index];
   if (!open)
     return (
       <section aria-label={`Steps to ${to}`} className="pointer-events-auto px-3" data-testid="route-steps">
-        <div className="flex items-center gap-1.5 rounded-card border border-fixed-ink bg-yellow p-1.5 pl-3 text-fixed-ink shadow-[0_6px_20px_#0003]">
+        <div
+          className="flex touch-pan-y items-center gap-1.5 rounded-card border border-fixed-ink bg-yellow p-1.5 pl-3 text-fixed-ink shadow-[0_6px_20px_#0003] select-none"
+          {...barSwipe}
+        >
           <button
             className="min-h-11 min-w-0 flex-1 text-left"
             aria-expanded={false}
@@ -123,7 +181,9 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
             <span className="block truncate text-[11px] font-semibold tracking-[0.08em] uppercase">
               Step {index + 1} of {steps.length} · {minutes} min to {to}
             </span>
-            <b className="block truncate font-condensed text-[17px] leading-tight">{cur?.title}</b>
+            <b key={index} className="step-in block truncate font-condensed text-[17px] leading-tight">
+              {cur?.title}
+            </b>
           </button>
           <button
             className="min-h-11 flex-none rounded-control px-2 text-[13px] font-semibold underline"
@@ -158,7 +218,8 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
       </div>
       <ol
         ref={track}
-        className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-3 pb-1 [scrollbar-width:none]"
+        className="flex cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-3 pb-1 select-none [scrollbar-width:none] active:cursor-grabbing"
+        {...dragHandlers}
       >
         {steps.map((s, i) => (
           <li
@@ -192,19 +253,6 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
         >
           Next
         </button>
-        {canSpeak && (
-          <button
-            className={`min-h-11 rounded-control border px-3 text-[14px] font-semibold ${speaking ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line bg-bg"}`}
-            aria-pressed={speaking}
-            onClick={() => {
-              if (speaking) speechSynthesis.cancel();
-              setSpeaking((v) => !v);
-            }}
-            data-testid="read-aloud"
-          >
-            {speaking ? "Stop reading" : "Read aloud"}
-          </button>
-        )}
         {onStreetView && (
           <button
             className="ml-auto min-h-11 rounded-control bg-[#3bc0ce] px-3.5 text-[14px] font-semibold text-fixed-ink"

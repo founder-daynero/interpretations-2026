@@ -219,9 +219,4 @@ export const GROUP_ICONS: Record<string, ReactNode> = {
   ),
 };
 
-/** Black or white text, whichever reads better on the given background colour. */
-export function inkOn(hex: string): string {
-  const n = parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#111111" : "#ffffff";
-}
+export { inkOn } from "@/lib/theme";

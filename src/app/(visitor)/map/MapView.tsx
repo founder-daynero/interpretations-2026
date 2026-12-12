@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CampusMap2D } from "@/components/CampusMap2D";
+import { Swatch } from "@/components/ui";
 import dynamic from "next/dynamic";
 import { LazyCampusScene as CampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
 import type { Focus } from "@/components/map3d/CampusScene";
@@ -13,6 +14,7 @@ import { RouteSteps, type StepView } from "@/components/RouteSteps";
 import { legText } from "@/lib/streetview/steps";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
+import { cleanPath } from "@/lib/streetview/clean-path";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
 import {
   buildStops,
@@ -22,7 +24,6 @@ import {
   nearestStop,
   OUTDOORS,
   routeGraph,
-  routePath,
   routeSteps,
   routeTo,
   type Stop,
@@ -60,10 +61,12 @@ function MapInner() {
   const [askHere, setAskHere] = useState(() => params.get("here") === "1");
   const { stops, legs } = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
   const hasWebgl = useWebgl();
-  // One map: the 3D campus. The 2D/3D switch was a second way to do the same thing. The flat plan is
-  // kept only for phones that cannot draw 3D at all, so they still get a map rather than a blank.
+  // The 3D campus first; the 2D plan beside it for a quick read of the whole route and its floors (and on
+  // its own for phones that can't draw 3D at all).
+  const [view, setView] = useState<"3d" | "2d">("3d");
   const ready3d = usePreload3D(hasWebgl === true);
-  const mode = hasWebgl === null ? null : hasWebgl ? (ready3d ? "3d" : "loading") : "2d";
+  const mode = hasWebgl === null ? null : !hasWebgl || view === "2d" ? "2d" : ready3d ? "3d" : "loading";
+  const [box2d, setBox2d] = useState<{ x: number; z: number; w: number; h: number; key: number } | null>(null);
   const walks = useMemo(
     () => buildWalks(c.buildings, c.settings.metresPerUnit),
     [c.buildings, c.settings.metresPerUnit],
@@ -96,7 +99,8 @@ function MapInner() {
   const focus = focusChoice ?? initial.focus;
   const building = buildingChoice === undefined ? initial.building : buildingChoice;
 
-  const flyTo = (x: number, z: number, distance = 22) => setFocus({ x, z, distance, key: Date.now() });
+  const flyTo = (x: number, z: number, distance = 22, minTilt?: number, raise?: number, duration?: number) =>
+    setFocus({ x, z, distance, key: Date.now(), minTilt, raise, duration });
 
   const selected = building ? c.buildings.find((b) => b.id === building) : undefined;
   const inside = selected ? c.projects.filter((p) => p.buildingId === selected.id) : [];
@@ -119,7 +123,7 @@ function MapInner() {
   };
 
   // Step-by-step directions to the project being guided to, over the real walks and stairs.
-  const graph = useMemo(() => routeGraph(walkStops), [walkStops]);
+  const graph = useMemo(() => routeGraph(walkStops, c.buildings), [walkStops, c.buildings]);
   const directions = useMemo(() => {
     if (!guide) return null;
     // A gate is a reception inside a building (ROOH's front desk), so start from the footage nearest to it
@@ -135,7 +139,7 @@ function MapInner() {
     const route = routeTo(graph, walkStops, goal);
     const legs = routeSteps(route, startStop);
     // The walk itself, from where you are to the room, ending at the project's pin.
-    const path = [{ x: from.x, z: from.z }, ...routePath(route, startStop), { x: tp.x, z: tp.z }];
+
     // The street-view spots the walk passes, shown as dots to tap for a look around.
     const onRoute: Stop[] = [startStop];
     for (let s: Stop = startStop, i = 0; i < 400; i++) {
@@ -144,6 +148,15 @@ function MapInner() {
       onRoute.push(hop.to);
       s = hop.to;
     }
+    // Drawn as the direct way there: each stretch pulled straight, not the zigzag of the filmed walk.
+    const path = cleanPath(
+      [
+        { x: from.x, z: from.z, place: startStop.walk.buildingId, floor: startStop.floor },
+        ...onRoute.map((st) => ({ x: st.x, z: st.z, place: st.walk.buildingId, floor: st.floor })),
+        { x: tp.x, z: tp.z, place: goal.walk.buildingId, floor: goal.floor },
+      ],
+      c.buildings,
+    );
     const metres = c.settings.metresPerUnit;
     const views: StepView[] = legs.map((l, i) => ({
       title:
@@ -163,9 +176,29 @@ function MapInner() {
         : `${guide.title}, ${floorName(guide.floor)}. Its door isn't pinned yet: look for the room number.`,
       badge: floorShort(guide.floor),
     });
+    // The route cut into one stretch per step, so the step being read can be drawn on its own. Each step
+    // ends at the point of the drawn line nearest where its leg ends, searching forwards only.
+    const segments: { x: number; z: number }[][] = [];
+    let at = 0;
+    for (const l of legs) {
+      let j = at;
+      let best = Infinity;
+      for (let k = at; k < path.length; k++) {
+        const d = Math.hypot(path[k].x - l.end.x, path[k].z - l.end.z);
+        if (d < best) {
+          best = d;
+          j = k;
+        }
+        if (d < 0.6) break;
+      }
+      segments.push(path.slice(at, j + 1));
+      at = j;
+    }
+    segments.push(path.slice(at));
     return {
       legs,
       path,
+      segments,
       onRoute,
       views,
       goal,
@@ -187,10 +220,12 @@ function MapInner() {
       ? null
       : floorChoice !== undefined
         ? floorChoice
-        : mode === "3d" && firstLeg && firstLeg.buildingId !== OUTDOORS
+        : (mode === "3d" || mode === "2d") && firstLeg && firstLeg.buildingId !== OUTDOORS
           ? firstLeg.floor
           : null;
   const [step, setStep] = useState({ key: "", i: 0 });
+  // The step cards are open: draw the step being read bold and fade the rest of the route.
+  const [stepsOpen, setStepsOpen] = useState(false);
   const stepKey = `${guide?.id}-${directions?.goal.id}`;
   const stepIndex = step.key === stepKey ? step.i : 0;
   /** Show step `i` on the map: fly to it and, inside a building, open its floor. */
@@ -200,21 +235,40 @@ function MapInner() {
     const k = Math.max(0, Math.min(n - 1, i));
     setStep({ key: stepKey, i: k });
     setIntro("guiding");
-    if (mode !== "3d") return;
     const leg = directions.legs[k];
+    // Ease in on the step's own stretch of the route: centred on it, close enough that it fills the view.
+    const seg = directions.segments[k];
+    if (mode === "2d") {
+      const ps = seg && seg.length > 1 ? seg : [directions.tp];
+      const xs = ps.map((p) => p.x);
+      const zs = ps.map((p) => p.z);
+      const pad = 8;
+      const x = Math.min(...xs) - pad;
+      const z = Math.min(...zs) - pad;
+      // The cards cover the lower part of the plan: leave room below the stretch.
+      const h = Math.max(...zs) + pad - z;
+      setBox2d({ x, z, w: Math.max(...xs) + pad - x, h: h * 1.6, key: Date.now() });
+    } else if (mode !== "3d") return;
+    else if (seg && seg.length > 1) {
+      const xs = seg.map((p) => p.x);
+      const zs = seg.map((p) => p.z);
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+      flyTo(
+        (Math.max(...xs) + Math.min(...xs)) / 2,
+        (Math.max(...zs) + Math.min(...zs)) / 2,
+        Math.max(32, Math.min(64, 26 + span * 1.3)),
+        0.86,
+        0.22,
+        duration,
+      );
+    } else if (leg) flyTo((leg.start.x + leg.end.x) / 2, (leg.start.z + leg.end.z) / 2, 34, 0.86, 0.22, duration);
+    else flyTo(directions.tp.x, directions.tp.z, 32, 0.86, 0.22, duration);
     if (!leg) {
-      setFocus({ x: directions.tp.x, z: directions.tp.z, distance: 34, key: Date.now(), duration });
       setFloor(guide?.floor ?? null);
       return;
     }
-    setFocus({
-      x: (leg.start.x + leg.end.x) / 2,
-      z: (leg.start.z + leg.end.z) / 2,
-      distance: leg.kind === "lift" ? 40 : 48,
-      key: Date.now(),
-      duration,
-    });
-    setFloor(leg.buildingId === OUTDOORS ? null : leg.kind === "lift" ? (leg.toFloor ?? null) : leg.floor);
+    // Outdoors, cut the blocks down to the ground floor too: whole blocks would hide the courtyard path.
+    setFloor(leg.buildingId === OUTDOORS ? 0 : leg.kind === "lift" ? (leg.toFloor ?? null) : leg.floor);
   };
   const streetAtStep = () => {
     if (!directions) return;
@@ -253,13 +307,14 @@ function MapInner() {
     return () => clearTimeout(start);
   }, [introKey, replays, c.buildings]);
   useEffect(() => {
-    if (intro !== "overview" || !sceneReady) return;
+    // Only the 3D campus plays the opening; switching to the plan ends it.
+    if (intro !== "overview" || !sceneReady || mode !== "3d") return;
     const hold = setTimeout(() => {
       goToStepRef.current(0, INTRO_FLIGHT);
       setIntro("flying");
     }, INTRO_HOLD);
     return () => clearTimeout(hold);
-  }, [intro, sceneReady, replays]);
+  }, [intro, sceneReady, replays, mode]);
   useEffect(() => {
     if (intro !== "flying") return;
     const landed = setTimeout(() => setIntro("guiding"), INTRO_FLIGHT);
@@ -285,6 +340,19 @@ function MapInner() {
     if (s) setStreet(s);
   };
   const showSteps = Boolean(directions && !selected && mode !== null);
+  const routeClusters = useMemo(() => {
+    const out: { id: string; name: string; color: string; stops: number[] }[] = [];
+    for (const st of stops) {
+      if (st.kind !== "project") continue;
+      const id = c.byId.get(st.id)?.clusters[0];
+      const k = id ? c.clusters.find((x) => x.id === id) : undefined;
+      if (!k) continue;
+      const have = out.find((x) => x.id === k.id);
+      if (have) have.stops.push(st.index);
+      else out.push({ id: k.id, name: k.name, color: st.color, stops: [st.index] });
+    }
+    return out;
+  }, [stops, c]);
   // Draw the leg being guided along the real walks, not door to door, so the line matches the steps.
   const guidingNext = guide && next?.kind === "project" && next.id === guide.id;
   const shownLegs = directions ? [directions.path, ...(guidingNext ? legs.slice(1) : legs)] : legs;
@@ -316,6 +384,7 @@ function MapInner() {
               farZoom={intro === "overview" || intro === "flying"}
               onUserMove={stopIntro}
               onReady={() => setSceneReady(true)}
+              activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
             />
           </div>
         ) : mode === "loading" ? (
@@ -323,10 +392,15 @@ function MapInner() {
             <p className="eyebrow animate-pulse text-muted">Building the campus…</p>
           </div>
         ) : mode === "2d" ? (
-          <div className="absolute inset-0 grid place-items-center p-2 pt-16 pb-12">
+          <div className="absolute inset-0 pt-14" data-testid="map-2d">
             <CampusMap2D
               className="!h-full max-h-full"
               showAll={false}
+              interactive
+              legs={shownLegs}
+              floor={floor}
+              focus={box2d}
+              activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
               onSelectBuilding={setBuilding}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
             />
@@ -433,16 +507,35 @@ function MapInner() {
         </div>
         {INTRO_ALWAYS && mode === "3d" && directions && (
           <button
-            className="absolute top-16 left-3 z-10 min-h-10 rounded-full border border-fixed-ink bg-yellow px-3.5 text-[13px] font-semibold text-fixed-ink shadow-sm"
+            className="absolute top-[6.4rem] left-3 z-10 min-h-10 rounded-full border border-fixed-ink bg-yellow px-3.5 text-[13px] font-semibold text-fixed-ink shadow-sm"
             onClick={() => setReplays((n) => n + 1)}
             data-testid="replay-intro"
           >
             Replay intro
           </button>
         )}
+        {/* The colour key: each discipline on your route in its colour, the same as on the project pages,
+            with the stops that belong to it. */}
+        {(mode === "3d" || mode === "2d") && routeClusters.length > 0 && !askHere && (
+          <ul
+            aria-label="Colour key"
+            className="absolute top-[3.6rem] right-16 left-3 z-10 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]"
+          >
+            {routeClusters.map((k) => (
+              <li
+                key={k.id}
+                className="flex flex-none items-center gap-1.5 rounded-full border border-line bg-bg/95 py-1 pr-2.5 pl-1.5 text-[12px] font-semibold text-ink shadow-sm"
+              >
+                <Swatch color={k.color} className="size-3.5" />
+                {k.name}
+                <span className="font-normal text-muted">{k.stops.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {/* The courtyard's street view, pinned top right so it never drifts or hides behind a block as the
             camera moves. The floor rail sits under it. */}
-        {mode === "3d" && walkStops.length > 0 && (
+        {hasWebgl && walkStops.length > 0 && (
           <button
             onClick={openCourtyard}
             className="absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-full border-2 border-fixed-ink bg-[#3bc0ce] font-condensed text-[13px] font-bold text-fixed-ink shadow-[0_2px_0_#000] transition-transform duration-150 ease-out active:scale-95"
@@ -454,11 +547,42 @@ function MapInner() {
         )}
         {/* TRIZ 7 (nested doll): the floor rail opens inside a building, or when a route step goes indoors,
             where floors mean something; over the whole campus and the courtyard it did nothing. */}
-        {mode === "3d" && (selected || floor !== null) && (
+        {/* 3D or 2D, under the 360 button. Phones without WebGL only have the plan, so no switch. */}
+        {hasWebgl && (
+          <div
+            role="group"
+            aria-label="Map view"
+            className="absolute top-16 right-3 z-10 flex flex-col overflow-hidden rounded-card border border-line bg-bg text-[12px] font-bold shadow-sm"
+          >
+            {(["3d", "2d"] as const).map((v) => (
+              <button
+                key={v}
+                aria-pressed={view === v}
+                onClick={() => {
+                  setView(v);
+                  if (v === "2d" && intro !== "guiding") setIntro("guiding");
+                  // The plan opens on your route rather than the whole campus, which is tiny on a phone.
+                  if (v === "2d") {
+                    const ps = [from, ...shownLegs.flat(), ...stops];
+                    const xs = ps.map((p) => p.x);
+                    const zs = ps.map((p) => p.z);
+                    const x = Math.min(...xs) - 6;
+                    const z = Math.min(...zs) - 6;
+                    setBox2d({ x, z, w: Math.max(...xs) + 6 - x, h: (Math.max(...zs) + 6 - z) * 1.25, key: Date.now() });
+                  }
+                }}
+                className={`size-10 transition-colors duration-150 ${view === v ? "bg-fixed-ink text-yellow" : "text-ink"}`}
+              >
+                {v.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        )}
+        {(mode === "3d" || mode === "2d") && (selected || floor !== null || mode === "2d") && !(showSteps && stepsOpen) && (
           <div
             role="group"
             aria-label="Floor"
-            className="absolute top-16 right-3 flex flex-col overflow-hidden rounded-card border border-line bg-bg text-[15px] font-semibold shadow-sm"
+            className={`absolute ${hasWebgl ? "top-[9.75rem]" : "top-16"} right-3 flex flex-col overflow-hidden rounded-card border border-line bg-bg text-[15px] font-semibold shadow-sm`}
           >
             <button
               aria-pressed={floor === null}
@@ -490,6 +614,11 @@ function MapInner() {
               to={guide!.title}
               minutes={directions.minutes}
               onStreetView={walkStops.length ? streetAtStep : undefined}
+              onOpenChange={(o) => {
+                setStepsOpen(o);
+                // Opening the cards zooms in on the step you're on.
+                if (o && !stepsOpen) goToStep(stepIndex);
+              }}
             />
             <Link
               href={`/directions?to=${guide!.id}`}
@@ -511,10 +640,10 @@ function MapInner() {
               <i className="inline-block h-1 w-5 bg-yellow" /> Your route
             </li>
             <li className="flex items-center gap-1.5">
-              <i className="grid size-4 place-items-center bg-yellow text-[10px] font-bold text-fixed-ink not-italic">
+              <i className="grid size-4 place-items-center rounded-full border border-fixed-ink bg-[#e52e82] text-[10px] font-bold text-white not-italic">
                 1
               </i>
-              Your stops
+              Your stops, in their discipline&apos;s colour
             </li>
             <li className="flex items-center gap-1.5">
               <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view
