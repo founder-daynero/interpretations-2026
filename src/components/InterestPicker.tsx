@@ -1,8 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Footer, Label, primaryBtn } from "@/components/OnboardingParts";
+import { Footer, Label, inkOn, primaryBtn } from "@/components/OnboardingParts";
 import type { ClusterId, Preferences } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
+import { Swatch } from "./ui";
 
 /**
  * The disciplines on show, as chips a visitor can scan in a few seconds: the discipline, how many
@@ -66,15 +67,19 @@ export function InterestPicker({
                   aria-pressed={on}
                   onClick={() => toggle(t.id)}
                   title={t.official}
+                  // Picked, the card fills with the cluster's colour: the same colour its projects carry on
+                  // the project list and the map.
+                  style={on ? { background: t.color, color: inkOn(t.color) } : undefined}
                   className={`flex h-full min-h-11 w-full flex-col items-start rounded-card border px-3.5 py-2 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
-                    on ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line bg-bg text-ink hover:border-ink"
+                    on ? "border-fixed-ink" : "border-line bg-bg text-ink hover:border-ink"
                   }`}
                 >
-                  <span className="flex items-baseline gap-2">
+                  <span className="flex items-center gap-2">
+                    <Swatch color={t.color} className={`size-3 ${on ? "ring-1 ring-current" : ""}`} />
                     <span className="text-[16px] leading-tight font-semibold">{t.name}</span>
-                    <span className={`text-[12px] ${on ? "text-fixed-ink/70" : "text-muted"}`}>{names.length}</span>
+                    <span className={`text-[12px] ${on ? "opacity-75" : "text-muted"}`}>{names.length}</span>
                   </span>
-                  <span className={`line-clamp-1 text-[12px] ${on ? "text-fixed-ink/75" : "text-muted"}`}>
+                  <span className={`line-clamp-1 pl-5 text-[12px] ${on ? "opacity-80" : "text-muted"}`}>
                     {names.slice(0, 2).join(", ")}
                     {names.length > 2 ? "…" : ""}
                   </span>

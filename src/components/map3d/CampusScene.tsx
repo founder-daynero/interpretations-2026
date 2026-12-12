@@ -25,6 +25,7 @@ import type { Building, Point } from "@/lib/domain/types";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import type { Here } from "@/lib/visitor/hooks";
 import type { RouteStopPoint } from "@/lib/visitor/route-geometry";
+import { inkOn } from "@/lib/theme";
 
 export interface Focus {
   x: number;
@@ -34,6 +35,10 @@ export interface Focus {
   key: number;
   /** Stand at eye level, `distance` east of the target, looking west down the courtyard. */
   eyeLevel?: boolean;
+  /** Look down at least this steeply (the camera direction's height, 0 to 1), so no block hides the target. */
+  minTilt?: number;
+  /** Frame the target this share of the distance above the middle of the view (cards cover the lower half). */
+  raise?: number;
 }
 
 const UPPER_HEIGHT = UPPER_STOREYS * STOREY_HEIGHT;
@@ -462,6 +467,16 @@ function CameraRig({ focus }: { focus: Focus | null }) {
     const dir = camera.position.clone().sub(controls.target).normalize();
     // Coming down from eye level, swing back to the default bird's-eye angle.
     if (dir.y < 0.5) dir.set(-14, 92, 40).normalize();
+    if (focus.minTilt && dir.y < focus.minTilt) {
+      const flat = Math.hypot(dir.x, dir.z) || 1;
+      const k = Math.sqrt(1 - focus.minTilt ** 2) / flat;
+      dir.set(dir.x * k, focus.minTilt, dir.z * k);
+    }
+    if (focus.raise && !focus.eyeLevel) {
+      // Aim a little nearer the camera than the target, so the target sits higher on screen.
+      const flat = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+      toT.add(flat.multiplyScalar(clampZoom(focus.distance) * focus.raise));
+    }
     const toP = focus.eyeLevel
       ? new THREE.Vector3(focus.x + focus.distance, EYE_CAMERA, focus.z)
       : toT.clone().add(dir.multiplyScalar(clampZoom(focus.distance)));
@@ -477,8 +492,9 @@ function CameraRig({ focus }: { focus: Focus | null }) {
     const a = anim.current;
     if (!a || !controls) return;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const k = reduce ? 1 : Math.min(1, (performance.now() - a.t0) / 900);
-    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const k = reduce ? 1 : Math.min(1, (performance.now() - a.t0) / 1100);
+    // Ease in and out (cubic): a soft start and a long, gentle settle.
+    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     controls.target.lerpVectors(a.fromT, a.toT, e);
     camera.position.lerpVectors(a.fromP, a.toP, e);
     controls.update();
@@ -554,6 +570,56 @@ export interface CampusSceneProps {
   onSelectProject: (id: string) => void;
   /** Stop drawing while something covers the map (street view), so the two scenes don't share the CPU. */
   paused?: boolean;
+  /** The stretch of the route for the step being read: drawn bold and moving, the rest of the route faded. */
+  activeLeg?: Point[];
+}
+
+/**
+ * The step being read: it draws itself in from where the step starts, then a run of light dashes keeps
+ * flowing along it in the walking direction. Reduced motion gets the line, still.
+ */
+function ActiveLeg({ points, y, color }: { points: Point[]; y: number; color: string }) {
+  type Line2Like = { geometry: { instanceCount: number }; material: { dashOffset: number } };
+  const solid = useRef<Line2Like | null>(null);
+  const dash = useRef<Line2Like | null>(null);
+  const t0 = useRef(0);
+  const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => {
+    t0.current = performance.now();
+  }, [points]);
+  useFrame(() => {
+    const k = reduce ? 1 : Math.min(1, (performance.now() - t0.current) / 700);
+    const n = Math.max(1, Math.ceil((1 - (1 - k) ** 3) * (points.length - 1)));
+    // Line2 draws one instance per segment: showing the first n draws the line in.
+    if (solid.current) solid.current.geometry.instanceCount = n;
+    if (dash.current) {
+      dash.current.geometry.instanceCount = k < 1 ? 0 : points.length - 1;
+      if (!reduce) dash.current.material.dashOffset -= 0.06;
+    }
+  });
+  if (points.length < 2) return null;
+  const pts = points.map((p) => [p.x, y, p.z] as [number, number, number]);
+  return (
+    <>
+      {/* Drawn over the trees and lamp posts: this is the stretch to read. */}
+      <Line ref={solid as never} points={pts} color={color} lineWidth={8} depthTest={false} renderOrder={10} />
+      {!reduce && (
+        <Line
+          ref={dash as never}
+          points={pts.map(([x, , z]) => [x, y + 0.02, z] as [number, number, number])}
+          color="#ffffff"
+          lineWidth={3}
+          dashed
+          dashSize={0.6}
+          gapSize={2.2}
+          transparent
+          opacity={0.9}
+          depthTest={false}
+          renderOrder={11}
+        />
+      )}
+    </>
+  );
 }
 
 export default function CampusScene(props: CampusSceneProps) {
@@ -615,8 +681,10 @@ export default function CampusScene(props: CampusSceneProps) {
         shadow-camera-far={200}
       />
       {pal.shadows !== false && <ShadowsOnce deps={[floor, c.buildings]} />}
+      {/* The ground runs far past the fog, so it melts into the background instead of ending in a hard
+          edge of a different shade. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -1]} receiveShadow>
-        <planeGeometry args={[140, 110]} />
+        <circleGeometry args={[900, 64]} />
         <meshStandardMaterial color={pal.ground} />
       </mesh>
       <mesh
@@ -693,16 +761,22 @@ export default function CampusScene(props: CampusSceneProps) {
             (p) => [p.x, (floor === null ? 0.25 : level + 0.2) + i * 0.01, p.z] as [number, number, number],
           )}
           color={pal.coral}
-          lineWidth={i === 0 ? 6 : 3}
+          lineWidth={i === 0 ? (props.activeLeg ? 4 : 6) : 3}
           transparent
-          opacity={i === 0 ? 1 : 0.45}
+          // With a step picked, the rest of the route steps back so that step reads first.
+          opacity={props.activeLeg ? (i === 0 ? 0.3 : 0.18) : i === 0 ? 1 : 0.45}
         />
       ))}
+      {props.activeLeg && (
+        <ActiveLeg points={props.activeLeg} y={(floor === null ? 0.25 : level + 0.2) + 0.08} color={pal.coral} />
+      )}
       {stops.map((s) => (
         // Sits on the roof (or the picked floor) of the stop's building: no stalks crossing the blocks.
         <Html key={s.id} position={[s.x, level + 0.8, s.z]} center zIndexRange={[20, 10]}>
+          {/* Filled with the stop's cluster colour, as on its project tile; the next stop is the larger one. */}
           <button
-            className={`grid size-8 place-items-center rounded-full border-2 border-yellow font-display text-sm ${s.index === 1 ? "bg-yellow text-fixed-ink" : "bg-fixed-ink text-yellow"}`}
+            className={`grid place-items-center rounded-full border-2 border-fixed-ink font-display shadow-[0_0_0_2px_#fff,0_2px_6px_#0006] ${s.index === 1 ? "size-10 text-base" : "size-8 text-sm"}`}
+            style={{ background: s.color, color: inkOn(s.color) }}
             onClick={() => (s.kind === "project" ? props.onSelectProject(s.id) : undefined)}
             aria-label={`Stop ${s.index}: ${s.label}`}
           >

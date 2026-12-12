@@ -16,6 +16,8 @@ interface Props {
   to: string;
   minutes: number;
   onStreetView?: () => void;
+  /** Told when the cards open or fold away, so the map can pick out the step being read. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 function Progress({ n, index }: { n: number; index: number }) {
@@ -42,7 +44,7 @@ function Badge({ children, on }: { children: string; on?: boolean }) {
  * The route to the next stop as one card per step, swiped sideways with native scroll snapping.
  * Swiping to a card, or the arrows, moves the map to that step.
  */
-export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }: Props) {
+export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, onOpenChange }: Props) {
   const track = useRef<HTMLOListElement>(null);
   const settling = useRef(false);
   // TRIZ 28 (mechanics substitution): directions by ear and by touch, so nobody has to read small
@@ -50,6 +52,11 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView }:
   const [speaking, setSpeaking] = useState(false);
   // TRIZ 7 (nested doll): one line while you walk, the full card one tap away, so the map stays visible.
   const [open, setOpen] = useState(false);
+  const told = useRef(onOpenChange);
+  useEffect(() => {
+    told.current = onOpenChange;
+  });
+  useEffect(() => told.current?.(open), [open]);
   const indexRef = useRef(index);
   useEffect(() => {
     indexRef.current = index;

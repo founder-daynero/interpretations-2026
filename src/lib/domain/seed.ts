@@ -8,6 +8,7 @@
  *   the offline fallback used by previews and tests.
  */
 import type { Building, CampusEvent, Catalog, Cluster, ClusterId, Gate, MediaZone, Project, Settings } from "./types";
+import { clusterColour } from "@/lib/theme";
 
 export const CLUSTERS: Cluster[] = [
   {
@@ -15,7 +16,7 @@ export const CLUSTERS: Cluster[] = [
     name: "Interaction design",
     official: "HCI, embodied interaction, UX, participatory design",
     blurb: "Work you step into, touch or talk to.",
-    color: "#fbed21",
+    color: clusterColour("interaction"),
   },
   {
     id: "code",
@@ -23,91 +24,91 @@ export const CLUSTERS: Cluster[] = [
     official:
       "physical computing, creative coding, sensors, Arduino, electronics, kinetic, generative art, TouchDesigner",
     blurb: "Sensors, circuits and code as materials.",
-    color: "#3bc0ce",
+    color: clusterColour("code"),
   },
   {
     id: "ai",
     name: "AI and machine learning",
     official: "artificial intelligence, ML, algorithms, data",
     blurb: "Thinking with, and against, machines that learn.",
-    color: "#7f8cff",
+    color: clusterColour("ai"),
   },
   {
     id: "sound",
     name: "Sound design",
     official: "audio, sonic art, field recording, listening, music",
     blurb: "Recording, composing and listening.",
-    color: "#2bb3a0",
+    color: clusterColour("sound"),
   },
   {
     id: "fab",
     name: "Fabrication and sculpture",
     official: "3D printing, laser cutting, woodwork, metalwork, model making, product",
     blurb: "Built by hand and by machine.",
-    color: "#ff8a3d",
+    color: clusterColour("fab"),
   },
   {
     id: "print",
     name: "Illustration and printmaking",
     official: "drawing, woodcut, screen print, murals, comics",
     blurb: "Drawing, prints and murals.",
-    color: "#e52e82",
+    color: clusterColour("print"),
   },
   {
     id: "film",
     name: "Film, video and animation",
     official: "filmmaking, documentary, motion, video installation, photography",
     blurb: "Moving image in every form.",
-    color: "#f25c54",
+    color: clusterColour("film"),
   },
   {
     id: "graphic",
     name: "Graphic design and branding",
     official: "typography, publication, editorial, identity, campaign, communication design",
     blurb: "Type, layout, identity and publications.",
-    color: "#f7a8cb",
+    color: clusterColour("graphic"),
   },
   {
     id: "space",
     name: "Exhibition and spatial design",
     official: "scenography, installation, spatial, event production, curation",
     blurb: "Rooms, routes and how a show is built.",
-    color: "#c9b37e",
+    color: clusterColour("space"),
   },
   {
     id: "material",
     name: "Textiles and material design",
     official: "textile, natural dye, biomaterials, fashion, craft",
     blurb: "Fabric, dye and living materials.",
-    color: "#278d73",
+    color: clusterColour("material"),
   },
   {
     id: "perf",
     name: "Performance and live art",
     official: "theatre, performance art, clowning, live talk show, movement",
     blurb: "Live work with an audience.",
-    color: "#ffd166",
+    color: clusterColour("perf"),
   },
   {
     id: "writing",
     name: "Writing and journalism",
     official: "non-fiction, creative writing, reportage, storytelling, interviews",
     blurb: "Words, reporting and stories.",
-    color: "#b3b3b3",
+    color: clusterColour("writing"),
   },
   {
     id: "research",
     name: "Design research",
     official: "ethnography, field research, site-based inquiry, mapping, speculative design",
     blurb: "Fieldwork, mapping and the questions behind a project.",
-    color: "#8ecae6",
+    color: clusterColour("research"),
   },
   {
     id: "archive",
     name: "Archives and oral history",
     official: "curation, community history, memory, heritage, museum",
     blurb: "Collecting and curating people's stories.",
-    color: "#d4a373",
+    color: clusterColour("archive"),
   },
 ];
 

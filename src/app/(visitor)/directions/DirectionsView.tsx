@@ -15,6 +15,7 @@ import {
   walkSteps,
   type WalkStep,
 } from "@/lib/streetview/doors";
+import { cleanPath } from "@/lib/streetview/clean-path";
 import { ROOM_DOORS, roomDoor, type RoomDoor } from "@/lib/streetview/rooms.data";
 import { legText } from "@/lib/streetview/steps";
 import {
@@ -133,7 +134,7 @@ function Route({ door }: { door: RoomDoor }) {
     [c.buildings, c.settings.metresPerUnit],
   );
   const stops = useMemo(() => buildStops(walks), [walks]);
-  const graph = useMemo(() => routeGraph(stops), [stops]);
+  const graph = useMemo(() => routeGraph(stops, c.buildings), [stops, c.buildings]);
 
   const r = useMemo(() => {
     const pin = pinOfDoor(door, walks);
@@ -161,11 +162,14 @@ function Route({ door }: { door: RoomDoor }) {
       const text = legText(st, prev, { buildingName: c.buildingName }, prevFloor);
       prev = st.buildingId;
       prevFloor = st.toFloor ?? st.floor;
-      const path = st.stops.map((s) => ({ x: s.x, z: s.z }));
+      // Drawn and measured as the direct line, not the filmed zigzag.
+      const nodes = st.stops.map((s) => ({ x: s.x, z: s.z, place: s.walk.buildingId, floor: s.floor }));
+      const straight = cleanPath(nodes, c.buildings, false);
+      const path = st.kind === "lift" ? straight : cleanPath(nodes, c.buildings);
       if (st.kind === "lift") return { kind: "lift", text, detail: "Stairs or lift", path };
       let units = 0;
-      for (let i = 1; i < st.stops.length; i++)
-        units += Math.hypot(st.stops[i].x - st.stops[i - 1].x, st.stops[i].z - st.stops[i - 1].z);
+      for (let i = 1; i < straight.length; i++)
+        units += Math.hypot(straight[i].x - straight[i - 1].x, straight[i].z - straight[i - 1].z);
       const m = units * mpu;
       metres += m;
       const s0 = st.stops[0];

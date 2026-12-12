@@ -13,6 +13,7 @@ import { RouteSteps, type StepView } from "@/components/RouteSteps";
 import { legText } from "@/lib/streetview/steps";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
+import { cleanPath } from "@/lib/streetview/clean-path";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
 import {
   buildStops,
@@ -22,7 +23,6 @@ import {
   nearestStop,
   OUTDOORS,
   routeGraph,
-  routePath,
   routeSteps,
   routeTo,
   type Stop,
@@ -89,7 +89,8 @@ function MapInner() {
   const focus = focusChoice ?? initial.focus;
   const building = buildingChoice === undefined ? initial.building : buildingChoice;
 
-  const flyTo = (x: number, z: number, distance = 22) => setFocus({ x, z, distance, key: Date.now() });
+  const flyTo = (x: number, z: number, distance = 22, minTilt?: number, raise?: number) =>
+    setFocus({ x, z, distance, key: Date.now(), minTilt, raise });
 
   const selected = building ? c.buildings.find((b) => b.id === building) : undefined;
   const inside = selected ? c.projects.filter((p) => p.buildingId === selected.id) : [];
@@ -112,7 +113,7 @@ function MapInner() {
   };
 
   // Step-by-step directions to the project being guided to, over the real walks and stairs.
-  const graph = useMemo(() => routeGraph(walkStops), [walkStops]);
+  const graph = useMemo(() => routeGraph(walkStops, c.buildings), [walkStops, c.buildings]);
   const directions = useMemo(() => {
     if (!guide) return null;
     // A gate is a reception inside a building (ROOH's front desk), so start from the footage nearest to it
@@ -128,7 +129,7 @@ function MapInner() {
     const route = routeTo(graph, walkStops, goal);
     const legs = routeSteps(route, startStop);
     // The walk itself, from where you are to the room, ending at the project's pin.
-    const path = [{ x: from.x, z: from.z }, ...routePath(route, startStop), { x: tp.x, z: tp.z }];
+
     // The street-view spots the walk passes, shown as dots to tap for a look around.
     const onRoute: Stop[] = [startStop];
     for (let s: Stop = startStop, i = 0; i < 400; i++) {
@@ -137,6 +138,15 @@ function MapInner() {
       onRoute.push(hop.to);
       s = hop.to;
     }
+    // Drawn as the direct way there: each stretch pulled straight, not the zigzag of the filmed walk.
+    const path = cleanPath(
+      [
+        { x: from.x, z: from.z, place: startStop.walk.buildingId, floor: startStop.floor },
+        ...onRoute.map((st) => ({ x: st.x, z: st.z, place: st.walk.buildingId, floor: st.floor })),
+        { x: tp.x, z: tp.z, place: goal.walk.buildingId, floor: goal.floor },
+      ],
+      c.buildings,
+    );
     const metres = c.settings.metresPerUnit;
     const views: StepView[] = legs.map((l, i) => ({
       title:
@@ -156,9 +166,29 @@ function MapInner() {
         : `${guide.title}, ${floorName(guide.floor)}. Its door isn't pinned yet: look for the room number.`,
       badge: floorShort(guide.floor),
     });
+    // The route cut into one stretch per step, so the step being read can be drawn on its own. Each step
+    // ends at the point of the drawn line nearest where its leg ends, searching forwards only.
+    const segments: { x: number; z: number }[][] = [];
+    let at = 0;
+    for (const l of legs) {
+      let j = at;
+      let best = Infinity;
+      for (let k = at; k < path.length; k++) {
+        const d = Math.hypot(path[k].x - l.end.x, path[k].z - l.end.z);
+        if (d < best) {
+          best = d;
+          j = k;
+        }
+        if (d < 0.6) break;
+      }
+      segments.push(path.slice(at, j + 1));
+      at = j;
+    }
+    segments.push(path.slice(at));
     return {
       legs,
       path,
+      segments,
       onRoute,
       views,
       goal,
@@ -176,6 +206,8 @@ function MapInner() {
         ? firstLeg.floor
         : null;
   const [step, setStep] = useState({ key: "", i: 0 });
+  // The step cards are open: draw the step being read bold and fade the rest of the route.
+  const [stepsOpen, setStepsOpen] = useState(false);
   const stepKey = `${guide?.id}-${directions?.goal.id}`;
   const stepIndex = step.key === stepKey ? step.i : 0;
   /** Show step `i` on the map: fly to it and, inside a building, open its floor. */
@@ -186,13 +218,27 @@ function MapInner() {
     setStep({ key: stepKey, i: k });
     if (mode !== "3d") return;
     const leg = directions.legs[k];
+    // Ease in on the step's own stretch of the route: centred on it, close enough that it fills the view.
+    const seg = directions.segments[k];
+    if (seg && seg.length > 1) {
+      const xs = seg.map((p) => p.x);
+      const zs = seg.map((p) => p.z);
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+      flyTo(
+        (Math.max(...xs) + Math.min(...xs)) / 2,
+        (Math.max(...zs) + Math.min(...zs)) / 2,
+        Math.max(32, Math.min(64, 26 + span * 1.3)),
+        0.86,
+        0.22,
+      );
+    } else if (leg) flyTo((leg.start.x + leg.end.x) / 2, (leg.start.z + leg.end.z) / 2, 34, 0.86, 0.22);
+    else flyTo(directions.tp.x, directions.tp.z, 32, 0.86, 0.22);
     if (!leg) {
-      flyTo(directions.tp.x, directions.tp.z, 34);
       setFloor(guide?.floor ?? null);
       return;
     }
-    flyTo((leg.start.x + leg.end.x) / 2, (leg.start.z + leg.end.z) / 2, leg.kind === "lift" ? 40 : 48);
-    setFloor(leg.buildingId === OUTDOORS ? null : leg.kind === "lift" ? (leg.toFloor ?? null) : leg.floor);
+    // Outdoors, cut the blocks down to the ground floor too: whole blocks would hide the courtyard path.
+    setFloor(leg.buildingId === OUTDOORS ? 0 : leg.kind === "lift" ? (leg.toFloor ?? null) : leg.floor);
   };
   const streetAtStep = () => {
     if (!directions) return;
@@ -232,6 +278,7 @@ function MapInner() {
               onSelectBuilding={(id) => setBuilding(id || null)}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
               paused={!!street}
+              activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
             />
           </div>
         ) : mode === "loading" ? (
@@ -396,6 +443,11 @@ function MapInner() {
               to={guide!.title}
               minutes={directions.minutes}
               onStreetView={walkStops.length ? streetAtStep : undefined}
+              onOpenChange={(o) => {
+                setStepsOpen(o);
+                // Opening the cards zooms in on the step you're on.
+                if (o && !stepsOpen) goToStep(stepIndex);
+              }}
             />
             <Link
               href={`/directions?to=${guide!.id}`}
