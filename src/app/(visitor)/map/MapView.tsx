@@ -225,9 +225,9 @@ function MapInner() {
           ? firstLeg.floor
           : null;
   const [step, setStep] = useState({ key: "", i: 0 });
-  // The step cards are open: draw the step being read bold and fade the rest of the route.
   // The steps are always in view beside the destination, so the step being read is always drawn bold.
-  const stepsOpen = true;
+  // Except during the opening flight: the whole route reads first, then the step you're on.
+  const stepsOpen = intro === "guiding" || intro === "free";
   const stepKey = `${guide?.id}-${directions?.goal.id}`;
   const stepIndex = step.key === stepKey ? step.i : 0;
   /** Show step `i` on the map: fly to it and, inside a building, open its floor. */
