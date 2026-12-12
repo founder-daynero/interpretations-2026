@@ -355,7 +355,43 @@ function MapInner() {
   }, [stops, c]);
   // Draw the leg being guided along the real walks, not door to door, so the line matches the steps.
   const guidingNext = guide && next?.kind === "project" && next.id === guide.id;
-  const shownLegs = directions ? [directions.path, ...(guidingNext ? legs.slice(1) : legs)] : legs;
+  // The later legs too go the walking way (over the filmed paths, pulled smooth), not door to door in
+  // straight lines through the blocks.
+  const walkLegs = useMemo(() => {
+    if (!walkStops.length) return legs;
+    const standAt = (p: { x: number; z: number; buildingId: string | null; floor: number }, id?: string) => {
+      const proj = id ? c.byId.get(id) : undefined;
+      return proj
+        ? goalStop(walkStops, p, proj.buildingId, proj.floor, currentPin(proj))
+        : (nearestStop(walkStops, p, p.buildingId ?? OUTDOORS, p.floor) ?? nearestStop(walkStops, p));
+    };
+    const out: { x: number; z: number }[][] = [];
+    let prevPt: { x: number; z: number } = from;
+    let prev: Stop | undefined =
+      nearestStop(walkStops, from, from.buildingId ?? (from.source === "gate" ? undefined : OUTDOORS), from.floor) ??
+      nearestStop(walkStops, from);
+    for (const st of stops) {
+      const goal = standAt(st, st.kind === "project" ? st.id : undefined);
+      if (!prev || !goal) {
+        out.push([prevPt, st]);
+      } else {
+        const route = routeTo(graph, walkStops, goal);
+        const nodes = [{ x: prevPt.x, z: prevPt.z, place: prev.walk.buildingId, floor: prev.floor }];
+        for (let s: Stop = prev, i = 0; i < 400; i++) {
+          nodes.push({ x: s.x, z: s.z, place: s.walk.buildingId, floor: s.floor });
+          const hop = route.next.get(s.id);
+          if (!hop) break;
+          s = hop.to;
+        }
+        nodes.push({ x: st.x, z: st.z, place: goal.walk.buildingId, floor: goal.floor });
+        out.push(cleanPath(nodes, c.buildings));
+      }
+      prevPt = st;
+      prev = goal;
+    }
+    return out;
+  }, [walkStops, legs, stops, from, graph, c]);
+  const shownLegs = directions ? [directions.path, ...(guidingNext ? walkLegs.slice(1) : walkLegs)] : walkLegs;
 
   return (
     <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col">
