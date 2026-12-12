@@ -18,6 +18,8 @@ interface Props {
   onStreetView?: () => void;
   /** Told when the cards open or fold away, so the map can pick out the step being read. */
   onOpenChange?: (open: boolean) => void;
+  /** On the last step, Next turns into "I'm here": it ticks the stop off and moves the route on. */
+  onArrive?: () => void;
 }
 
 function Progress({ n, index }: { n: number; index: number }) {
@@ -44,7 +46,7 @@ function Badge({ children, on }: { children: string; on?: boolean }) {
  * The route to the next stop as one card per step, swiped sideways with native scroll snapping.
  * Swiping to a card, or the arrows, moves the map to that step.
  */
-export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, onOpenChange }: Props) {
+export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, onOpenChange, onArrive }: Props) {
   const track = useRef<HTMLOListElement>(null);
   const settling = useRef(false);
   // Every new step buzzes once, so a glance at the phone isn't needed to notice it moved on.
@@ -165,6 +167,10 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
     },
   };
   const cur = steps[index];
+  const last = index === steps.length - 1;
+  // Next never goes dead: at the door it becomes "I'm here".
+  const forward = () => (last ? onArrive?.() : onIndex(index + 1));
+  const forwardLabel = last && onArrive ? "I'm here" : "Next";
   if (!open)
     return (
       <section aria-label={`Steps to ${to}`} className="pointer-events-auto px-3" data-testid="route-steps">
@@ -192,11 +198,12 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
             All steps
           </button>
           <button
-            className="min-h-11 flex-none rounded-control bg-fixed-ink px-4 text-[14px] font-semibold text-yellow disabled:opacity-40"
-            onClick={() => onIndex(index + 1)}
-            disabled={index === steps.length - 1}
+            className="min-h-11 flex-none rounded-control bg-fixed-ink px-4 text-[14px] font-semibold whitespace-nowrap text-yellow disabled:opacity-40"
+            onClick={forward}
+            disabled={last && !onArrive}
+            data-testid="step-forward"
           >
-            Next
+            {forwardLabel}
           </button>
         </div>
       </section>
@@ -247,11 +254,11 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
           Back
         </button>
         <button
-          className="min-h-11 rounded-control border border-line bg-bg px-3 text-[14px] font-semibold disabled:opacity-40"
-          onClick={() => onIndex(index + 1)}
-          disabled={index === steps.length - 1}
+          className={`min-h-11 rounded-control border px-3 text-[14px] font-semibold disabled:opacity-40 ${last && onArrive ? "border-fixed-ink bg-fixed-ink text-yellow" : "border-line bg-bg"}`}
+          onClick={forward}
+          disabled={last && !onArrive}
         >
-          Next
+          {forwardLabel}
         </button>
         {onStreetView && (
           <button

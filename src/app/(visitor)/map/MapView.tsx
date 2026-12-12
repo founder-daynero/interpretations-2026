@@ -49,7 +49,7 @@ function MapInner() {
   const router = useRouter();
   const params = useSearchParams();
   const { plan, from } = usePlan();
-  const { setHere, setGate } = useActions();
+  const { setHere, setGate, markCollected } = useActions();
   // The "You are here" pill doubles as the way to change it (TRIZ 6), and opens by itself to ask when
   // the site is only guessing where you are (TRIZ 22).
   const [askHere, setAskHere] = useState(() => params.get("here") === "1");
@@ -549,6 +549,11 @@ function MapInner() {
               to={guide!.title}
               minutes={directions.minutes}
               onStreetView={walkStops.length ? streetAtStep : undefined}
+              onArrive={() => {
+                // Ticks the stop off: "You are here" moves to it and the route goes on to the next stop.
+                markCollected(guide!.id);
+                setGuideTo(undefined);
+              }}
               onOpenChange={(o) => {
                 setStepsOpen(o);
                 // Opening the cards zooms in on the step you're on.
