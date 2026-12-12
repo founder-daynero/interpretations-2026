@@ -15,7 +15,6 @@
  * building's footprint, and are the thing to adjust when an arrow points the wrong way.
  */
 import type { Building, Point } from "@/lib/domain/types";
-import { clearOutside } from "./clean-path";
 import { WALK_DATA, type WalkData } from "./walks.data";
 
 export type { WalkData } from "./walks.data";
@@ -614,9 +613,9 @@ export type Hop = { kind: "walk"; to: Stop } | { kind: "lift"; to: Stop; fromFlo
 
 /**
  * Every move you can make from each stop: the links, plus the lift between floors of a building. Given
- * the buildings, the courtyard is open ground too: any two courtyard spots in a straight line that misses
- * every building are joined, so a route crosses it the short way instead of retracing how it was filmed.
- * (The 360° view leaves them out: it can only step between spots the footage joins.)
+ * the buildings, short cuts indoors join spots a few metres apart on one floor, so a route skips a loop
+ * the camera walked. The courtyard keeps to the filmed paths (no cutting across the lawn). The 360° view
+ * leaves the short cuts out: it can only step between spots the footage joins.
  */
 export function routeGraph(stops: Stop[], buildings?: Building[]): Map<string, { hop: Hop; cost: number }[]> {
   const g = new Map<string, { hop: Hop; cost: number }[]>();
@@ -639,13 +638,6 @@ export function routeGraph(stops: Stop[], buildings?: Building[]): Map<string, {
     }
   }
   if (buildings) {
-    const open = stops.filter((s) => s.walk.buildingId === OUTDOORS && s.walk.floorTo === undefined && s.floor === 0);
-    for (const a of open)
-      for (const b of open) {
-        if (a === b) continue;
-        const d = Math.hypot(b.x - a.x, b.z - a.z);
-        if (d > 2.5 && d < 40 && clearOutside(a, b, buildings)) add(a, { kind: "walk", to: b }, d);
-      }
     // Indoors, only short cuts (up to about 12 m) on one floor of one building: enough to skip a loop the
     // camera walked, not so long that a line could run through a row of rooms.
     const inside = stops.filter((s) => s.walk.buildingId !== OUTDOORS && s.walk.floorTo === undefined);

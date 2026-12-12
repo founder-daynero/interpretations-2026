@@ -2,9 +2,9 @@
  * Routes drawn as the direct way to walk, not the wobble of the person who filmed the footage.
  *
  * The walk graph is built from 360° recordings, so a route over it zigzags wherever the camera did.
- * For drawing, each stretch is pulled tight: outdoors a straight line wherever it doesn't cut through a
- * building, indoors a straight line wherever the recording stays within a corridor's width of it (so a
- * line never cuts across rooms the footage walked round). The result is then curved into wide arcs,
+ * For drawing, each stretch is pulled tight: a straight line wherever the recording stays within a
+ * path's width of it, so the line keeps to the corridors and the courtyard paths that were walked (never
+ * across rooms or the lawn) and only the camera's wobble is dropped. The result is then curved into wide arcs,
  * the way people actually walk.
  */
 import type { Building, Point } from "@/lib/domain/types";
@@ -76,9 +76,11 @@ function distToSegment(p: Point, a: Point, c: Point): number {
 /** Pull one stretch (one place, one floor) tight: keep only the points a straight line can't skip. */
 function pull(run: PathNode[], buildings: Building[]): PathNode[] {
   if (run.length < 3) return run;
+  // Outdoors too the line keeps to the filmed path (the paths round the lawn, not across it), and never
+  // through a building.
   const outside = run[0].place === OUTSIDE;
   const ok = (i: number, j: number) => {
-    if (outside) return clearOutside(run[i], run[j], buildings);
+    if (outside && !clearOutside(run[i], run[j], buildings)) return false;
     for (let k = i + 1; k < j; k++) if (distToSegment(run[k], run[i], run[j]) > CORRIDOR) return false;
     return true;
   };
@@ -111,7 +113,7 @@ function natural(pts: PathNode[], buildings: Building[]): Point[] {
       const n = pts[i + 2] ?? pts[i - 1];
       const turn = n ? Math.sign((c.x - a.x) * (n.z - c.z) - (c.z - a.z) * (n.x - c.x)) || 1 : 1;
       const side = n === pts[i + 2] ? turn : -turn;
-      const k = Math.min(len * 0.06, a.place === OUTSIDE ? 1.6 : CORRIDOR * 0.6) * side;
+      const k = Math.min(len * 0.06, CORRIDOR * 0.6) * side;
       const m = { ...a, x: (a.x + c.x) / 2 - ((c.z - a.z) / len) * k, z: (a.z + c.z) / 2 + ((c.x - a.x) / len) * k };
       if (a.place !== OUTSIDE || (clearOutside(a, m, buildings) && clearOutside(m, c, buildings))) bowed.push(m);
     }

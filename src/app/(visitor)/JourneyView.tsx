@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { floorName } from "@/lib/domain/campus";
-import { ButtonLink } from "@/components/ui";
+import { ButtonLink, Swatch } from "@/components/ui";
+import { BRAND, clusterColour, inkOn } from "@/lib/theme";
 import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
@@ -121,7 +122,11 @@ function JourneyPanel() {
                 <li key={st.kind === "project" ? st.project.id : st.event.id} className="relative flex gap-3">
                   {/* The path: a yellow line from each stop to the next, the same yellow as the map route. */}
                   <span className="relative flex w-8 flex-none flex-col items-center">
-                    <StopNumber n={visitedPicks + i + 1} current={i === 0} />
+                    <StopNumber
+                      n={visitedPicks + i + 1}
+                      current={i === 0}
+                      color={st.kind === "project" ? clusterColour(st.project.clusters[0] ?? "") : BRAND.black}
+                    />
                     {!last && <i aria-hidden className="w-1 flex-1 bg-yellow" />}
                   </span>
                   <Link
@@ -317,6 +322,8 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
       : `Stop ${n} of ${s.picks.length} · around ${formatHHMM(stop.arrive)}`
     : `${first ? "Next" : "Then"} · live at ${formatHHMM(stop.arrive)}`;
   const textLink = "text-[14px] leading-5 font-semibold underline decoration-1 underline-offset-[3px]";
+  const cluster = project ? c.clusters.find((x) => x.id === project.clusters[0]) : undefined;
+  const colour = project ? clusterColour(project.clusters[0] ?? "") : BRAND.black;
 
   return (
     // Every card in the carousel is as tall as the tallest, with its buttons along the bottom, so a
@@ -327,12 +334,22 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
     >
       {/* The number box is as tall as the eyebrow and one line of title beside it. */}
       <div className="flex items-start gap-3">
-        <span className="grid size-11 flex-none place-items-center bg-fixed-ink font-display text-[22px] leading-none text-yellow">
+        {/* Filled with the stop's cluster colour, as its pin is on the map. */}
+        <span
+          className="grid size-11 flex-none place-items-center rounded-full border-2 border-fixed-ink font-display text-[22px] leading-none"
+          style={{ background: colour, color: inkOn(colour) }}
+        >
           {project ? n : formatHHMM(stop.arrive)}
         </span>
         <div className="min-w-0 flex-1">
           <p className="eyebrow truncate !text-[11px] !leading-[14px] !tracking-[0.1em]">{eyebrow}</p>
           <h3 className="mt-1 line-clamp-2 font-display text-[26px] leading-[26px] text-balance">{title}</h3>
+          {cluster && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-[13px] leading-4 font-semibold">
+              <Swatch color={cluster.color} />
+              {cluster.name}
+            </p>
+          )}
         </div>
       </div>
       <p className={`mt-3 text-[15px] leading-[1.4] ${open ? "" : "line-clamp-2"}`}>{line}</p>
@@ -438,10 +455,12 @@ function DoneCard() {
   );
 }
 
-function StopNumber({ n, current }: { n: number; current: boolean }) {
+/** The stop's number in its cluster colour, the same as its pin on the map. The current stop is ringed. */
+function StopNumber({ n, current, color }: { n: number; current: boolean; color: string }) {
   return (
     <span
-      className={`relative grid size-8 flex-none place-items-center font-display text-lg ${current ? "bg-yellow text-fixed-ink ring-2 ring-fixed-ink" : "border border-line bg-bg"}`}
+      className={`relative grid size-8 flex-none place-items-center rounded-full border border-fixed-ink font-display text-lg ${current ? "ring-2 ring-fixed-ink ring-offset-2 ring-offset-bg" : ""}`}
+      style={{ background: color, color: inkOn(color) }}
     >
       {n}
     </span>
