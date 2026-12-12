@@ -10,6 +10,7 @@ import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, useBadgesOn, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
 import { replacingScreen } from "@/lib/visitor/history";
+import { CURATED_FLOW } from "@/lib/visitor/flow";
 
 /**
  * The home screen: where you are and a way to the map, the next stop as one card with its actions
@@ -71,6 +72,7 @@ function JourneyPanel() {
 
   return (
     <section aria-label="My plan" className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 bg-bg p-3 md:p-4">
+      {CURATED_FLOW && visitedPicks === 0 && next && <CuratedBanner />}
       {/* Where you're heading now stays pinned on top; the journey scrolls in its own box below it. */}
       <div className="flex-none">{next ? <StopCarousel stops={plan.stops} /> : <DoneCard />}</div>
 
@@ -464,5 +466,47 @@ function StopNumber({ n, current, color }: { n: number; current: boolean; color:
     >
       {n}
     </span>
+  );
+}
+
+/**
+ * Test flow only: on My plan straight after onboarding, a line that says why these stops, with the one
+ * thing to do next, start on the map.
+ */
+function CuratedBanner() {
+  const c = useCatalog();
+  const s = useVisitor();
+  const { plan } = usePlan();
+  const loved = Object.entries(s.prefs)
+    .filter(([, v]) => v === "love" || v === "like")
+    .map(([id]) => c.clusters.find((k) => k.id === id))
+    .filter((k) => k !== undefined);
+  const first = plan.stops.find((st) => st.kind === "project");
+  // One slim row, so the next stop and the journey below keep their room.
+  return (
+    <div
+      className="tile-in flex flex-none items-center gap-3 rounded-card border border-fixed-ink bg-fixed-ink py-2 pr-2 pl-3 text-white"
+      data-testid="curated-banner"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="eyebrow block text-[10px] text-yellow">Curated for you</span>
+        <span className="flex items-center gap-1.5 text-[13px] leading-snug">
+          {loved.length > 0 && (
+            <span className="flex flex-none -space-x-1" aria-hidden>
+              {loved.slice(0, 4).map((k) => (
+                <Swatch key={k.id} color={clusterColour(k.id)} className="size-3 ring-1 ring-fixed-ink" />
+              ))}
+            </span>
+          )}
+          <span className="line-clamp-2">
+            {plan.stops.length} stops{loved.length ? ` from ${loved.map((k) => k.name).join(", ")}` : " across the show"},
+            in walking order
+          </span>
+        </span>
+      </span>
+      <ButtonLink variant="coral" className="min-h-11 flex-none px-3 whitespace-nowrap" href={first ? `/map?to=${first.project.id}` : "/map"}>
+        Start on the map
+      </ButtonLink>
+    </div>
   );
 }

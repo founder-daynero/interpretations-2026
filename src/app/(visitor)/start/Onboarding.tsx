@@ -11,6 +11,8 @@ import { visitorStore } from "@/lib/visitor/state";
 import { BackButton, Frame, Title, textBtn } from "@/components/OnboardingParts";
 import { useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
+import { Curated } from "./Curated";
+import { CURATED_FLOW } from "@/lib/visitor/flow";
 
 const onBlueBtn =
   "inline-flex min-h-11 items-center justify-center rounded-control border-2 font-condensed text-[17px] uppercase tracking-[0.05em] px-[18px] font-semibold";
@@ -56,6 +58,8 @@ export function Onboarding() {
   // The child's project a Srishti parent found, kept for the route once interests are picked.
   const [child, setChild] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The test flow's "curated for you" screen, shown once the route is built.
+  const [curated, setCurated] = useState(false);
   // Each step starts at the top of the panel, not where the last one was scrolled to.
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -73,8 +77,30 @@ export function Onboarding() {
   const go = async (p: Preferences, first?: string) => {
     setBusy(true);
     await buildJourney(p, { count: 5, first });
+    if (CURATED_FLOW) {
+      setBusy(false);
+      setCurated(true);
+      return;
+    }
     router.push(first ? `/map?to=${first}` : "/map");
   };
+
+  if (curated)
+    return (
+      <div
+        className="fixed inset-0 z-50 overflow-auto bg-fixed-ink text-white"
+        style={panelColours}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Your visit, curated"
+      >
+        <div
+          aria-hidden
+          className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-20 md:right-[-10%]"
+        />
+        <Curated onContinue={() => router.push("/")} />
+      </div>
+    );
 
   if (step !== "welcome" || busy)
     return (
