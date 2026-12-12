@@ -31,6 +31,25 @@ function local(b: Building, p: Point): Point {
   };
 }
 
+/**
+ * Keep an indoor point inside its building (`inset` plan units from the walls). The filmed walks are
+ * pinned onto the plan by eye, so a corridor can stray past a facade; drawn as is, the route would loop
+ * out over the lawn or the road.
+ */
+function inside(p: PathNode, buildings: Building[], inset = 1): PathNode {
+  const b = buildings.find((x) => x.id === p.place);
+  if (!b) return p;
+  const q = local(b, p);
+  const hx = Math.max(0, b.w / 2 - inset);
+  const hz = Math.max(0, b.d / 2 - inset);
+  const lx = Math.max(-hx, Math.min(hx, q.x));
+  const lz = Math.max(-hz, Math.min(hz, q.z));
+  if (lx === q.x && lz === q.z) return p;
+  const c = Math.cos(b.rotation);
+  const s = Math.sin(b.rotation);
+  return { ...p, x: b.x + lx * c + lz * s, z: b.z - lx * s + lz * c };
+}
+
 /** Does the segment a-b pass through building b's footprint (shrunk by `WALL`)? Liang-Barsky in its frame. */
 export function crossesBuilding(a: Point, c: Point, b: Building): boolean {
   const p = local(b, a);
@@ -141,7 +160,9 @@ function natural(pts: PathNode[], buildings: Building[]): Point[] {
  */
 export function cleanPath(nodes: PathNode[], buildings: Building[], curve = true): Point[] {
   const runs: PathNode[][] = [];
-  for (const n of nodes) {
+  // Where you stand and where you're going stay put; the filmed points between are kept indoors.
+  const kept = nodes.map((n, i) => (i === 0 || i === nodes.length - 1 ? n : inside(n, buildings)));
+  for (const n of kept) {
     const last = runs[runs.length - 1];
     if (last && last[0].place === n.place && last[0].floor === n.floor) last.push(n);
     else runs.push([n]);

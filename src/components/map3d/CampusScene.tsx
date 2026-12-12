@@ -26,6 +26,7 @@ import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import type { Here } from "@/lib/visitor/hooks";
 import type { RouteStopPoint } from "@/lib/visitor/route-geometry";
 import { inkOn } from "@/lib/theme";
+import { type Pointer, pointerIcon } from "@/lib/streetview/pointers";
 
 export interface Focus {
   x: number;
@@ -554,6 +555,10 @@ export interface CampusSceneProps {
   catalog: ClientCatalog;
   stops: RouteStopPoint[];
   legs: Point[][];
+  /** One colour per leg: the cluster colour of the stop it leads to. */
+  legColours?: string[];
+  /** Signs for the step being read: floor changes, doors, sharp turns. */
+  pointers?: Pointer[];
   from: Here;
   collected: string[];
   showAll: boolean;
@@ -582,6 +587,7 @@ function ActiveLeg({ points, y, color }: { points: Point[]; y: number; color: st
   type Line2Like = { geometry: { instanceCount: number }; material: { dashOffset: number } };
   const solid = useRef<Line2Like | null>(null);
   const dash = useRef<Line2Like | null>(null);
+  const rim = useRef<Line2Like | null>(null);
   const t0 = useRef(0);
   const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   useEffect(() => {
@@ -592,6 +598,7 @@ function ActiveLeg({ points, y, color }: { points: Point[]; y: number; color: st
     const n = Math.max(1, Math.ceil((1 - (1 - k) ** 3) * (points.length - 1)));
     // Line2 draws one instance per segment: showing the first n draws the line in.
     if (solid.current) solid.current.geometry.instanceCount = n;
+    if (rim.current) rim.current.geometry.instanceCount = n;
     if (dash.current) {
       dash.current.geometry.instanceCount = k < 1 ? 0 : points.length - 1;
       if (!reduce) dash.current.material.dashOffset -= 0.06;
@@ -602,12 +609,20 @@ function ActiveLeg({ points, y, color }: { points: Point[]; y: number; color: st
   return (
     <>
       {/* Drawn over the trees and lamp posts: this is the stretch to read. */}
+      <Line
+        ref={rim as never}
+        points={pts}
+        color={inkOn(color) === "#ffffff" ? "#ffffff" : "#0f1238"}
+        lineWidth={11}
+        depthTest={false}
+        renderOrder={9}
+      />
       <Line ref={solid as never} points={pts} color={color} lineWidth={8} depthTest={false} renderOrder={10} />
       {!reduce && (
         <Line
           ref={dash as never}
           points={pts.map(([x, , z]) => [x, y + 0.02, z] as [number, number, number])}
-          color="#ffffff"
+          color={inkOn(color)}
           lineWidth={3}
           dashed
           dashSize={0.6}
@@ -754,21 +769,27 @@ export default function CampusScene(props: CampusSceneProps) {
               </mesh>
             );
           })}
-      {legs.map((leg, i) => (
-        <Line
-          key={i}
-          points={leg.map(
-            (p) => [p.x, (floor === null ? 0.25 : level + 0.2) + i * 0.01, p.z] as [number, number, number],
-          )}
-          color={pal.coral}
-          lineWidth={i === 0 ? (props.activeLeg ? 4 : 6) : 3}
-          transparent
-          // With a step picked, the rest of the route steps back so that step reads first.
-          opacity={props.activeLeg ? (i === 0 ? 0.3 : 0.18) : i === 0 ? 1 : 0.45}
-        />
-      ))}
+      {legs.map((leg, i) => {
+        const tone = props.legColours?.[i] ?? pal.coral;
+        const y = (floor === null ? 0.25 : level + 0.2) + i * 0.01;
+        const pts = leg.map((p) => [p.x, y, p.z] as [number, number, number]);
+        const width = i === 0 ? (props.activeLeg ? 4 : 6) : 3;
+        // With a step picked, the rest of the route steps back so that step reads first.
+        const opacity = props.activeLeg ? (i === 0 ? 0.3 : 0.18) : i === 0 ? 1 : 0.45;
+        return (
+          <group key={i}>
+            {/* A dark edge under pale lines, a light one under dark lines: white and the tints still read. */}
+            <Line points={pts} color={inkOn(tone) === "#ffffff" ? "#ffffff" : "#0f1238"} lineWidth={width + 2.5} transparent opacity={opacity * 0.7} />
+            <Line points={pts.map(([x, py, z]) => [x, py + 0.005, z] as [number, number, number])} color={tone} lineWidth={width} transparent opacity={opacity} />
+          </group>
+        );
+      })}
       {props.activeLeg && (
-        <ActiveLeg points={props.activeLeg} y={(floor === null ? 0.25 : level + 0.2) + 0.08} color={pal.coral} />
+        <ActiveLeg
+          points={props.activeLeg}
+          y={(floor === null ? 0.25 : level + 0.2) + 0.08}
+          color={props.legColours?.[0] ?? pal.coral}
+        />
       )}
       {stops.map((s) => (
         // Sits on the roof (or the picked floor) of the stop's building: no stalks crossing the blocks.
@@ -787,6 +808,26 @@ export default function CampusScene(props: CampusSceneProps) {
       {floor !== null && props.walkStops && props.onSelectStop && (
         <WalkDots stops={props.walkStops} floor={floor} onSelectStop={props.onSelectStop} />
       )}
+      {props.pointers?.map((p, i) => (
+        <Html
+          key={`${p.x},${p.z},${i}`}
+          position={[p.x, (floor === null ? 0.25 : level + 0.2) + 0.1, p.z]}
+          zIndexRange={[30, 20]}
+          style={{ pointerEvents: "none" }}
+        >
+          {/* The sign stands above its spot, with a stalk down to a yellow dot on the line. */}
+          <div className="ptr-3d flex -translate-x-1/2 -translate-y-full flex-col items-center" data-testid="map-pointer">
+            <span className="rounded-full border-2 border-white bg-[#0f1238] px-3 py-1 font-display text-[13px] whitespace-nowrap text-white shadow-[0_2px_8px_#0005]">
+              <span aria-hidden className="mr-1 text-[#fbed21]">
+                {pointerIcon(p)}
+              </span>
+              {p.text}
+            </span>
+            <span className="h-3 w-0.5 bg-[#0f1238]" />
+            <span className="size-2.5 translate-y-1/2 rounded-full border-2 border-[#0f1238] bg-[#fbed21]" />
+          </div>
+        </Html>
+      ))}
       <YouAreHere at={from} color={pal.blue} y={floor !== null && from.floor === floor ? level : 0.1} />
       <OrbitControls
         makeDefault
