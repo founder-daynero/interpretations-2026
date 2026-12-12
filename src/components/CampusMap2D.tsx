@@ -16,6 +16,7 @@ import { inkOn } from "@/lib/theme";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
+import { type Pointer, pointerIcon } from "@/lib/streetview/pointers";
 
 const toDeg = (r: number) => (-r * 180) / Math.PI;
 const floorShort = (f: number) => (f === 0 ? "G" : String(f));
@@ -55,6 +56,8 @@ export function CampusMap2D({
   onSelectBuilding,
   className = "",
   legs: legsOverride,
+  legColours: coloursOverride,
+  pointers: signs = [],
   activeLeg,
   floor = null,
   focus,
@@ -66,6 +69,10 @@ export function CampusMap2D({
   className?: string;
   /** The route to draw, first leg bold (defaults to the plan's legs, door to door). */
   legs?: Point[][];
+  /** One colour per leg: the cluster colour of the stop it leads to (defaults to the plan's stops). */
+  legColours?: string[];
+  /** Signs for the step being read: floor changes, doors, sharp turns. */
+  pointers?: Pointer[];
   /** The stretch for the step being read: drawn bold and moving, the rest of the route faded. */
   activeLeg?: Point[];
   /** The picked floor: its band lights up on every block, stops elsewhere fade. Null is every floor. */
@@ -81,6 +88,10 @@ export function CampusMap2D({
   const geo = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
   const stops = geo.stops;
   const legs = legsOverride ?? geo.legs;
+  const legColours = coloursOverride ?? stops.map((st) => st.color);
+  const tone = (i: number) => legColours[i] ?? "var(--coral)";
+  // A pale line gets a dark edge and a dark line a light one, so white, black and the tints all read.
+  const edge = (i: number) => (legColours[i] ? (inkOn(legColours[i]) === "#ffffff" ? "#ffffff" : "#0f1238") : "var(--casing)");
   const full = useMemo<Box>(() => {
     const xs = [...c.buildings.flatMap((b) => [b.x - b.w, b.x + b.w]), ...c.gates.flatMap((g) => g.path.map((p) => p.x))];
     const zs = [...c.buildings.flatMap((b) => [b.z - b.d, b.z + b.d]), ...c.gates.flatMap((g) => g.path.map((p) => p.z))];
@@ -241,6 +252,9 @@ export function CampusMap2D({
         .leg-flow { animation: leg-flow 1.4s linear infinite; }
         @keyframes leg-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
         @keyframes leg-flow { to { stroke-dashoffset: -2.8; } }
+        .ptr-in { animation: ptr-in .35s .45s cubic-bezier(.2,.7,.2,1) both; transform-box: fill-box; transform-origin: 50% 100%; }
+        @keyframes ptr-in { from { opacity: 0; transform: translateY(.6px) scale(.85); } }
+        @media (prefers-reduced-motion: reduce) { .ptr-in { animation: none; } }
         @media (prefers-reduced-motion: reduce) { .leg-draw, .leg-flow { animation: none; } }
       `}</style>
       <defs>
@@ -357,7 +371,7 @@ export function CampusMap2D({
           key={`casing-${i}`}
           points={pts(leg)}
           fill="none"
-          stroke="var(--casing)"
+          stroke={edge(i)}
           strokeWidth={i === 0 ? 1.6 : 1.2}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -369,7 +383,7 @@ export function CampusMap2D({
           key={i}
           points={pts(leg)}
           fill="none"
-          stroke="var(--coral)"
+          stroke={tone(i)}
           strokeWidth={i === 0 ? 0.9 : 0.6}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -383,7 +397,7 @@ export function CampusMap2D({
             pathLength={1}
             className="leg-draw"
             fill="none"
-            stroke="var(--casing)"
+            stroke={edge(0)}
             strokeWidth={2.2}
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -393,7 +407,7 @@ export function CampusMap2D({
             pathLength={1}
             className="leg-draw"
             fill="none"
-            stroke="var(--coral)"
+            stroke={tone(0)}
             strokeWidth={1.3}
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -402,7 +416,7 @@ export function CampusMap2D({
             points={pts(activeLeg)}
             className="leg-flow"
             fill="none"
-            stroke="#ffffff"
+            stroke={legColours[0] ? inkOn(legColours[0]) : "#ffffff"}
             strokeWidth={0.45}
             strokeDasharray="0.6 2.2"
             strokeLinecap="round"
@@ -441,6 +455,36 @@ export function CampusMap2D({
               </g>
             )}
             <title>{`${st.label}, ${st.floor === 0 ? "ground floor" : `floor ${st.floor}`}`}</title>
+          </g>
+        );
+      })}
+      {signs.map((p, i) => {
+        // Sized to the view, so a sign reads the same whether the plan is zoomed in on a step or not.
+        const fs = Math.min(2.1, Math.max(1.15, view.w * 0.028));
+        const label = `${pointerIcon(p)} ${p.text}`;
+        const w = label.length * fs * 0.56 + fs * 1.2;
+        const h = fs * 1.75;
+        const lift = fs * 1.5;
+        return (
+          <g key={`${activeKey}-${i}`} data-testid="map-pointer" className="pointer-events-none">
+            <circle cx={p.x} cy={p.z} r={fs * 0.42} fill="#fbed21" stroke="#0f1238" strokeWidth={fs * 0.18} />
+            <g className="ptr-in">
+              <path
+                d={`M${p.x - fs * 0.4} ${p.z - lift} L${p.x} ${p.z - fs * 0.55} L${p.x + fs * 0.4} ${p.z - lift} Z`}
+                fill="#0f1238"
+              />
+              <rect x={p.x - w / 2} y={p.z - lift - h} width={w} height={h} rx={h / 2} fill="#0f1238" stroke="#ffffff" strokeWidth={fs * 0.12} />
+              <text
+                x={p.x}
+                y={p.z - lift - h / 2 + fs * 0.36}
+                textAnchor="middle"
+                fontSize={fs}
+                fontWeight={800}
+                fill="#ffffff"
+              >
+                <tspan fill="#fbed21">{pointerIcon(p)}</tspan> {p.text}
+              </text>
+            </g>
           </g>
         );
       })}

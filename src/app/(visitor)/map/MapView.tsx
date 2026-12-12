@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CampusMap2D } from "@/components/CampusMap2D";
-import { Swatch } from "@/components/ui";
 import dynamic from "next/dynamic";
 import { LazyCampusScene as CampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
 import type { Focus } from "@/components/map3d/CampusScene";
@@ -15,7 +14,9 @@ import { legText } from "@/lib/streetview/steps";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { cleanPath } from "@/lib/streetview/clean-path";
+import { stepPointers } from "@/lib/streetview/pointers";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
+import { BRAND } from "@/lib/theme";
 import {
   buildStops,
   buildWalks,
@@ -340,19 +341,6 @@ function MapInner() {
     if (s) setStreet(s);
   };
   const showSteps = Boolean(directions && !selected && mode !== null);
-  const routeClusters = useMemo(() => {
-    const out: { id: string; name: string; color: string; stops: number[] }[] = [];
-    for (const st of stops) {
-      if (st.kind !== "project") continue;
-      const id = c.byId.get(st.id)?.clusters[0];
-      const k = id ? c.clusters.find((x) => x.id === id) : undefined;
-      if (!k) continue;
-      const have = out.find((x) => x.id === k.id);
-      if (have) have.stops.push(st.index);
-      else out.push({ id: k.id, name: k.name, color: st.color, stops: [st.index] });
-    }
-    return out;
-  }, [stops, c]);
   // Draw the leg being guided along the real walks, not door to door, so the line matches the steps.
   const guidingNext = guide && next?.kind === "project" && next.id === guide.id;
   // The later legs too go the walking way (over the filmed paths, pulled smooth), not door to door in
@@ -392,6 +380,23 @@ function MapInner() {
     return out;
   }, [walkStops, legs, stops, from, graph, c]);
   const shownLegs = directions ? [directions.path, ...(guidingNext ? walkLegs.slice(1) : walkLegs)] : walkLegs;
+  // Signs on the map for the step being read: the floor change, the door, a sharp left or right.
+  const pointers = useMemo(
+    () =>
+      directions && showSteps && stepsOpen
+        ? stepPointers(directions.legs, stepIndex, directions.segments[stepIndex] ?? [], {
+            building: c.buildingName,
+            floor: floorName,
+          })
+        : [],
+    [directions, showSteps, stepsOpen, stepIndex, c],
+  );
+  // Each leg takes the colour of the cluster it walks you to, the same colour as that stop's pin and tile.
+  const stopColours = stops.map((st) => st.color);
+  const guideColour = (guide && stops.find((st) => st.kind === "project" && st.id === guide.id)?.color) ?? BRAND.yellow;
+  const shownColours = directions
+    ? [guideColour, ...(guidingNext ? stopColours.slice(1) : stopColours)]
+    : stopColours;
 
   return (
     <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col">
@@ -403,6 +408,8 @@ function MapInner() {
               catalog={c}
               stops={stops}
               legs={shownLegs}
+              legColours={shownColours}
+              pointers={pointers}
               from={from}
               collected={s.collected}
               showAll={false}
@@ -434,6 +441,8 @@ function MapInner() {
               showAll={false}
               interactive
               legs={shownLegs}
+              legColours={shownColours}
+              pointers={pointers}
               floor={floor}
               focus={box2d}
               activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
@@ -543,31 +552,12 @@ function MapInner() {
         </div>
         {INTRO_ALWAYS && mode === "3d" && directions && (
           <button
-            className="absolute top-[6.4rem] left-3 z-10 min-h-10 rounded-full border border-fixed-ink bg-yellow px-3.5 text-[13px] font-semibold text-fixed-ink shadow-sm"
+            className="absolute top-16 left-3 z-10 min-h-10 rounded-full border border-fixed-ink bg-yellow px-3.5 text-[13px] font-semibold text-fixed-ink shadow-sm"
             onClick={() => setReplays((n) => n + 1)}
             data-testid="replay-intro"
           >
             Replay intro
           </button>
-        )}
-        {/* The colour key: each discipline on your route in its colour, the same as on the project pages,
-            with the stops that belong to it. */}
-        {(mode === "3d" || mode === "2d") && routeClusters.length > 0 && !askHere && (
-          <ul
-            aria-label="Colour key"
-            className="absolute top-[3.6rem] right-16 left-3 z-10 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]"
-          >
-            {routeClusters.map((k) => (
-              <li
-                key={k.id}
-                className="flex flex-none items-center gap-1.5 rounded-full border border-line bg-bg/95 py-1 pr-2.5 pl-1.5 text-[12px] font-semibold text-ink shadow-sm"
-              >
-                <Swatch color={k.color} className="size-3.5" />
-                {k.name}
-                <span className="font-normal text-muted">{k.stops.join(", ")}</span>
-              </li>
-            ))}
-          </ul>
         )}
         {/* The courtyard's street view, pinned top right so it never drifts or hides behind a block as the
             camera moves. The floor rail sits under it. */}
