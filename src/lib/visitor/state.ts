@@ -5,6 +5,7 @@
 import type { PickReason } from "@/lib/domain/curation";
 import type { Preferences } from "@/lib/domain/types";
 import type { PersonaId } from "./personas";
+import { FRESH_START } from "./flow";
 
 export interface VisitorState {
   version: 1;
@@ -94,6 +95,13 @@ export const visitorStore = {
   hydrate() {
     if (hydrated) return;
     hydrated = true;
+    if (FRESH_START) {
+      try {
+        localStorage.removeItem(KEY);
+      } catch {
+        // Storage blocked: nothing saved, nothing to forget.
+      }
+    }
     current = loadState();
     listeners.forEach((l) => l());
   },
