@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Footer, Label, inkOn, primaryBtn } from "@/components/OnboardingParts";
 import type { ClusterId, Preferences } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
@@ -17,12 +17,18 @@ export function InterestPicker({
   title = "What do you want to see?",
   intro = "Pick the fields you care about. We’ll route you through the projects that use them.",
   cta = "Show my route",
+  mixCta = "Show me a mix",
+  before,
 }: {
   initial?: Preferences;
   onDone: (prefs: Preferences) => void;
   title?: string;
   intro?: string;
   cta?: string;
+  /** The button's words when nothing is picked. */
+  mixCta?: string;
+  /** Shown above the disciplines, such as how long the visitor has. */
+  before?: ReactNode;
 }) {
   const c = useCatalog();
   const [picked, setPicked] = useState<Set<ClusterId>>(
@@ -53,6 +59,7 @@ export function InterestPicker({
 
   return (
     <div className="flex flex-col">
+      {before}
       <Label title={title} hint={intro} />
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Disciplines">
         {c.clusters
@@ -95,8 +102,13 @@ export function InterestPicker({
             : "Nothing picked? You’ll get a mix across every field."
         }
       >
-        <button type="button" onClick={done} className={primaryBtn} data-testid="show-route">
-          {picked.size ? cta : "Show me a mix"}
+        <button
+          type="button"
+          onClick={done}
+          className={`${primaryBtn} px-4 whitespace-nowrap`}
+          data-testid="show-route"
+        >
+          {picked.size ? cta : mixCta}
         </button>
       </Footer>
     </div>

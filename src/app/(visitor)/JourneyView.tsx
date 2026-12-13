@@ -200,7 +200,11 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
       if (i === cur) return { opacity: 1 - p * 0.5, transition: "none" };
       if (i === incoming) {
         const dir = i > cur ? 1 : -1;
-        return { opacity: p, transform: `translateX(${dir * 28 * (1 - p)}px) scale(${0.97 + 0.03 * p})`, transition: "none" };
+        return {
+          opacity: p,
+          transform: `translateX(${dir * 28 * (1 - p)}px) scale(${0.97 + 0.03 * p})`,
+          transition: "none",
+        };
       }
       return { opacity: 0, transition: "none" };
     }
@@ -476,7 +480,8 @@ function StopNumber({ n, current, color }: { n: number; current: boolean; color:
 function CuratedBanner() {
   const c = useCatalog();
   const s = useVisitor();
-  const { plan } = usePlan();
+  const { plan, now } = usePlan();
+  const minutes = Math.max(5, Math.round((plan.end - now) / 5) * 5);
   const loved = Object.entries(s.prefs)
     .filter(([, v]) => v === "love" || v === "like")
     .map(([id]) => c.clusters.find((k) => k.id === id))
@@ -499,12 +504,16 @@ function CuratedBanner() {
             </span>
           )}
           <span className="line-clamp-2">
-            {plan.stops.length} stops{loved.length ? ` from ${loved.map((k) => k.name).join(", ")}` : " across the show"},
-            in walking order
+            {plan.stops.length} stops, about {minutes} min
+            {loved.length ? `, from ${loved.map((k) => k.name).join(", ")}` : ", across the show"}, in walking order
           </span>
         </span>
       </span>
-      <ButtonLink variant="coral" className="min-h-11 flex-none px-3 whitespace-nowrap" href={first ? `/map?to=${first.project.id}` : "/map"}>
+      <ButtonLink
+        variant="coral"
+        className="min-h-11 flex-none px-3 whitespace-nowrap"
+        href={first ? `/map?to=${first.project.id}` : "/map"}
+      >
         Start on the map
       </ButtonLink>
     </div>

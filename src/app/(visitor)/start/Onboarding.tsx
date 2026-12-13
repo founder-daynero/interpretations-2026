@@ -8,10 +8,9 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, useVisitor } from "@/lib/visitor/hooks";
 import { PERSONAS, type PersonaId, type VisitorGroup } from "@/lib/visitor/personas";
 import { visitorStore } from "@/lib/visitor/state";
-import { BackButton, Frame, Title, textBtn } from "@/components/OnboardingParts";
+import { BackButton, Frame, Label, Title, textBtn } from "@/components/OnboardingParts";
 import { useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
-import { Curated } from "./Curated";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
 
 const onBlueBtn =
@@ -32,6 +31,14 @@ const GROUPS: { id: VisitorGroup; label: string; persona: PersonaId }[] = [
   { id: "parent", label: "Parent", persona: "prospective-parent" },
   { id: "student", label: "Student", persona: "srishti-student" },
   { id: "industry", label: "Industry professional", persona: "industry" },
+];
+
+/** How long the visitor has (curated test flow), and the stops that fit in it. */
+const TIMES = [
+  { minutes: 30, label: "30 min" },
+  { minutes: 60, label: "60 min" },
+  { minutes: 90, label: "90 min" },
+  { minutes: 120, label: "120 min +" },
 ];
 
 /**
@@ -58,8 +65,8 @@ export function Onboarding() {
   // The child's project a Srishti parent found, kept for the route once interests are picked.
   const [child, setChild] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The test flow's "curated for you" screen, shown once the route is built.
-  const [curated, setCurated] = useState(false);
+  // The test flow asks how long the visitor has; the plan gets that many stops.
+  const [minutes, setMinutes] = useState(60);
   // Each step starts at the top of the panel, not where the last one was scrolled to.
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -76,31 +83,20 @@ export function Onboarding() {
    */
   const go = async (p: Preferences, first?: string) => {
     setBusy(true);
-    await buildJourney(p, { count: 5, first });
+    await buildJourney(p, {
+      count: CURATED_FLOW
+        ? // As many stops as fit: each is a visit plus a short walk, so 30 min is two and 120 is seven.
+          Math.max(2, Math.round(minutes / (c.settings.visitMinutes + 2)))
+        : 5,
+      first,
+    });
+    // The curated test flow opens on My plan, which says the stops were picked for you and leads to the map.
     if (CURATED_FLOW) {
-      setBusy(false);
-      setCurated(true);
+      router.push("/");
       return;
     }
     router.push(first ? `/map?to=${first}` : "/map");
   };
-
-  if (curated)
-    return (
-      <div
-        className="fixed inset-0 z-50 overflow-auto bg-fixed-ink text-white"
-        style={panelColours}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Your visit, curated"
-      >
-        <div
-          aria-hidden
-          className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-20 md:right-[-10%]"
-        />
-        <Curated onContinue={() => router.push("/")} />
-      </div>
-    );
 
   if (step !== "welcome" || busy)
     return (
@@ -140,6 +136,33 @@ export function Onboarding() {
               initial={s.prefs}
               title={persona?.q ?? "What do you want to see?"}
               onDone={(p) => void go(p, child ?? undefined)}
+              {...(CURATED_FLOW && {
+                cta: "Show my curated plan",
+                mixCta: "Show my curated plan",
+                before: (
+                  <div className="mb-8">
+                    <Label id="time-q" title="How long do you have?" hint="We’ll fit the plan to it." />
+                    <div role="radiogroup" aria-labelledby="time-q" className="grid grid-cols-4 gap-2">
+                      {TIMES.map((t) => (
+                        <button
+                          key={t.minutes}
+                          type="button"
+                          role="radio"
+                          aria-checked={minutes === t.minutes}
+                          onClick={() => setMinutes(t.minutes)}
+                          className={`min-h-12 rounded-card border px-1 font-condensed text-[17px] font-semibold whitespace-nowrap transition-[background-color,transform] duration-150 ease-out active:scale-[.97] ${
+                            minutes === t.minutes
+                              ? "border-fixed-ink bg-yellow text-fixed-ink"
+                              : "border-line bg-bg text-ink"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ),
+              })}
             />
             {persona?.group === "parent" && !child && (
               <button className={`${textBtn} mt-4`} onClick={() => setStep("child")}>
@@ -166,7 +189,7 @@ export function Onboarding() {
       />
       <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col gap-5 px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
         <div className="flex items-center gap-3">
-          {leave.canGoBack && (
+          {leave.canGoBack && !CURATED_FLOW && (
             <BackButton
               onClick={leave.back}
               className="size-10 !border-white/40 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink md:size-11"
@@ -208,11 +231,22 @@ export function Onboarding() {
           ))}
         </div>
         <div className="flex flex-wrap gap-x-5">
-          {!s.onboarded ? (
+          {CURATED_FLOW ? (
+            <button
+              className={`${textBtn} text-white`}
+              onClick={() => {
+                setPersona(null);
+                setStep("interests");
+              }}
+            >
+              Skip, go straight to what&apos;s on
+            </button>
+          ) : !s.onboarded ? (
             <button className={`${textBtn} text-white`} onClick={() => void go({})}>
               Skip, just show me the map
             </button>
-          ) : (
+          ) : null}
+          {!s.onboarded ? null : (
             <button className={`${textBtn} text-white`} onClick={() => router.push("/")}>
               Back to my plan
             </button>

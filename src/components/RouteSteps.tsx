@@ -108,7 +108,8 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
     onPointerMove: (e: React.PointerEvent<HTMLOListElement>) => {
       const d = drag.current;
       if (!d || !track.current) return;
-      if (Math.abs(e.clientX - d.x) > 3 && !track.current.hasPointerCapture(d.id)) track.current.setPointerCapture(d.id);
+      if (Math.abs(e.clientX - d.x) > 3 && !track.current.hasPointerCapture(d.id))
+        track.current.setPointerCapture(d.id);
       track.current.scrollLeft = d.left - (e.clientX - d.x);
     },
     onPointerUp: (e: React.PointerEvent<HTMLOListElement>) => {
