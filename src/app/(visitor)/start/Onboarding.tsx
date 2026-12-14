@@ -9,7 +9,7 @@ import { useActions, useVisitor } from "@/lib/visitor/hooks";
 import { PERSONAS, type PersonaId, type VisitorGroup } from "@/lib/visitor/personas";
 import { visitorStore } from "@/lib/visitor/state";
 import { BackButton, Frame, Label, Title, textBtn } from "@/components/OnboardingParts";
-import { useBack } from "@/lib/visitor/history";
+import { backOr, useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
 import { ScrapbookIntro } from "./ScrapbookIntro";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
@@ -61,7 +61,20 @@ export function Onboarding() {
   const step: Step =
     asked === "swipe" || asked === "pace" ? "interests" : STEPS.includes(asked as Step) ? (asked as Step) : "welcome";
   const setStep = (next: Step) => router.push(next === "welcome" ? "/start" : `/start?step=${next}`, { scroll: false });
-  const back = () => router.back();
+  // The step before this one, for when the browser won't go back (see backOr).
+  const before: Record<Step, string> = {
+    welcome: "/start",
+    who: "/start",
+    scrapbook: "/start?step=who",
+    child: "/start?step=who",
+    interests:
+      s.persona === "srishti-student"
+        ? "/start?step=scrapbook"
+        : s.persona === "srishti-parent"
+          ? "/start?step=child"
+          : "/start?step=who",
+  };
+  const back = () => backOr(router, before[step]);
   // The welcome's own back: to the screen before it in this tab, or to the plan if there is one.
   const leave = useBack(s.onboarded ? "/" : null);
   // The child's project a Srishti parent found, kept for the route once interests are picked.
