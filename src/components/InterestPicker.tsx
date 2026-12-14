@@ -61,14 +61,15 @@ export function InterestPicker({
     <div className="flex flex-col">
       {before}
       <Label title={title} hint={intro} />
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Journeys">
+      <ul className="grid auto-rows-fr grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Journeys">
         {c.clusters
           .filter((t) => members.has(t.id))
           .map((t) => {
             const on = picked.has(t.id);
             const names = members.get(t.id) ?? [];
             return (
-              <li key={t.id} className="min-w-0">
+              // An odd last card spans both columns, so the grid ends on an even edge.
+              <li key={t.id} className="min-w-0 sm:[&:last-child:nth-child(odd)]:col-span-2">
                 <button
                   type="button"
                   aria-pressed={on}
@@ -77,17 +78,14 @@ export function InterestPicker({
                   // Picked, the card fills with the cluster's colour: the same colour its projects carry on
                   // the project list and the map.
                   style={on ? { background: t.color, color: inkOn(t.color) } : undefined}
-                  className={`flex h-full min-h-11 w-full flex-col items-start rounded-card border px-3.5 py-2 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
+                  className={`grid h-full min-h-[64px] w-full grid-cols-[28px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-card border px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
                     on ? "border-fixed-ink" : "border-line bg-bg text-ink hover:border-ink"
                   }`}
                 >
-                  <span className="flex items-center gap-2">
-                    <ClusterIcon id={t.id} className={`size-7 ${on ? "ring-1 ring-current" : ""}`} />
-                    <span className="text-[16px] leading-tight font-semibold">{t.name}</span>
-                    <span className={`text-[12px] ${on ? "opacity-75" : "text-muted"}`}>{names.length}</span>
-                  </span>
-                  <span className={`line-clamp-1 pl-9 text-[12px] ${on ? "opacity-80" : "text-muted"}`}>
-                    {names.slice(0, 2).join(", ")}
+                  <ClusterIcon id={t.id} className={`row-span-2 size-7 ${on ? "ring-1 ring-current" : ""}`} />
+                  <span className="text-[16px] leading-tight font-semibold">{t.name}</span>
+                  <span className={`truncate text-[12px] ${on ? "opacity-80" : "text-muted"}`}>
+                    <span className="tabular-nums">{names.length}</span> · {names.slice(0, 2).join(", ")}
                     {names.length > 2 ? "…" : ""}
                   </span>
                 </button>

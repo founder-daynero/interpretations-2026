@@ -18,6 +18,7 @@ import { cutSegments } from "@/lib/streetview/segments";
 import { stepPointers } from "@/lib/streetview/pointers";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
 import { BRAND } from "@/lib/theme";
+import { EXHIBITION_BY_ID } from "@/lib/domain/exhibitions";
 import {
   buildStops,
   buildWalks,
@@ -47,6 +48,9 @@ export function MapView() {
 function MapInner() {
   const c = useCatalog();
   const s = useVisitor();
+  // The visitor's exhibition: its buildings get a soft halo in the show's colour.
+  const show = s.exhibition ? EXHIBITION_BY_ID.get(s.exhibition) : undefined;
+  const strand = useMemo(() => (show ? { buildings: show.buildings, color: show.bg } : undefined), [show]);
   const router = useRouter();
   const params = useSearchParams();
   const { plan, from } = usePlan();
@@ -332,6 +336,7 @@ function MapInner() {
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
               paused={!!street}
               activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
+              strand={strand}
             />
           </div>
         ) : mode === "loading" ? (

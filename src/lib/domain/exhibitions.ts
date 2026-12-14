@@ -14,6 +14,8 @@ export interface Exhibition {
   theme: string;
   /** Where on campus it is, one line per group of buildings, as the organisers gave it. */
   where: string[];
+  /** The buildings it uses, by map id (RAS is Rasa), lit softly on the map for its visitors. */
+  buildings: string[];
   /** Card colours from the show's palette page: background, the name, and the small lines. */
   bg: string;
   name_ink: string;
@@ -27,6 +29,7 @@ export const EXHIBITIONS: Exhibition[] = [
     cohort: "Year II & III",
     theme: "Out of one’s place",
     where: ["Rooh & Rta: ground floor", "Raqs & Rasa: ground, 1st, 4th & 5th floors"],
+    buildings: ["ROOH", "RTA", "RAQS", "RAS"],
     bg: "#E52E82",
     name_ink: "#FFFFFF",
     ink: "#0F1238",
@@ -37,6 +40,7 @@ export const EXHIBITIONS: Exhibition[] = [
     cohort: "FSP, BVOC, PGDP",
     theme: "Journeys across land and water",
     where: ["Rang & Rta: ground & 1st floors"],
+    buildings: ["RANG", "RTA"],
     bg: "#278D73",
     name_ink: "#E6C328",
     ink: "#FFFFFF",
@@ -47,6 +51,7 @@ export const EXHIBITIONS: Exhibition[] = [
     cohort: "PG, Masters Year 1",
     theme: "Liminality: the in-between",
     where: ["Rooh & Rta"],
+    buildings: ["ROOH", "RTA"],
     bg: "#4B1BD1",
     name_ink: "#FBED21",
     ink: "#FFFFFF",

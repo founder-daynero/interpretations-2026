@@ -73,7 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="Interpretations 2026, home"
         >
           <Logo className="w-[112px]" priority />
-          <span className="eyebrow hidden text-muted sm:inline">SMI Interim · 18–19 Dec</span>
+          <span className="eyebrow hidden text-muted sm:inline">SMI Projects Exhibition · 18–19 Dec</span>
         </Link>
         <nav
           aria-label="Sections"
