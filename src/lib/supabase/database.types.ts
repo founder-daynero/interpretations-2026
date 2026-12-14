@@ -2,7 +2,7 @@
  * Row shapes for the tables the app reads. Hand-written to match supabase/migrations; once the
  * Supabase project is linked these can be regenerated with `supabase gen types typescript`.
  */
-import type { RoomPin } from "@/lib/domain/types";
+import type { ProjectBrief, RoomPin } from "@/lib/domain/types";
 
 export interface ClusterRow {
   id: string;
@@ -48,6 +48,8 @@ export interface ProjectRow {
   room_pin: RoomPin | null;
   /** interim, intersections or interlude; added by the exhibitions migration. */
   exhibition?: string;
+  /** The class brief, added by the project_briefs migration. */
+  brief?: ProjectBrief | null;
   project_clusters?: { cluster_id: string }[];
 }
 export interface EventRow {

@@ -7,6 +7,7 @@
  *   is editable from the team admin once Supabase is connected; this file is only the starting point and
  *   the offline fallback used by previews and tests.
  */
+import { BRIEFS } from "./briefs.ts";
 import type { Building, CampusEvent, Catalog, Cluster, ClusterId, Gate, MediaZone, Project, Settings } from "./types";
 import { clusterColour } from "../theme.ts";
 
@@ -452,6 +453,7 @@ export const PROJECTS: Project[] = (() => {
       floor: placed?.floor ?? 0,
       roomConfirmed: !!placed,
       stepFree: !placed || placed.floor === 0 || !!BUILDINGS.find((b) => b.id === buildingId)?.hasLift,
+      brief: BRIEFS[n] ?? null,
     };
   });
 })();

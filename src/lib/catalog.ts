@@ -98,6 +98,7 @@ async function loadFromDb(): Promise<LoadedCatalog> {
       posterUrl: p.poster_url,
       roomPin: p.room_pin ?? null,
       exhibition: isExhibition(p.exhibition) ? p.exhibition : "interim",
+      brief: p.brief ?? null,
     })),
     events: (events.data as EventRow[]).map((e) => ({
       id: e.id,

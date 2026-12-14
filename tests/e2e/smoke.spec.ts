@@ -197,6 +197,30 @@ test("project list and detail pages", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Show on map" })).toBeVisible();
 });
 
+test("a project page carries its class brief, and the facilitator's name finds it", async ({ page }) => {
+  await page.goto("/projects/30");
+  // The wall title differs from the sign-up title, so the page says what to look for on the sign.
+  await expect(page.getByText("On the wall as")).toContainText("Residue");
+  const brief = page.getByRole("region", { name: "Class brief" });
+  await expect(brief.getByRole("heading", { name: "About the project" })).toBeVisible();
+  await expect(brief.getByRole("heading", { name: "Facilitated by" })).toBeVisible();
+  await expect(brief.getByText("Sruti Visweswaran", { exact: true })).toBeVisible();
+  await expect(brief.getByRole("list", { name: "Keywords" }).getByRole("listitem").first()).toBeVisible();
+  await brief.getByText("How it came together").click();
+  // Two facilitators on one project are both credited.
+  await page.goto("/projects/33");
+  await expect(page.getByRole("region", { name: "Class brief" })).toContainText("Savinaya M S");
+  await expect(page.getByRole("region", { name: "Class brief" })).toContainText("Veena Krishnakumar");
+  // A project with no brief yet just shows the way there.
+  await page.goto("/projects/11");
+  await expect(page.getByRole("link", { name: "Show on map" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Class brief" })).toHaveCount(0);
+  // Searching a facilitator's name finds their project.
+  await page.goto("/projects");
+  await page.getByRole("main").getByRole("searchbox").fill("Visweswaran");
+  await expect(page.getByTestId("project-grid").getByRole("listitem")).toHaveCount(1);
+});
+
 test("the postcard preview renders in demo mode", async ({ page, request }) => {
   const token = "0".repeat(24);
   await page.goto(`/postcard/${token}`);

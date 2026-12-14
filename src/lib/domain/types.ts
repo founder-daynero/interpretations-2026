@@ -81,6 +81,22 @@ export interface Project {
   roomPin?: RoomPin | null;
   /** Which of the three shows it is in; missing means Interim, like the first 35. */
   exhibition?: ExhibitionId | null;
+  /** The class brief its artists and facilitators wrote. Null until the content sheet has one. */
+  brief?: ProjectBrief | null;
+}
+
+/** A class brief from the content sheet, as the artists and facilitators wrote it. */
+export interface ProjectBrief {
+  facilitators: { name: string; practice: string; bio: string }[];
+  /** The title on the wall, which can differ from the sign-up title (Residue for Imagine, a Sound). */
+  exhibitTitle: string;
+  /** The poster abstract, about 150 words. Can be empty. */
+  abstract: string;
+  keywords: string[];
+  /** Practice, mediums and modes, about 50 words. */
+  medium: string;
+  /** How it came together, up to 200 words. */
+  reflection: string;
 }
 
 /** A room's door, pinned by standing at it in street view. */

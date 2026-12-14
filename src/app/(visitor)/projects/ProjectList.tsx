@@ -279,6 +279,9 @@ function filterProjects(projects: Project[], clusters: Cluster[], chosen: Set<Cl
         p.fullTitle,
         p.oneLiner,
         String(p.n),
+        // The wall title and the facilitators, so "Residue" or an artist's name finds the project too.
+        p.brief?.exhibitTitle ?? "",
+        ...(p.brief?.facilitators.map((f) => f.name) ?? []),
         ...p.clusters.flatMap((k) => [byId.get(k)?.name ?? "", byId.get(k)?.official ?? ""]),
       ]
         .join(" ")
