@@ -264,7 +264,7 @@ export function Onboarding() {
                   <button
                     key={e.id}
                     type="button"
-                    aria-label={`${e.name}: ${e.cohort}, ${e.theme}`}
+                    aria-label={`${e.name}: ${e.cohort}, ${e.theme}. ${e.where.join(". ")}`}
                     onClick={() => {
                       setExhibition(e.id);
                       setStep("who");
@@ -286,6 +286,11 @@ export function Onboarding() {
                     </span>
                     <span className="relative mt-3 font-condensed text-[17px] leading-tight font-semibold">
                       {e.theme}
+                    </span>
+                    <span className="relative mt-3 flex flex-col text-[13px] leading-snug opacity-90">
+                      {e.where.map((line) => (
+                        <span key={line}>{line}</span>
+                      ))}
                     </span>
                   </button>
                 );

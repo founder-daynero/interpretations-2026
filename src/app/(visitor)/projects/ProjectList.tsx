@@ -73,7 +73,7 @@ export function ProjectList() {
           />
         </label>
         <ul
-          aria-label="Filter by discipline"
+          aria-label="Filter by journey"
           className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap"
         >
           {c.clusters

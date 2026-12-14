@@ -568,7 +568,7 @@ function MapInner() {
               <i className="grid size-4 place-items-center rounded-full border border-fixed-ink bg-[#e52e82] text-[10px] font-bold text-white not-italic">
                 1
               </i>
-              Your stops, in their discipline&apos;s colour
+              Your stops, in their journey&apos;s colour
             </li>
             <li className="flex items-center gap-1.5">
               <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view

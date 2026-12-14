@@ -6,14 +6,14 @@ const opts = { clusters: CLUSTERS, seed: "visitor-1" };
 
 describe("pickJourney", () => {
   it("picks 7 distinct projects", () => {
-    const { ids } = pickJourney(PROJECTS, { sound: "love", research: "like" }, opts);
+    const { ids } = pickJourney(PROJECTS, { sound: "love", place: "like" }, opts);
     expect(ids).toHaveLength(7);
     expect(new Set(ids).size).toBe(7);
   });
 
   it("is deterministic for the same visitor", () => {
-    const a = pickJourney(PROJECTS, { writing: "like" }, opts);
-    const b = pickJourney(PROJECTS, { writing: "like" }, opts);
+    const a = pickJourney(PROJECTS, { memory: "like" }, opts);
+    const b = pickJourney(PROJECTS, { memory: "like" }, opts);
     expect(a.ids).toEqual(b.ids);
   });
 
@@ -25,7 +25,7 @@ describe("pickJourney", () => {
   });
 
   it("makes the last stop a discovery pick outside skipped and covered clusters", () => {
-    const prefs = { sound: "love", film: "skip" } as const;
+    const prefs = { sound: "love", image: "skip" } as const;
     const { ids, why } = pickJourney(PROJECTS, prefs, opts);
     const last = ids[ids.length - 1];
     if (why[last].kind === "discovery") {
@@ -37,7 +37,7 @@ describe("pickJourney", () => {
 
   it("never picks excluded projects", () => {
     const exclude = PROJECTS.slice(0, 30).map((p) => p.id);
-    const { ids } = pickJourney(PROJECTS, { research: "like" }, { ...opts, exclude });
+    const { ids } = pickJourney(PROJECTS, { place: "like" }, { ...opts, exclude });
     expect(ids).toHaveLength(5);
     expect(ids.every((id) => !exclude.includes(id))).toBe(true);
   });

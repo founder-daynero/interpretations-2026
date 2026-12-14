@@ -12,6 +12,8 @@ export interface Exhibition {
   cohort: string;
   /** The show's theme line from its poster. */
   theme: string;
+  /** Where on campus it is, one line per group of buildings, as the organisers gave it. */
+  where: string[];
   /** Card colours from the show's palette page: background, the name, and the small lines. */
   bg: string;
   name_ink: string;
@@ -24,6 +26,7 @@ export const EXHIBITIONS: Exhibition[] = [
     name: "Interim",
     cohort: "Year II & III",
     theme: "Out of one’s place",
+    where: ["Rooh & Rta: ground floor", "Raqs & Rasa: ground, 1st, 4th & 5th floors"],
     bg: "#E52E82",
     name_ink: "#FFFFFF",
     ink: "#0F1238",
@@ -33,6 +36,7 @@ export const EXHIBITIONS: Exhibition[] = [
     name: "Intersections",
     cohort: "FSP, BVOC, PGDP",
     theme: "Journeys across land and water",
+    where: ["Rang & Rta: ground & 1st floors"],
     bg: "#278D73",
     name_ink: "#E6C328",
     ink: "#FFFFFF",
@@ -42,6 +46,7 @@ export const EXHIBITIONS: Exhibition[] = [
     name: "Interlude",
     cohort: "PG, Masters Year 1",
     theme: "Liminality: the in-between",
+    where: ["Rooh & Rta"],
     bg: "#4B1BD1",
     name_ink: "#FBED21",
     ink: "#FFFFFF",

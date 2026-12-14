@@ -18,36 +18,30 @@ export const BRAND = {
   tint: "#fbed21",
 } as const;
 
-/** Colours from the sister-show palettes (Interim, Intersections) used for cluster tints. */
+/** Colours from the sister-show palettes (Interim, Intersections, Interlude) used for cluster tints. */
 export const ACCENTS = {
   pink: "#e52e82",
   teal: "#278d73",
   gold: "#e6c328",
   cyan: "#3bc0ce",
   navy: "#0f1238",
+  /** Interlude's purple, sampled from its poster (the guide gives no swatch). */
+  purple: "#4b1bd1",
 } as const;
 
 /**
- * One colour per discipline cluster, the same on the project tiles, the filters and the map pins. Only
- * brand colours: each hue from the Interpretations, Interim and Intersections guides is used solid
- * for one cluster and as a 45% tint (mixed with white) for a related one, plus black, grey and white.
- * Black and white swatches always get an outline so they show on both themes.
+ * One colour per journey, the same on the project tiles, the filters and the map pins. Only brand
+ * colours: one solid hue each from the Interpretations, Interim, Intersections and Interlude guides.
+ * Navy and the purple take white text; the rest take black (see inkOn).
  */
 export const CLUSTER_COLOURS = {
-  interaction: BRAND.yellow,
-  code: "#fdf79b",
+  climate: ACCENTS.teal,
+  perf: ACCENTS.pink,
+  memory: ACCENTS.gold,
   sound: ACCENTS.cyan,
-  perf: "#a7e3e9",
-  graphic: ACCENTS.pink,
-  print: "#f3a1c7",
-  fab: ACCENTS.teal,
-  material: "#9eccc0",
-  ai: ACCENTS.navy,
-  research: "#9394a5",
-  space: ACCENTS.gold,
-  archive: BRAND.white,
-  film: BRAND.black,
-  writing: "#8c8c8c",
+  image: BRAND.yellow,
+  place: ACCENTS.navy,
+  speculative: ACCENTS.purple,
 } as const;
 
 /** The brand colour for a cluster id; yellow for anything unknown. */

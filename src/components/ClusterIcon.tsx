@@ -1,37 +1,23 @@
 import type { ClusterId } from "@/lib/domain/types";
 import { clusterColour, inkOn } from "@/lib/theme";
 
-/** A line icon for each discipline, drawn on a 24 px grid, so a cluster reads at a glance as well as by colour. */
+/** A line icon for each journey, drawn on a 24 px grid, so a cluster reads at a glance as well as by colour. */
 const ICONS: Record<ClusterId, string> = {
-  // A finger tapping.
-  interaction:
-    "M9 11V5a1.5 1.5 0 0 1 3 0v6m0-2a1.5 1.5 0 0 1 3 0v2m0-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-2.6-3.6a1.5 1.5 0 0 1 2.3-1.9L9 14.5",
-  // A chip with pins.
-  code: "M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4",
-  // Two sparkles.
-  ai: "M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8zM18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z",
-  // A sound wave.
-  sound: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
-  // A cube.
-  fab: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5",
-  // A pencil.
-  print: "M4 20l4.5-1L19 8.5 15.5 5 5 15.5zM13.5 7l3.5 3.5",
-  // A play button in a frame.
-  film: "M4 5h16v14H4zM10 9l5 3-5 3z",
-  // A letter A.
-  graphic: "M5 20L12 4l7 16M8 14h8",
-  // A floor plan with a doorway.
-  space: "M4 4h16v16H4zM4 12h7M15 4v8M15 16v4",
-  // A woven swatch.
-  material: "M6 4h12v16H6zM6 8h12M6 12h12M6 16h12M10 4v16M14 4v16",
+  // A leaf.
+  climate: "M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l8-8",
   // A mask.
   perf: "M5 5h14v6a7 7 0 0 1-14 0zM9 9.5h.01M15 9.5h.01M9 13.5c1.6 1.4 4.4 1.4 6 0",
-  // A written page.
-  writing: "M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14h7M9 17h4",
-  // A magnifying glass.
-  research: "M11 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM15.5 15.5 20 20",
-  // An archive box.
-  archive: "M3 5h18v4H3zM5 9v11h14V9M10 13h4",
+  // A thumbprint: who you are, carried with you.
+  memory:
+    "M7 19c1-2 1.5-4.5 1.5-7a3.5 3.5 0 0 1 7 0c0 3-.5 5.5-1.5 8M11 20c.8-2.4 1.2-5 1.2-8M4.5 15c.3-1 .5-2 .5-3a7 7 0 0 1 14 0c0 2.5-.3 5-1 7",
+  // A sound wave.
+  sound: "M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4",
+  // A photo cut in two, shifted.
+  image: "M4 5h9v14H4zM11 7h9v14h-9M4 15l3-3 3 3M15 11h.01",
+  // A map pin over a street grid.
+  place: "M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  // A planet with a ring.
+  speculative: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM3 15c1.5 2 6.5 1.5 11-1s7.5-6 6-8c-.8-1-2.5-1.3-4.6-.9",
 };
 
 /** The icon on its own, in the current text colour. */

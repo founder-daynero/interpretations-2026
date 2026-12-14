@@ -17,7 +17,7 @@ test("a gate link reaches the map in four taps and builds a five-stop journey", 
   // Tap 1: which exhibition. Tap 2: who. Tap 3: one or more disciplines. Tap 4: show the route.
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
-  await pickInterests(page, "What would you like to see?", ["Sound design", "Creative technology"]);
+  await pickInterests(page, "What would you like to see?", ["Sound & Machine", "Climate & Ecology"]);
 
   await expect(page).toHaveURL(/\/map$/);
   // The scanned gate is where the route starts, so the map doesn't ask.
@@ -68,7 +68,7 @@ test("the picker says how many projects the chosen disciplines cover", async ({ 
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await expect(page.getByText("Nothing picked? You’ll get a mix across every field.")).toBeVisible();
-  await page.getByRole("button", { name: /^AI and machine learning/ }).click();
+  await page.getByRole("button", { name: /^Speculative Worlds/ }).click();
   await expect(page.getByText(/^\d+ of 35 projects match$/)).toBeVisible();
   await expect(page.getByTestId("show-route")).toHaveText("Show my route");
 });
@@ -77,7 +77,7 @@ test("a guest goes through disciplines to the map", async ({ page }) => {
   await page.goto("/g/rooh");
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
-  await pickInterests(page, "What would you like to see?", ["Interaction design", "Film, video and animation"]);
+  await pickInterests(page, "What would you like to see?", ["Performance & Participation", "Manipulated Image Art"]);
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "My plan" }).click();
   await expect(page.getByTestId("next-stop")).toBeVisible();
@@ -94,9 +94,9 @@ test("a Srishti parent finds their child's project and is taken to it on the map
   await expect(page.getByRole("heading", { name: /Aadhithan Karthik/ })).toBeVisible();
   await page.getByRole("button", { name: "Add to my route and continue" }).click();
 
-  // Then disciplines, like everyone else, with the child's project kept as the first stop.
+  // Then journeys, like everyone else, with the child's project kept as the first stop.
   await expect(page.getByText(/is your first stop/)).toBeVisible();
-  await pickInterests(page, "What draws you in?", ["Writing and journalism"]);
+  await pickInterests(page, "What draws you in?", ["Speculative Worlds"]);
   await expect(page).toHaveURL(/\/map\?to=p32$/);
   await page.getByRole("link", { name: "My plan", exact: true }).click();
   await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(5);
@@ -145,9 +145,9 @@ test("disciplines can be picked with the keyboard", async ({ page }) => {
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
-  await page.getByRole("button", { name: /^Sound design/ }).focus();
+  await page.getByRole("button", { name: /^Sound & Machine/ }).focus();
   await page.keyboard.press("Space");
-  await expect(page.getByRole("button", { name: /^Sound design/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^Sound & Machine/ })).toHaveAttribute("aria-pressed", "true");
   await page.getByTestId("show-route").focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/map$/);
@@ -180,7 +180,7 @@ test("project list and detail pages", async ({ page }) => {
   const grid = page.getByTestId("project-grid");
   await expect(grid.getByRole("listitem")).toHaveCount(35);
   // Discipline chips narrow the grid; the search box also matches the words people search for.
-  await main.getByRole("button", { name: /^Sound design/ }).click();
+  await main.getByRole("button", { name: /^Sound & Machine/ }).click();
   await expect(main.getByText(/^\d+ of 35 projects$/)).toBeVisible();
   const narrowed = await grid.getByRole("listitem").count();
   expect(narrowed).toBeLessThan(35);
@@ -292,9 +292,9 @@ test("sign-in is in the header on every screen", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
-test("every discipline shows on the picker with its icon", async ({ page }) => {
+test("all seven journeys show on the picker with their icons", async ({ page }) => {
   await page.goto("/start?step=interests");
-  await expect(page.getByRole("list", { name: "Disciplines" }).getByRole("listitem")).toHaveCount(14);
+  await expect(page.getByRole("list", { name: "Journeys" }).getByRole("listitem")).toHaveCount(7);
 });
 
 test("with badges off, My plan still links to sign-in and the after-show postcard", async ({ page }) => {

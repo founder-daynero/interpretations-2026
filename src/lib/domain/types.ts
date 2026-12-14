@@ -7,32 +7,16 @@
 import type { ExhibitionId } from "./exhibitions";
 
 /**
- * Disciplines, in the words a recruiter or studio lead would search for. Each project carries two to
- * four. They replaced the sign-up book's thematic clusters ("Nature and climate" and so on), which told
- * an outside visitor nothing about the skills on show. The type keeps the name "cluster" so routing,
- * fairness and the admin keep working unchanged.
+ * Interim's seven journeys ("Choose your journey"): the organisers' edit of the sign-up book's original
+ * clusters. Each project carries one to three. They replaced the 14 disciplines on 14 December 2026; the
+ * colour coding, icons and map work the same way on the new set.
  */
-export const CLUSTER_IDS = [
-  "interaction",
-  "code",
-  "ai",
-  "sound",
-  "fab",
-  "print",
-  "film",
-  "graphic",
-  "space",
-  "material",
-  "perf",
-  "writing",
-  "research",
-  "archive",
-] as const;
+export const CLUSTER_IDS = ["climate", "perf", "memory", "sound", "image", "place", "speculative"] as const;
 export type ClusterId = (typeof CLUSTER_IDS)[number];
 
 export interface Cluster {
   id: ClusterId;
-  /** The discipline as shown on the interest picker and filters. */
+  /** The journey as shown on the interest picker and filters. */
   name: string;
   /** Other words people search for, such as "HCI, UX, tangible interfaces". Matched by the map's find box. */
   official: string;

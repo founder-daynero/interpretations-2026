@@ -6,8 +6,8 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { ClusterIcon } from "./ClusterIcon";
 
 /**
- * The disciplines on show, as chips a visitor can scan in a few seconds: the discipline, how many
- * projects carry it, and two of their names, so "Creative technology" means something concrete before
+ * The journeys on show, as chips a visitor can scan in a few seconds: the journey, how many
+ * projects carry it, and two of their names, so "Critical Place-making" means something concrete before
  * it is tapped. A live line under the chips says how many projects the picks cover. Picking nothing is
  * allowed: the route is then a mix.
  */
@@ -61,7 +61,7 @@ export function InterestPicker({
     <div className="flex flex-col">
       {before}
       <Label title={title} hint={intro} />
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Disciplines">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Journeys">
         {c.clusters
           .filter((t) => members.has(t.id))
           .map((t) => {
