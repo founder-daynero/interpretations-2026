@@ -187,7 +187,7 @@ export function Onboarding() {
     );
 
   const skipLinks = (
-    <div className="flex flex-wrap gap-x-5">
+    <div className="flex flex-wrap justify-center gap-x-5">
       {CURATED_FLOW ? (
         <button
           className={`${textBtn} text-white`}
@@ -224,19 +224,19 @@ export function Onboarding() {
         aria-hidden
         className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]"
       />
-      <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col gap-5 px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
-        <div className="flex items-center gap-3">
+      <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-5 text-center px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
+        <div className="relative flex w-full items-center justify-center gap-3">
           {step === "who" ? (
             <BackButton
               onClick={back}
-              className="size-10 !border-white/40 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink md:size-11"
+              className="absolute left-0 size-10 !border-white/40 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink md:size-11"
             />
           ) : (
             leave.canGoBack &&
             !CURATED_FLOW && (
               <BackButton
                 onClick={leave.back}
-                className="size-10 !border-white/40 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink md:size-11"
+                className="absolute left-0 size-10 !border-white/40 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink md:size-11"
               />
             )
           )}
@@ -244,7 +244,7 @@ export function Onboarding() {
         </div>
         <Logo tone="dark" className="mt-2 w-[min(360px,74vw)]" priority />
         {/* Two lines on a phone, so the time never wraps onto a line of its own after a stray dot. */}
-        <p className="eyebrow flex flex-col text-yellow sm:flex-row sm:gap-[0.6em]">
+        <p className="eyebrow flex flex-col items-center text-yellow sm:flex-row sm:gap-[0.6em]">
           <span>SMI Projects Exhibition</span>
           <span>
             <span className="hidden sm:inline">· </span>18–19 December · 10 AM – 4 PM
@@ -258,7 +258,7 @@ export function Onboarding() {
             <p className="max-w-[44ch] text-[18px]">
               Three shows share the campus this year. Pick the one you came for and we&apos;ll map a route through it.
             </p>
-            <div className="grid gap-3 lg:grid-cols-3" role="group" aria-label="I’m here for">
+            <div className="grid w-full gap-3 lg:grid-cols-3" role="group" aria-label="I’m here for">
               {EXHIBITIONS.map((e) => {
                 return (
                   <button
@@ -297,7 +297,7 @@ export function Onboarding() {
           <>
             {show && (
               <p
-                className="self-start rotate-[-1deg] px-3 pt-1.5 pb-1 font-display text-[clamp(28px,4vw,40px)] leading-none"
+                className="self-center rotate-[-1deg] px-3 pt-1.5 pb-1 font-display text-[clamp(28px,4vw,40px)] leading-none"
                 style={{ background: show.bg, color: show.name_ink }}
               >
                 {show.name}
@@ -310,7 +310,7 @@ export function Onboarding() {
               Tell us who you are and what you want to see, and we&apos;ll map a route
               {show ? ` through ${show.name}` : ""}.
             </p>
-            <div className="grid max-w-[520px] grid-cols-2 gap-2" role="group" aria-label="I’m visiting as a">
+            <div className="grid w-full max-w-[520px] grid-cols-2 gap-2" role="group" aria-label="I’m visiting as a">
               {GROUPS.map((g) => (
                 <button
                   key={g.id}
