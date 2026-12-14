@@ -19,6 +19,9 @@ export interface PathNode extends Point {
 const OUTSIDE = "COURTYARD";
 /** Half a corridor, in plan units (1 unit = 2 m): how far a recording may stray from a straightened line. */
 const CORRIDOR = 1.1;
+/** A courtyard walk this many times longer than the straight line it could be, and this much longer (plan units), is a loop. */
+const LOOP_RATIO = 2.2;
+const LOOP_EXTRA = 12;
 /** How far inside its walls a building counts as solid: lines may brush a facade and its doors. */
 const WALL = 0.6;
 
@@ -90,6 +93,47 @@ function distToSegment(p: Point, a: Point, c: Point): number {
   const len = dx * dx + dz * dz;
   const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / len)) : 0;
   return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
+}
+
+/**
+ * Drop the out-and-back loops from the joined route. The footage was filmed in long walks and pinned onto the
+ * plan by eye, so a route can ride one well out into the lawn, or round to a building's far side, only to turn
+ * and come back to a door or a room beside where it was: a hook that leads nowhere. Wherever a straight line
+ * joins two points far more directly than the route does, the line wins, if it stays on one floor, passes no
+ * other building, and skips no whole place (so every step keeps its stretch of line). Gentle walks round the
+ * lawn are not that much longer than their chord, so they stay.
+ */
+function withoutLoops(pts: PathNode[], buildings: Building[]): PathNode[] {
+  if (pts.length < 3) return pts;
+  const cum = [0];
+  for (let k = 1; k < pts.length; k++)
+    cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z));
+  const ok = (i: number, j: number) => {
+    const a = pts[i];
+    const c = pts[j];
+    const chord = Math.hypot(c.x - a.x, c.z - a.z);
+    const walked = cum[j] - cum[i];
+    if (walked <= chord * LOOP_RATIO || walked - chord <= LOOP_EXTRA) return false;
+    for (let k = i + 1; k < j; k++) {
+      if (pts[k].floor !== a.floor || (pts[k].place !== a.place && pts[k].place !== c.place)) return false;
+    }
+    if (c.floor !== a.floor) return false;
+    return !buildings.some((b) => b.id !== a.place && b.id !== c.place && crossesBuilding(a, c, b));
+  };
+  const out: PathNode[] = [];
+  let i = 0;
+  while (i < pts.length - 1) {
+    out.push(pts[i]);
+    let jump = i + 1;
+    for (let j = pts.length - 1; j > i + 1; j--)
+      if (ok(i, j)) {
+        jump = j;
+        break;
+      }
+    i = jump;
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
 }
 
 /** Pull one stretch (one place, one floor) tight: keep only the points a straight line can't skip. */
@@ -173,5 +217,6 @@ export function cleanPath(nodes: PathNode[], buildings: Building[], curve = true
       const prev = pts[pts.length - 1];
       if (!prev || Math.hypot(prev.x - p.x, prev.z - p.z) > 0.05) pts.push(p);
     }
-  return curve ? natural(pts, buildings) : pts.map(({ x, z }) => ({ x, z }));
+  const direct = withoutLoops(pts, buildings);
+  return curve ? natural(direct, buildings) : direct.map(({ x, z }) => ({ x, z }));
 }

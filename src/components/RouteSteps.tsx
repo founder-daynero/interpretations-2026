@@ -168,37 +168,40 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
             aria-current={i === index ? "step" : undefined}
             className={`flex w-[92%] flex-none snap-start flex-col rounded-card border bg-bg p-2.5 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
           >
-            <span className="flex items-start gap-2.5">
-              <Badge on={i === index}>{s.badge}</Badge>
-              <span className="min-w-0 flex-1">
-                <span className="eyebrow block text-[10px] text-muted">
-                  Step {i + 1} of {steps.length}
+            {/* Wide cards keep the buttons on the title's row; narrow ones wrap them underneath. */}
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+              <span className="flex min-w-0 flex-1 basis-44 items-start gap-2.5">
+                <Badge on={i === index}>{s.badge}</Badge>
+                <span className="min-w-0 flex-1">
+                  <span className="eyebrow block text-[10px] text-muted">
+                    Step {i + 1} of {steps.length}
+                  </span>
+                  <b className="block truncate font-condensed text-[17px] leading-tight font-bold">{s.title}</b>
+                  <span className="line-clamp-2 block text-[13px] leading-snug text-muted">{s.detail}</span>
                 </span>
-                <b className="block truncate font-condensed text-[17px] leading-tight font-bold">{s.title}</b>
-                <span className="line-clamp-2 block text-[13px] leading-snug text-muted">{s.detail}</span>
               </span>
+              {i === index && (onStreetView || (last && onArrive)) && (
+                <span className="ml-auto flex gap-1.5">
+                  {onStreetView && (
+                    <button
+                      className="min-h-9 rounded-control bg-[#3bc0ce] px-3 text-[13px] font-semibold text-fixed-ink"
+                      onClick={onStreetView}
+                    >
+                      See this step
+                    </button>
+                  )}
+                  {last && onArrive && (
+                    <button
+                      className="min-h-9 rounded-control bg-fixed-ink px-3 text-[13px] font-semibold text-yellow"
+                      onClick={onArrive}
+                      data-testid="step-arrive"
+                    >
+                      I&apos;m here
+                    </button>
+                  )}
+                </span>
+              )}
             </span>
-            {i === index && (onStreetView || (last && onArrive)) && (
-              <span className="mt-2 flex justify-end gap-1.5">
-                {onStreetView && (
-                  <button
-                    className="min-h-9 rounded-control bg-[#3bc0ce] px-3 text-[13px] font-semibold text-fixed-ink"
-                    onClick={onStreetView}
-                  >
-                    See this step
-                  </button>
-                )}
-                {last && onArrive && (
-                  <button
-                    className="min-h-9 rounded-control bg-fixed-ink px-3 text-[13px] font-semibold text-yellow"
-                    onClick={onArrive}
-                    data-testid="step-arrive"
-                  >
-                    I&apos;m here
-                  </button>
-                )}
-              </span>
-            )}
           </li>
         ))}
       </ol>

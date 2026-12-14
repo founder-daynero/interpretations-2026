@@ -14,6 +14,7 @@ import { legText } from "@/lib/streetview/steps";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { cleanPath } from "@/lib/streetview/clean-path";
+import { cutSegments } from "@/lib/streetview/segments";
 import { stepPointers } from "@/lib/streetview/pointers";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
 import { BRAND } from "@/lib/theme";
@@ -172,23 +173,7 @@ function MapInner() {
     });
     // The route cut into one stretch per step, so the step being read can be drawn on its own. Each step
     // ends at the point of the drawn line nearest where its leg ends, searching forwards only.
-    const segments: { x: number; z: number }[][] = [];
-    let at = 0;
-    for (const l of legs) {
-      let j = at;
-      let best = Infinity;
-      for (let k = at; k < path.length; k++) {
-        const d = Math.hypot(path[k].x - l.end.x, path[k].z - l.end.z);
-        if (d < best) {
-          best = d;
-          j = k;
-        }
-        if (d < 0.6) break;
-      }
-      segments.push(path.slice(at, j + 1));
-      at = j;
-    }
-    segments.push(path.slice(at));
+    const segments = cutSegments(path, legs, c.buildings);
     return {
       legs,
       path,
@@ -320,9 +305,7 @@ function MapInner() {
   // Each leg takes the colour of the cluster it walks you to, the same colour as that stop's pin and tile.
   const stopColours = stops.map((st) => st.color);
   const guideColour = (guide && stops.find((st) => st.kind === "project" && st.id === guide.id)?.color) ?? BRAND.yellow;
-  const shownColours = directions
-    ? [guideColour, ...(guidingNext ? stopColours.slice(1) : stopColours)]
-    : stopColours;
+  const shownColours = directions ? [guideColour, ...(guidingNext ? stopColours.slice(1) : stopColours)] : stopColours;
 
   return (
     <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col">
@@ -504,7 +487,13 @@ function MapInner() {
                     const zs = ps.map((p) => p.z);
                     const x = Math.min(...xs) - 6;
                     const z = Math.min(...zs) - 6;
-                    setBox2d({ x, z, w: Math.max(...xs) + 6 - x, h: (Math.max(...zs) + 6 - z) * 1.25, key: Date.now() });
+                    setBox2d({
+                      x,
+                      z,
+                      w: Math.max(...xs) + 6 - x,
+                      h: (Math.max(...zs) + 6 - z) * 1.25,
+                      key: Date.now(),
+                    });
                   }
                 }}
                 className={`size-10 transition-colors duration-150 ${view === v ? "bg-fixed-ink text-yellow" : "text-ink"}`}
