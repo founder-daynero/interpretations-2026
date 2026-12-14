@@ -3,7 +3,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { Footer, Label, inkOn, primaryBtn } from "@/components/OnboardingParts";
 import type { ClusterId, Preferences } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { Swatch } from "./ui";
+import { ClusterIcon } from "./ClusterIcon";
 
 /**
  * The disciplines on show, as chips a visitor can scan in a few seconds: the discipline, how many
@@ -82,11 +82,11 @@ export function InterestPicker({
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <Swatch color={t.color} className={`size-3 ${on ? "ring-1 ring-current" : ""}`} />
+                    <ClusterIcon id={t.id} className={`size-7 ${on ? "ring-1 ring-current" : ""}`} />
                     <span className="text-[16px] leading-tight font-semibold">{t.name}</span>
                     <span className={`text-[12px] ${on ? "opacity-75" : "text-muted"}`}>{names.length}</span>
                   </span>
-                  <span className={`line-clamp-1 pl-5 text-[12px] ${on ? "opacity-80" : "text-muted"}`}>
+                  <span className={`line-clamp-1 pl-9 text-[12px] ${on ? "opacity-80" : "text-muted"}`}>
                     {names.slice(0, 2).join(", ")}
                     {names.length > 2 ? "…" : ""}
                   </span>

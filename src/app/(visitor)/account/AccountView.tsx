@@ -21,7 +21,7 @@ export function AccountView() {
   const s = useVisitor();
   const badges = useBadgesOn();
   // With badges off this page is only about keeping your plan and getting the postcard.
-  const heading = badges ? "Save your badges" : "Your journey postcard";
+  const heading = badges ? "Save your scrapbook" : "Sign in";
   const params = useSearchParams();
   const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState("");
@@ -75,7 +75,7 @@ export function AccountView() {
           <p className="mt-2">
             {badges
               ? `You have ${s.collected.length} badge${s.collected.length === 1 ? "" : "s"}, saved on this phone without an account. Sign in to keep them if you switch phones or clear your browser.`
-              : "Leave your email and we send a postcard of your journey once, after the show. Sign in too if you want your plan on another phone."}{" "}
+              : "Sign in with Google or an email link to keep your plan on any phone, and get a postcard of your journey after the show."}{" "}
             We only store your email or sign-in id, nothing else.
           </p>
           <Card className="mt-5 grid gap-4">

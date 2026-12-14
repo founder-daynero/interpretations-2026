@@ -52,3 +52,15 @@ export function mascotSvg(p: Project, clusters: Cluster[], size = 120): string {
         : `<path d="M${cx} ${top + 4} q-14 -22 6 -24 q4 14 -6 24Z" fill="${c2}" stroke="#121218" stroke-width="2"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="${size}" height="${size}" aria-hidden="true"><ellipse cx="60" cy="106" rx="30" ry="5" fill="#121218" opacity=".15"/>${f}<rect x="${cx - 16}" y="95" width="10" height="10" rx="4" fill="#121218"/><rect x="${cx + 6}" y="95" width="10" height="10" rx="4" fill="#121218"/><path d="${d}Z" fill="${c}" stroke="#121218" stroke-width="2.5"/><ellipse cx="${cx - 14}" cy="${cy - 20}" rx="9" ry="5" fill="#fff" opacity=".45"/>${eyes}<path d="M${cx - 7} ${cy + 10} q7 7 14 0" stroke="#121218" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="${cx - 20}" cy="${cy + 6}" r="4" fill="${c2}" opacity=".8"/><circle cx="${cx + 20}" cy="${cy + 6}" r="4" fill="${c2}" opacity=".8"/></svg>`;
 }
+
+/**
+ * Projects with a finished mascot from the branding class, served from public/mascots/<n>.webp. The rest
+ * keep the generated placeholder until theirs arrives; projects.mascot_url in the admin overrides both.
+ */
+const DRAWN = new Set([
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 27, 29, 30, 31, 32, 33, 35,
+]);
+
+export function mascotSrc(project: Project): string | null {
+  return project.mascotUrl ?? (DRAWN.has(project.n) ? `/mascots/${project.n}.webp` : null);
+}

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { floorName } from "@/lib/domain/campus";
 import { ButtonLink, Swatch } from "@/components/ui";
+import { ClusterIcon } from "@/components/ClusterIcon";
 import { BRAND, clusterColour, inkOn } from "@/lib/theme";
 import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
@@ -73,6 +74,8 @@ function JourneyPanel() {
   return (
     <section aria-label="My plan" className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 bg-bg p-3 md:p-4">
       {CURATED_FLOW && visitedPicks === 0 && next && <CuratedBanner />}
+      {/* A live event you added comes first: pinned above the stops until it starts, whatever is next. */}
+      <LiveFirst />
       {/* Where you're heading now stays pinned on top; the journey scrolls in its own box below it. */}
       <div className="flex-none">{next ? <StopCarousel stops={plan.stops} /> : <DoneCard />}</div>
 
@@ -158,6 +161,46 @@ function JourneyPanel() {
         </ButtonLink>
       </div>
     </section>
+  );
+}
+
+/**
+ * The next live event in the plan, pinned on top of My plan when it isn't already the stop you're heading
+ * to, so an event you chose is never buried under the projects fitted in before it. The route already
+ * keeps events fixed in time and drops projects, never events, when the day runs short.
+ */
+function LiveFirst() {
+  const c = useCatalog();
+  const { plan } = usePlan();
+  const i = plan.stops.findIndex((st) => st.kind === "event");
+  if (i <= 0) return null;
+  const st = plan.stops[i];
+  if (st.kind !== "event") return null;
+  const e = st.event;
+  return (
+    <div
+      className="flex flex-none items-center gap-3 rounded-card border border-fixed-ink bg-fixed-ink py-2 pr-2 pl-3 text-white"
+      data-testid="live-first"
+    >
+      <span className="grid size-10 flex-none place-items-center rounded-full bg-yellow font-display text-[15px] leading-none text-fixed-ink">
+        {formatHHMM(st.arrive)}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="eyebrow block text-[10px] text-yellow">
+          Your live event · {i} stop{i === 1 ? "" : "s"} before it
+        </span>
+        <b className="block truncate text-[15px] leading-snug">{e.title}</b>
+        <span className="block truncate text-[12px] opacity-80">
+          {c.buildingName(e.buildingId)}, {e.room}
+        </span>
+      </span>
+      <Link
+        href={`/map?b=${e.buildingId}`}
+        className="flex min-h-10 flex-none items-center rounded-control bg-yellow px-3 text-[13px] font-semibold text-fixed-ink no-underline"
+      >
+        Map
+      </Link>
+    </div>
   );
 }
 
@@ -353,7 +396,7 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
           <h3 className="mt-1 line-clamp-2 font-display text-[26px] leading-[26px] text-balance">{title}</h3>
           {cluster && (
             <p className="mt-1.5 flex items-center gap-1.5 text-[13px] leading-4 font-semibold">
-              <Swatch color={cluster.color} />
+              <ClusterIcon id={cluster.id} className="size-5" />
               {cluster.name}
             </p>
           )}
@@ -392,7 +435,11 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
         )}
       </div>
       <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
-        <ButtonLink variant="dark" className="px-2" href={project ? `/map?to=${project.id}` : "/map"}>
+        <ButtonLink
+          variant="dark"
+          className="px-2"
+          href={project ? `/map?to=${project.id}` : buildingId ? `/map?b=${buildingId}` : "/map"}
+        >
           Show on map
         </ButtonLink>
         {project ? (

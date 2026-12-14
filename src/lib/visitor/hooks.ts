@@ -8,6 +8,7 @@ import type { CampusEvent, Preferences } from "@/lib/domain/types";
 import { useCatalog, type ClientCatalog } from "./catalog-context";
 import { eventStartMinutes, eventsOnDay, planDay, useShowClock } from "./clock";
 import { visitorStore, type VisitorState } from "./state";
+import { PERSONAS } from "./personas";
 import { track } from "@/lib/analytics";
 import { fetchExposure, logGateScan, saveJourney, setAttendance } from "./sync";
 
@@ -79,12 +80,12 @@ export function usePlan(): { plan: Plan; now: number; live: boolean; from: Here 
 }
 
 /**
- * Badges are switched off for this exhibition: the guide is for finding work, not collecting. The
- * collecting code stays (an old badge link still records a tap) so it can come back without a rebuild.
+ * The digital scrapbook (mascot badges) is for students: on when a student says yes on the scrapbook
+ * page of the welcome, or for anyone who taps a mascot anyway. Everyone else gets the plain guide.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function badgesOn(_s: VisitorState): boolean {
-  return false;
+export function badgesOn(s: VisitorState): boolean {
+  if (s.badges !== null) return s.badges;
+  return (s.persona !== null && PERSONAS[s.persona]?.group === "student") || s.collected.length > 0;
 }
 export function useBadgesOn(): boolean {
   return badgesOn(useVisitor());
