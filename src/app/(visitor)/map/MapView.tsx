@@ -13,7 +13,11 @@ import { RouteSteps, type StepView } from "@/components/RouteSteps";
 import { legText } from "@/lib/streetview/steps";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, usePlan, useVisitor } from "@/lib/visitor/hooks";
+import { cleanPath } from "@/lib/streetview/clean-path";
+import { cutSegments } from "@/lib/streetview/segments";
+import { stepPointers } from "@/lib/streetview/pointers";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
+import { BRAND } from "@/lib/theme";
 import {
   buildStops,
   buildWalks,
@@ -22,7 +26,6 @@ import {
   nearestStop,
   OUTDOORS,
   routeGraph,
-  routePath,
   routeSteps,
   routeTo,
   type Stop,
@@ -47,22 +50,26 @@ function MapInner() {
   const router = useRouter();
   const params = useSearchParams();
   const { plan, from } = usePlan();
-  const { setHere } = useActions();
+  const { setHere, setGate, markCollected } = useActions();
+  // The "You are here" pill doubles as the way to change it (TRIZ 6), and opens by itself to ask when
+  // the site is only guessing where you are (TRIZ 22).
+  const [askHere, setAskHere] = useState(() => params.get("here") === "1");
   const { stops, legs } = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
   const hasWebgl = useWebgl();
-  const [modeChoice, setMode] = useState<"3d" | "2d" | null>(null);
-  // The flat plan shows at once; the 3D campus loads behind it and takes over when it is ready.
+  // The 3D campus first; the 2D plan beside it for a quick read of the whole route and its floors (and on
+  // its own for phones that can't draw 3D at all).
+  const [view, setView] = useState<"3d" | "2d">("3d");
   const ready3d = usePreload3D(hasWebgl === true);
-  const mode = modeChoice ?? (hasWebgl === null ? null : hasWebgl && ready3d ? "3d" : "2d");
-  // Your route only by default: the other projects are one tap away.
-  const [showAll, setShowAll] = useState(false);
+  const mode = hasWebgl === null ? null : !hasWebgl || view === "2d" ? "2d" : ready3d ? "3d" : "loading";
+  const [box2d, setBox2d] = useState<{ x: number; z: number; w: number; h: number; key: number } | null>(null);
   const walks = useMemo(
     () => buildWalks(c.buildings, c.settings.metresPerUnit),
     [c.buildings, c.settings.metresPerUnit],
   );
   const walkStops = useMemo(() => buildStops(walks), [walks]);
   // Whole buildings first; pick a floor to cut them open.
-  const [floor, setFloor] = useState<number | null>(null);
+  // undefined until the visitor picks: then the route's first step decides (see below).
+  const [floorChoice, setFloor] = useState<number | null | undefined>(undefined);
   // Street view: where you stand, and the project it guides you to.
   const [street, setStreet] = useState<Stop | null>(null);
   const [guideTo, setGuideTo] = useState<string | null | undefined>(undefined);
@@ -70,7 +77,7 @@ function MapInner() {
   // ?to=p12 focuses a project, e.g. from "Walk me there".
   const to = params.get("to");
   const target = to ? c.byId.get(to) : undefined;
-  // ?b=<building> opens a building, e.g. "Take me there" on a live event.
+  // ?b=<building> opens a building, e.g. "Show on map" on a live event.
   const b = params.get("b");
   const initial = useMemo(() => {
     if (target) {
@@ -87,7 +94,8 @@ function MapInner() {
   const focus = focusChoice ?? initial.focus;
   const building = buildingChoice === undefined ? initial.building : buildingChoice;
 
-  const flyTo = (x: number, z: number, distance = 22) => setFocus({ x, z, distance, key: Date.now() });
+  const flyTo = (x: number, z: number, distance = 22, minTilt?: number, raise?: number) =>
+    setFocus({ x, z, distance, key: Date.now(), minTilt, raise });
 
   const selected = building ? c.buildings.find((b) => b.id === building) : undefined;
   const inside = selected ? c.projects.filter((p) => p.buildingId === selected.id) : [];
@@ -110,11 +118,15 @@ function MapInner() {
   };
 
   // Step-by-step directions to the project being guided to, over the real walks and stairs.
-  const graph = useMemo(() => routeGraph(walkStops), [walkStops]);
+  const graph = useMemo(() => routeGraph(walkStops, c.buildings), [walkStops, c.buildings]);
   const directions = useMemo(() => {
     if (!guide) return null;
+    // A gate is a reception inside a building (ROOH's front desk), so start from the footage nearest to it
+    // in any building; elsewhere outdoors means the courtyard. Matching the start to the "You are here"
+    // pin keeps step 1 and the yellow line beginning where the visitor actually stands.
     const startStop =
-      nearestStop(walkStops, from, from.buildingId ?? OUTDOORS, from.floor) ?? nearestStop(walkStops, from);
+      nearestStop(walkStops, from, from.buildingId ?? (from.source === "gate" ? undefined : OUTDOORS), from.floor) ??
+      nearestStop(walkStops, from);
     const tp = projectPosition(guide, c);
     const pin = currentPin(guide);
     const goal = goalStop(walkStops, tp, guide.buildingId, guide.floor, pin);
@@ -122,7 +134,24 @@ function MapInner() {
     const route = routeTo(graph, walkStops, goal);
     const legs = routeSteps(route, startStop);
     // The walk itself, from where you are to the room, ending at the project's pin.
-    const path = [...routePath(route, startStop), { x: tp.x, z: tp.z }];
+
+    // The street-view spots the walk passes, shown as dots to tap for a look around.
+    const onRoute: Stop[] = [startStop];
+    for (let s: Stop = startStop, i = 0; i < 400; i++) {
+      const hop = route.next.get(s.id);
+      if (!hop) break;
+      onRoute.push(hop.to);
+      s = hop.to;
+    }
+    // Drawn as the direct way there: each stretch pulled straight, not the zigzag of the filmed walk.
+    const path = cleanPath(
+      [
+        { x: from.x, z: from.z, place: startStop.walk.buildingId, floor: startStop.floor },
+        ...onRoute.map((st) => ({ x: st.x, z: st.z, place: st.walk.buildingId, floor: st.floor })),
+        { x: tp.x, z: tp.z, place: goal.walk.buildingId, floor: goal.floor },
+      ],
+      c.buildings,
+    );
     const metres = c.settings.metresPerUnit;
     const views: StepView[] = legs.map((l, i) => ({
       title:
@@ -142,16 +171,33 @@ function MapInner() {
         : `${guide.title}, ${floorName(guide.floor)}. Its door isn't pinned yet: look for the room number.`,
       badge: floorShort(guide.floor),
     });
+    // The route cut into one stretch per step, so the step being read can be drawn on its own. Each step
+    // ends at the point of the drawn line nearest where its leg ends, searching forwards only.
+    const segments = cutSegments(path, legs, c.buildings);
     return {
       legs,
       path,
+      segments,
+      onRoute,
       views,
       goal,
       tp,
       minutes: walkMinutes(from, { ...tp, buildingId: guide.buildingId, floor: guide.floor }, c.buildings, c.settings),
     };
   }, [guide, walkStops, from, graph, c]);
+  // When the route starts indoors, open that floor so the yellow line is visible from the first step
+  // instead of hidden under a roof.
+  const firstLeg = directions?.legs[0];
+  const floor =
+    floorChoice !== undefined
+      ? floorChoice
+      : (mode === "3d" || mode === "2d") && firstLeg && firstLeg.buildingId !== OUTDOORS
+        ? firstLeg.floor
+        : null;
   const [step, setStep] = useState({ key: "", i: 0 });
+  // The step cards are open: draw the step being read bold and fade the rest of the route.
+  // The steps are always in view beside the destination, so the step being read is always drawn bold.
+  const stepsOpen = true;
   const stepKey = `${guide?.id}-${directions?.goal.id}`;
   const stepIndex = step.key === stepKey ? step.i : 0;
   /** Show step `i` on the map: fly to it and, inside a building, open its floor. */
@@ -160,15 +206,39 @@ function MapInner() {
     const n = directions.views.length;
     const k = Math.max(0, Math.min(n - 1, i));
     setStep({ key: stepKey, i: k });
-    if (mode !== "3d") return;
     const leg = directions.legs[k];
+    // Ease in on the step's own stretch of the route: centred on it, close enough that it fills the view.
+    const seg = directions.segments[k];
+    if (mode === "2d") {
+      const ps = seg && seg.length > 1 ? seg : [directions.tp];
+      const xs = ps.map((p) => p.x);
+      const zs = ps.map((p) => p.z);
+      const pad = 8;
+      const x = Math.min(...xs) - pad;
+      const z = Math.min(...zs) - pad;
+      // The cards cover the lower part of the plan: leave room below the stretch.
+      const h = Math.max(...zs) + pad - z;
+      setBox2d({ x, z, w: Math.max(...xs) + pad - x, h: h * 1.6, key: Date.now() });
+    } else if (mode !== "3d") return;
+    else if (seg && seg.length > 1) {
+      const xs = seg.map((p) => p.x);
+      const zs = seg.map((p) => p.z);
+      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+      flyTo(
+        (Math.max(...xs) + Math.min(...xs)) / 2,
+        (Math.max(...zs) + Math.min(...zs)) / 2,
+        Math.max(32, Math.min(64, 26 + span * 1.3)),
+        0.86,
+        0.22,
+      );
+    } else if (leg) flyTo((leg.start.x + leg.end.x) / 2, (leg.start.z + leg.end.z) / 2, 34, 0.86, 0.22);
+    else flyTo(directions.tp.x, directions.tp.z, 32, 0.86, 0.22);
     if (!leg) {
-      flyTo(directions.tp.x, directions.tp.z, 34);
       setFloor(guide?.floor ?? null);
       return;
     }
-    flyTo((leg.start.x + leg.end.x) / 2, (leg.start.z + leg.end.z) / 2, leg.kind === "lift" ? 40 : 48);
-    setFloor(leg.buildingId === OUTDOORS ? null : leg.kind === "lift" ? (leg.toFloor ?? null) : leg.floor);
+    // Outdoors, cut the blocks down to the ground floor too: whole blocks would hide the courtyard path.
+    setFloor(leg.buildingId === OUTDOORS ? 0 : leg.kind === "lift" ? (leg.toFloor ?? null) : leg.floor);
   };
   const streetAtStep = () => {
     if (!directions) return;
@@ -176,12 +246,66 @@ function MapInner() {
     const s = leg ? nearestStop(walkStops, leg.start, leg.buildingId, leg.floor) : directions.goal;
     if (s) setStreet(s);
   };
+  /** Street view of the courtyard: from the fixed 360° button, or by tapping the lawn itself. */
+  const openCourtyard = () => {
+    const s = nearestStop(walkStops, from, OUTDOORS, 0);
+    if (s) setStreet(s);
+  };
   const showSteps = Boolean(directions && !selected && mode !== null);
   // Draw the leg being guided along the real walks, not door to door, so the line matches the steps.
   const guidingNext = guide && next?.kind === "project" && next.id === guide.id;
-  const shownLegs = directions ? [directions.path, ...(guidingNext ? legs.slice(1) : legs)] : legs;
-
-  const select = "min-h-11 min-w-0 flex-1 rounded-control border border-line bg-bg px-2 text-[14px] text-ink";
+  // The later legs too go the walking way (over the filmed paths, pulled smooth), not door to door in
+  // straight lines through the blocks.
+  const walkLegs = useMemo(() => {
+    if (!walkStops.length) return legs;
+    const standAt = (p: { x: number; z: number; buildingId: string | null; floor: number }, id?: string) => {
+      const proj = id ? c.byId.get(id) : undefined;
+      return proj
+        ? goalStop(walkStops, p, proj.buildingId, proj.floor, currentPin(proj))
+        : (nearestStop(walkStops, p, p.buildingId ?? OUTDOORS, p.floor) ?? nearestStop(walkStops, p));
+    };
+    const out: { x: number; z: number }[][] = [];
+    let prevPt: { x: number; z: number } = from;
+    let prev: Stop | undefined =
+      nearestStop(walkStops, from, from.buildingId ?? (from.source === "gate" ? undefined : OUTDOORS), from.floor) ??
+      nearestStop(walkStops, from);
+    for (const st of stops) {
+      const goal = standAt(st, st.kind === "project" ? st.id : undefined);
+      if (!prev || !goal) {
+        out.push([prevPt, st]);
+      } else {
+        const route = routeTo(graph, walkStops, goal);
+        const nodes = [{ x: prevPt.x, z: prevPt.z, place: prev.walk.buildingId, floor: prev.floor }];
+        for (let s: Stop = prev, i = 0; i < 400; i++) {
+          nodes.push({ x: s.x, z: s.z, place: s.walk.buildingId, floor: s.floor });
+          const hop = route.next.get(s.id);
+          if (!hop) break;
+          s = hop.to;
+        }
+        nodes.push({ x: st.x, z: st.z, place: goal.walk.buildingId, floor: goal.floor });
+        out.push(cleanPath(nodes, c.buildings));
+      }
+      prevPt = st;
+      prev = goal;
+    }
+    return out;
+  }, [walkStops, legs, stops, from, graph, c]);
+  const shownLegs = directions ? [directions.path, ...(guidingNext ? walkLegs.slice(1) : walkLegs)] : walkLegs;
+  // Signs on the map for the step being read: the floor change, the door, a sharp left or right.
+  const pointers = useMemo(
+    () =>
+      directions && showSteps && stepsOpen
+        ? stepPointers(directions.legs, stepIndex, directions.segments[stepIndex] ?? [], {
+            building: c.buildingName,
+            floor: floorName,
+          })
+        : [],
+    [directions, showSteps, stepsOpen, stepIndex, c],
+  );
+  // Each leg takes the colour of the cluster it walks you to, the same colour as that stop's pin and tile.
+  const stopColours = stops.map((st) => st.color);
+  const guideColour = (guide && stops.find((st) => st.kind === "project" && st.id === guide.id)?.color) ?? BRAND.yellow;
+  const shownColours = directions ? [guideColour, ...(guidingNext ? stopColours.slice(1) : stopColours)] : stopColours;
 
   return (
     <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col">
@@ -193,73 +317,197 @@ function MapInner() {
               catalog={c}
               stops={stops}
               legs={shownLegs}
+              legColours={shownColours}
+              pointers={pointers}
               from={from}
               collected={s.collected}
-              showAll={showAll}
+              showAll={false}
               floor={floor}
-              walks={walks}
-              walkStops={walkStops}
+              walkStops={directions?.onRoute}
               onSelectStop={setStreet}
-              onSelectCourtyard={() => {
-                const s = nearestStop(walkStops, from, OUTDOORS, 0);
-                if (s) setStreet(s);
-              }}
+              onSelectCourtyard={openCourtyard}
               focus={focus}
               selectedBuilding={building}
               onSelectBuilding={(id) => setBuilding(id || null)}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
               paused={!!street}
+              activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
             />
           </div>
+        ) : mode === "loading" ? (
+          <div className="absolute inset-0 grid place-items-center" data-testid="map-loading" role="status">
+            <p className="eyebrow animate-pulse text-muted">Building the campus…</p>
+          </div>
         ) : mode === "2d" ? (
-          <div className="absolute inset-0 grid place-items-center p-2 pt-16 pb-12">
+          <div className="absolute inset-0 pt-14" data-testid="map-2d">
             <CampusMap2D
               className="!h-full max-h-full"
-              showAll={showAll}
+              showAll={false}
+              interactive
+              legs={shownLegs}
+              legColours={shownColours}
+              pointers={pointers}
+              floor={floor}
+              focus={box2d}
+              activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
               onSelectBuilding={setBuilding}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
             />
           </div>
         ) : null}
-        <div className="absolute inset-x-3 top-3 flex items-start gap-2">
-          <p
-            className="mr-auto flex min-h-10 min-w-0 items-center gap-2 rounded-full border border-line bg-bg px-3 text-[13px] text-ink shadow-sm"
-            data-testid="here-status"
-          >
-            <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
-            <span className="truncate">
-              <strong>You are here:</strong> {from.label}
-            </span>
-            {from.source === "chosen" && (
-              <button className="flex-none font-semibold underline" onClick={() => setHere(null)}>
-                Undo
-              </button>
-            )}
-          </p>
-          {hasWebgl && (
+        <div className="absolute top-3 right-16 left-3 flex items-start gap-2">
+          <div className="relative mr-auto min-w-0">
+            {/* One pill does three jobs: where you are (tap to fly back to it), Change, and Campus to
+                zoom out. It replaces the separate Whole campus and Me buttons. */}
             <div
-              role="group"
-              aria-label="Map view"
-              className="flex flex-none overflow-hidden rounded-full border border-line bg-bg p-1 text-[14px] font-semibold shadow-sm"
+              className={`flex min-h-10 max-w-full min-w-0 items-stretch overflow-hidden rounded-full border text-[13px] shadow-sm ${from.source === "unknown" ? "border-[#e52e82] bg-[#e52e82] text-white" : "border-line bg-bg text-ink"}`}
             >
-              {(["2d", "3d"] as const).map((m) => (
+              <button
+                className="flex min-w-0 items-center gap-2 pr-2 pl-3 text-left"
+                data-testid="here-status"
+                aria-expanded={from.source === "unknown" ? askHere : undefined}
+                onClick={() => (from.source === "unknown" ? setAskHere((o) => !o) : flyTo(from.x, from.z, 40))}
+              >
+                <span
+                  className={`inline-block size-3 flex-none rounded-full ${from.source === "unknown" ? "bg-white" : "bg-[#e52e82]"}`}
+                  aria-hidden
+                />
+                <span className="truncate">
+                  {from.source === "unknown" ? (
+                    <>
+                      <strong>Where are you?</strong> Tap to tell us
+                    </>
+                  ) : (
+                    <>
+                      <strong>You:</strong> {from.label.replace(/^at (the )?/, "")}
+                    </>
+                  )}
+                </span>
+              </button>
+              {from.source !== "unknown" && (
                 <button
-                  key={m}
-                  aria-pressed={mode === m}
-                  onClick={() => setMode(m)}
-                  className={`min-h-9 min-w-12 rounded-full px-3 ${mode === m ? "bg-yellow text-fixed-ink" : "text-ink"}`}
+                  className="flex-none pr-3 font-semibold underline"
+                  aria-expanded={askHere}
+                  onClick={() => setAskHere((o) => !o)}
                 >
-                  {m === "3d" && !ready3d ? "3D…" : m.toUpperCase()}
+                  Change
                 </button>
-              ))}
+              )}
+              {mode === "3d" && (
+                <button
+                  className={`flex-none border-l px-3 font-semibold ${from.source === "unknown" ? "border-white/40" : "border-line"}`}
+                  onClick={() => {
+                    setBuilding(null);
+                    setFloor(null);
+                    flyTo(0, 0, 90);
+                  }}
+                >
+                  Campus
+                </button>
+              )}
             </div>
-          )}
+            {askHere && (
+              <div
+                className="absolute top-12 left-0 z-20 w-[min(340px,calc(100vw-24px))] rounded-card border border-line bg-bg p-3 text-ink shadow-[0_8px_30px_#0003]"
+                data-testid="here-picker"
+              >
+                <p className="font-condensed text-[18px] font-bold">Where are you right now?</p>
+                <p className="text-[13px] text-muted">Your route starts from here. Scanning any QR sign sets it too.</p>
+                {c.gates.some((g) => g.active) && (
+                  <>
+                    <p className="eyebrow mt-2.5 text-[11px] text-muted">At a gate</p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {c.gates
+                        .filter((g) => g.active)
+                        .map((g) => (
+                          <button
+                            key={g.id}
+                            className="min-h-10 rounded-control border border-line px-3 text-[14px] font-semibold"
+                            onClick={() => {
+                              setGate(g.id, false);
+                              setAskHere(false);
+                            }}
+                          >
+                            {g.name}
+                          </button>
+                        ))}
+                    </div>
+                  </>
+                )}
+                <p className="eyebrow mt-2.5 text-[11px] text-muted">Inside a building</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {c.buildings.map((b) => (
+                    <button
+                      key={b.id}
+                      className={`min-h-10 rounded-control border px-3 text-[14px] font-semibold ${from.source === "chosen" && from.buildingId === b.id ? "border-[#e52e82] bg-[#e52e82] text-white" : "border-line"}`}
+                      onClick={() => {
+                        setHere(b.id);
+                        setAskHere(false);
+                      }}
+                    >
+                      {b.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        {mode === "3d" && (
+        {/* The courtyard's street view, pinned top right so it never drifts or hides behind a block as the
+            camera moves. The floor rail sits under it. */}
+        {hasWebgl && walkStops.length > 0 && (
+          <button
+            onClick={openCourtyard}
+            className="absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-full border-2 border-fixed-ink bg-[#3bc0ce] font-condensed text-[13px] font-bold text-fixed-ink shadow-[0_2px_0_#000] transition-transform duration-150 ease-out active:scale-95"
+            data-testid="courtyard-street-view"
+            aria-label="Street view of the courtyard"
+          >
+            360°
+          </button>
+        )}
+        {/* TRIZ 7 (nested doll): the floor rail opens inside a building, or when a route step goes indoors,
+            where floors mean something; over the whole campus and the courtyard it did nothing. */}
+        {/* 3D or 2D, under the 360 button. Phones without WebGL only have the plan, so no switch. */}
+        {hasWebgl && (
+          <div
+            role="group"
+            aria-label="Map view"
+            className="absolute top-16 right-3 z-10 flex flex-col overflow-hidden rounded-card border border-line bg-bg text-[12px] font-bold shadow-sm"
+          >
+            {(["3d", "2d"] as const).map((v) => (
+              <button
+                key={v}
+                aria-pressed={view === v}
+                onClick={() => {
+                  setView(v);
+                  // The plan opens on your route rather than the whole campus, which is tiny on a phone.
+                  if (v === "2d") {
+                    const ps = [from, ...shownLegs.flat(), ...stops];
+                    const xs = ps.map((p) => p.x);
+                    const zs = ps.map((p) => p.z);
+                    const x = Math.min(...xs) - 6;
+                    const z = Math.min(...zs) - 6;
+                    setBox2d({
+                      x,
+                      z,
+                      w: Math.max(...xs) + 6 - x,
+                      h: (Math.max(...zs) + 6 - z) * 1.25,
+                      key: Date.now(),
+                    });
+                  }
+                }}
+                className={`size-10 transition-colors duration-150 ${view === v ? "bg-fixed-ink text-yellow" : "text-ink"}`}
+              >
+                {v.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        )}
+        {(mode === "3d" || mode === "2d") && (selected || floor !== null || mode === "2d") && (
           <div
             role="group"
             aria-label="Floor"
-            className="absolute top-16 right-3 flex flex-col overflow-hidden rounded-card border border-line bg-bg text-[15px] font-semibold shadow-sm"
+            className={`absolute ${hasWebgl ? "top-[9.75rem]" : "top-16"} right-3 flex flex-col overflow-hidden rounded-card border border-line bg-bg text-[15px] font-semibold shadow-sm`}
           >
             <button
               aria-pressed={floor === null}
@@ -282,23 +530,6 @@ function MapInner() {
             ))}
           </div>
         )}
-        {mode === "3d" && !selected && (
-          <div
-            className={`absolute flex gap-2 ${showSteps ? "top-16 left-3 flex-col items-start" : "right-3 bottom-12 flex-col items-end"}`}
-          >
-            <MapButton label="Whole campus" onClick={() => flyTo(0, 0, 90)}>
-              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-            </MapButton>
-            <MapButton label="Me" onClick={() => flyTo(from.x, from.z, 40)}>
-              <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-            </MapButton>
-            {next && !showSteps && (
-              <MapButton label="Next stop" onClick={() => flyTo(next.x, next.z, 24)} highlight>
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </MapButton>
-            )}
-          </div>
-        )}
         {showSteps && directions && (
           <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10">
             <RouteSteps
@@ -308,7 +539,18 @@ function MapInner() {
               to={guide!.title}
               minutes={directions.minutes}
               onStreetView={walkStops.length ? streetAtStep : undefined}
+              onArrive={() => {
+                // Ticks the stop off: "You are here" moves to it and the route goes on to the next stop.
+                markCollected(guide!.id);
+                setGuideTo(undefined);
+              }}
             />
+            <Link
+              href={`/directions?to=${guide!.id}`}
+              className="pointer-events-auto mx-auto mt-1 block w-fit rounded-control bg-bg/90 px-3 py-1 text-sm font-semibold text-ink underline"
+            >
+              Step list with door photos
+            </Link>
           </div>
         )}
         {!showSteps && (
@@ -323,10 +565,10 @@ function MapInner() {
               <i className="inline-block h-1 w-5 bg-yellow" /> Your route
             </li>
             <li className="flex items-center gap-1.5">
-              <i className="grid size-4 place-items-center bg-yellow text-[10px] font-bold text-fixed-ink not-italic">
+              <i className="grid size-4 place-items-center rounded-full border border-fixed-ink bg-[#e52e82] text-[10px] font-bold text-white not-italic">
                 1
               </i>
-              Your stops
+              Your stops, in their discipline&apos;s colour
             </li>
             <li className="flex items-center gap-1.5">
               <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view
@@ -399,7 +641,7 @@ function MapInner() {
                 <li key={p.id}>
                   <Link href={`/projects/${p.n}`} className="block py-1 font-medium">
                     {p.n}. {p.title}
-                    {s.picks.includes(p.id) ? " · in your journey" : ""}
+                    {s.picks.includes(p.id) ? " · in your plan" : ""}
                   </Link>
                 </li>
               ))}
@@ -408,45 +650,20 @@ function MapInner() {
         )}
       </div>
       <div className="flex flex-none gap-2 border-t border-line bg-bg p-2.5">
-        <select
-          aria-label="Find a building"
-          className={select}
-          value=""
-          onChange={(e) => {
-            const b = c.buildings.find((x) => x.id === e.target.value);
+        <FindBox
+          onProject={(id) => {
+            setBuilding(null);
+            setGuideTo(undefined);
+            router.replace(`/map?to=${id}`);
+            setFocus(null);
+          }}
+          onBuilding={(id) => {
+            const b = c.buildings.find((x) => x.id === id);
             if (!b) return;
             if (mode === "3d") flyTo(b.x, b.z, 30);
             setBuilding(b.id);
           }}
-        >
-          <option value="">Find a building</option>
-          {c.buildings.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
-        <button
-          onClick={() => {
-            // Where you picked: the building you selected (on the floor you picked), else the building
-            // you are in. Otherwise the footage nearest to you, and the guide takes it from there.
-            const inside = from.source === "chosen" || from.source === "badge" ? from.buildingId : undefined;
-            const pick = [selected?.id, inside ?? undefined].find((id) => id && floorsWithWalks(walks, id).length > 0);
-            const fl = floor !== null && pick && floorsWithWalks(walks, pick).includes(floor) ? floor : undefined;
-            openStreet(pick, fl);
-          }}
-          className="min-h-11 min-w-0 flex-1 rounded-control bg-blue px-2 text-[14px] font-semibold text-on-blue"
-          disabled={walkStops.length === 0}
-        >
-          Street view
-        </button>
-        <button
-          aria-pressed={showAll}
-          onClick={() => setShowAll((v) => !v)}
-          className={`min-h-11 flex-none rounded-control border px-3 text-[14px] font-semibold ${showAll ? "border-yellow bg-yellow text-fixed-ink" : "border-line bg-panel text-ink"}`}
-        >
-          All {c.projects.length}
-        </button>
+        />
       </div>
       {street && (
         <StreetView
@@ -463,26 +680,88 @@ function MapInner() {
   );
 }
 
-function MapButton({
-  label,
-  onClick,
-  highlight,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  highlight?: boolean;
-  children: React.ReactNode;
-}) {
+/**
+ * One box finds a project (by name or number) or a building (TRIZ 6, universality): it replaces the
+ * building drop-down, which couldn't find a project at all.
+ */
+function FindBox({ onProject, onBuilding }: { onProject: (id: string) => void; onBuilding: (id: string) => void }) {
+  const c = useCatalog();
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const term = q.trim().toLowerCase();
+  const buildings = c.buildings.filter((b) => !term || b.name.toLowerCase().includes(term));
+  // An interest name ("film", "games") finds its projects too, so a visitor can search by what they like.
+  const clusterHit = new Set(
+    c.clusters.filter((k) => term && (k.name + " " + k.official).toLowerCase().includes(term)).map((k) => k.id),
+  );
+  const projects = term
+    ? c.projects
+        .filter(
+          (p) =>
+            p.title.toLowerCase().includes(term) || String(p.n) === term || p.clusters.some((k) => clusterHit.has(k)),
+        )
+        .slice(0, 8)
+    : [];
+  const pick = (fn: () => void) => {
+    fn();
+    setQ("");
+    setOpen(false);
+  };
   return (
-    <button
-      onClick={onClick}
-      className={`flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold shadow-sm ${highlight ? "border-yellow bg-yellow text-fixed-ink" : "border-line bg-bg text-ink"}`}
-    >
-      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-        {children}
-      </svg>
-      {label}
-    </button>
+    <div className="relative min-w-0 flex-1">
+      <input
+        type="search"
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        placeholder="Find a project, interest or building"
+        aria-label="Find a project, interest or building"
+        className="min-h-11 w-full min-w-0 rounded-control border border-line bg-bg px-3 text-[14px] text-ink"
+        data-testid="find-box"
+      />
+      {open && (projects.length > 0 || buildings.length > 0) && (
+        <ul
+          role="listbox"
+          className="absolute bottom-full left-0 z-30 mb-1.5 max-h-72 w-[min(340px,calc(100vw-20px))] overflow-auto rounded-card border border-line bg-bg py-1 text-ink shadow-[0_8px_30px_#0003]"
+        >
+          {projects.map((p) => (
+            <li key={p.id}>
+              <button
+                role="option"
+                aria-selected={false}
+                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-[14px]"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(() => onProject(p.id))}
+              >
+                <span className="grid size-6 flex-none place-items-center bg-yellow text-[11px] font-bold text-fixed-ink">
+                  {p.n}
+                </span>
+                <span className="min-w-0 truncate">
+                  {p.title} <span className="text-muted">· {c.buildingName(p.buildingId)}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+          {buildings.length > 0 && <li className="eyebrow px-3 pt-2 text-[11px] text-muted">Buildings</li>}
+          {buildings.map((b) => (
+            <li key={b.id}>
+              <button
+                role="option"
+                aria-selected={false}
+                className="flex min-h-11 w-full items-center px-3 text-left text-[14px] font-semibold"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(() => onBuilding(b.id))}
+              >
+                {b.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

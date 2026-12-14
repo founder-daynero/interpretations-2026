@@ -1,18 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { floorName } from "@/lib/domain/campus";
-import { Mascot } from "@/components/Mascot";
-import { ButtonLink } from "@/components/ui";
+import { ButtonLink, Swatch } from "@/components/ui";
+import { BRAND, clusterColour, inkOn } from "@/lib/theme";
 import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { useActions, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
+import { useActions, useBadgesOn, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
+import { replacingScreen } from "@/lib/visitor/history";
+import { CURATED_FLOW } from "@/lib/visitor/flow";
 
 /**
- * The home screen: where you are and a way to the map, the next stop as one card (tap to open, tap
- * again or the × to close), and the rest of the journey folded away in an accordion below it.
+ * The home screen: where you are and a way to the map, the next stop as one card with its actions
+ * always showing (tap it for the details), and the rest of the journey listed below it.
  */
 export function JourneyView() {
   const s = useVisitor();
@@ -20,10 +22,13 @@ export function JourneyView() {
   const router = useRouter();
 
   useEffect(() => {
-    if (hydrated && !s.onboarded) router.replace("/start");
+    if (hydrated && !s.onboarded) {
+      replacingScreen();
+      router.replace("/start");
+    }
   }, [hydrated, s.onboarded, router]);
 
-  if (!hydrated || !s.onboarded) return <p className="p-5 text-muted">Loading your journey…</p>;
+  if (!hydrated || !s.onboarded) return <p className="p-5 text-muted">Loading your plan…</p>;
   return (
     <div className="mx-auto flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] w-full max-w-2xl flex-col">
       <JourneyHere />
@@ -34,34 +39,20 @@ export function JourneyView() {
 
 /**
  * Where you are, and the way to the map. The map lives in one place, the Map tab, so Journey doesn't show a
- * second copy of it: this is your list of stops, and "See it on the map" shows the route there.
+ * second copy of it: this is your list of stops, and "Show on map" shows the route there.
  */
 function JourneyHere() {
-  const c = useCatalog();
-  const { plan, from } = usePlan();
-  const next = plan.stops[0];
-  const nextId = next?.kind === "project" ? next.project.id : undefined;
+  const { from } = usePlan();
   return (
     <div className="flex flex-none items-center gap-2 border-b border-line bg-bg p-2.5" data-testid="journey-here">
       <Link
-        href="/map"
+        href="/map?here=1"
         className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line px-3 text-[13px] font-semibold text-ink no-underline"
         data-testid="here-chip"
       >
         <span className="inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
         <span className="truncate">You are {from.label}</span>
-      </Link>
-      <Link
-        href={nextId ? `/map?to=${nextId}` : "/map"}
-        className="flex min-h-11 flex-none items-center gap-2 rounded-full bg-blue px-4 text-[14px] font-semibold text-on-blue no-underline"
-        aria-label={
-          next ? `See your route to ${c.byId.get(nextId ?? "")?.title ?? "your next stop"} on the map` : "Open the map"
-        }
-      >
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-          <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14" />
-        </svg>
-        See it on the map
+        <span className="ml-auto flex-none underline">Change</span>
       </Link>
     </div>
   );
@@ -72,7 +63,6 @@ function JourneyPanel() {
   const s = useVisitor();
   const { plan } = usePlan();
   const { visitedPicks } = useProgress();
-  const [listOpen, setListOpen] = useState(false);
   const next = plan.stops[0];
   const seen = s.picks
     .filter((id) => s.collected.includes(id))
@@ -81,105 +71,242 @@ function JourneyPanel() {
   const messages = [...s.notes, ...plan.dropped.map((d) => `${d.project.title} is off today's route. ${d.reason}`)];
 
   return (
-    <section aria-label="Your journey" className="relative z-10 flex min-h-0 flex-1 flex-col bg-bg">
-      <div className="overflow-y-auto overscroll-contain p-3 md:p-4">
-        {next ? <NextCard stop={next} /> : <DoneCard />}
+    <section aria-label="My plan" className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 bg-bg p-3 md:p-4">
+      {CURATED_FLOW && visitedPicks === 0 && next && <CuratedBanner />}
+      {/* Where you're heading now stays pinned on top; the journey scrolls in its own box below it. */}
+      <div className="flex-none">{next ? <StopCarousel stops={plan.stops} /> : <DoneCard />}</div>
 
-        <button
-          className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-card border border-line px-3 text-left"
-          aria-expanded={listOpen}
-          aria-controls="journey-list"
-          onClick={() => setListOpen((o) => !o)}
-        >
-          <span className="font-condensed text-[17px] font-semibold tracking-[0.05em] uppercase">
-            Your full journey
-          </span>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-line">
+        <div className="flex flex-none items-center gap-3 border-b border-line px-3 py-2.5">
+          <h2 className="font-condensed text-[17px] font-semibold tracking-[0.05em] uppercase">Your journey</h2>
           <span className="flex flex-1 gap-1" aria-hidden>
             {s.picks.map((id, i) => (
               <i key={id} className={`h-2 flex-1 rounded-control ${i < visitedPicks ? "bg-blue" : "bg-line"}`} />
             ))}
           </span>
           <span className="text-sm whitespace-nowrap text-muted">
-            {visitedPicks}/{s.picks.length}
+            {visitedPicks} of {s.picks.length} seen
           </span>
-          <Chevron open={listOpen} />
-        </button>
-
-        <div id="journey-list" hidden={!listOpen} className="pt-1">
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3" data-testid="journey-scroll">
           {messages.map((n) => (
             <p key={n} className="mt-2 border-l-4 border-fixed-ink bg-coral px-3 py-2 text-sm text-fixed-ink">
               {n}
             </p>
           ))}
-          <ol data-testid="timeline">
-            {plan.stops.map((st, i) => (
-              <li key={st.kind === "project" ? st.project.id : st.event.id} className="border-b border-line">
-                {st.kind === "project" ? (
-                  <Link
-                    href={`/projects/${st.project.n}`}
-                    className="flex items-center gap-3 py-2.5 text-ink no-underline"
-                  >
-                    <StopNumber n={i + 1} current={i === 0} />
-                    <Mascot project={st.project} size={40} className="flex-none" />
-                    <span className="min-w-0">
-                      <b className="block truncate font-condensed text-[17px] leading-tight font-semibold uppercase">
-                        {st.project.title}
-                      </b>
-                      <span className="block truncate text-sm text-muted">{c.buildingName(st.project.buildingId)}</span>
-                    </span>
-                  </Link>
-                ) : (
-                  <Link href="/live" className="flex items-center gap-3 py-2.5 text-ink no-underline">
-                    <StopNumber n={i + 1} current={i === 0} />
-                    <span className="grid size-10 flex-none place-items-center bg-coral font-display text-sm text-fixed-ink">
-                      {formatHHMM(st.arrive)}
-                    </span>
-                    <span className="min-w-0">
-                      <b className="block truncate font-condensed text-[17px] leading-tight font-semibold uppercase">
-                        {st.event.title}
-                      </b>
-                      <span className="block truncate text-sm text-muted">
-                        Live event, {c.buildingName(st.event.buildingId)}
-                        {st.late ? ". You may be a few minutes late" : ""}
-                      </span>
-                    </span>
-                  </Link>
-                )}
-              </li>
-            ))}
+          <ol data-testid="timeline" className="pt-3">
             {seen.map((p) => (
-              <li key={p.id} className="border-b border-line opacity-55">
-                <Link href={`/projects/${p.n}`} className="flex items-center gap-3 py-2.5 text-ink no-underline">
-                  <span className="grid size-8 flex-none place-items-center text-lg" aria-label="Seen">
+              <li key={p.id} className="relative flex gap-3 opacity-55">
+                <span className="relative flex w-8 flex-none flex-col items-center">
+                  <span
+                    className="grid size-8 flex-none place-items-center border border-line bg-bg text-lg"
+                    aria-label="Seen"
+                  >
                     ✓
                   </span>
-                  <Mascot project={p} size={40} className="flex-none" />
-                  <b className="truncate font-condensed text-[17px] leading-tight font-semibold uppercase">{p.title}</b>
+                  <i aria-hidden className="w-1 flex-1 bg-line" />
+                </span>
+                <Link href={`/projects/${p.n}`} className="min-w-0 flex-1 pt-1 pb-4 text-ink no-underline">
+                  <b className="block truncate font-condensed text-[17px] leading-tight font-semibold uppercase">
+                    {p.title}
+                  </b>
                 </Link>
               </li>
             ))}
+            {plan.stops.map((st, i) => {
+              const last = i === plan.stops.length - 1;
+              const title = st.kind === "project" ? st.project.title : st.event.title;
+              const where =
+                st.kind === "project"
+                  ? `${c.buildingName(st.project.buildingId)}, ${floorName(st.project.floor)}`
+                  : `Live event, ${c.buildingName(st.event.buildingId)}${st.late ? ". You may be a few minutes late" : ""}`;
+              return (
+                <li key={st.kind === "project" ? st.project.id : st.event.id} className="relative flex gap-3">
+                  {/* The path: a yellow line from each stop to the next, the same yellow as the map route. */}
+                  <span className="relative flex w-8 flex-none flex-col items-center">
+                    <StopNumber
+                      n={visitedPicks + i + 1}
+                      current={i === 0}
+                      color={st.kind === "project" ? clusterColour(st.project.clusters[0] ?? "") : BRAND.black}
+                    />
+                    {!last && <i aria-hidden className="w-1 flex-1 bg-yellow" />}
+                  </span>
+                  <Link
+                    href={st.kind === "project" ? `/projects/${st.project.n}` : "/live"}
+                    className="min-w-0 flex-1 pt-0.5 pb-4 text-ink no-underline"
+                  >
+                    <span className="eyebrow block text-[11px] text-muted">
+                      {i === 0 ? "Now · " : ""}
+                      {st.walk > 0 ? `${st.walk} min walk · ` : ""}around {formatHHMM(st.arrive)}
+                    </span>
+                    <b className="block font-condensed text-[19px] leading-tight font-semibold uppercase">{title}</b>
+                    <span className="block text-sm text-muted">{where}</span>
+                  </Link>
+                </li>
+              );
+            })}
           </ol>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-10 flex-1">
-              Change interests
-            </ButtonLink>
-            <ButtonLink variant="ghost" href="/projects" className="min-h-10 flex-1">
-              All {c.projects.length} projects
-            </ButtonLink>
-          </div>
+          <PostcardLink />
         </div>
+      </div>
+      <div className="flex flex-none flex-wrap gap-2">
+        <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-11 flex-1">
+          Change my interests
+        </ButtonLink>
+        <ButtonLink variant="ghost" href="/projects" className="min-h-11 flex-1">
+          See all {c.projects.length} projects
+        </ButtonLink>
       </div>
     </section>
   );
 }
 
 /** The next stop, small by default. Tap it to see where it is and what to do; tap again to close. */
-function NextCard({ stop }: { stop: Stop }) {
+const stopKey = (st: Stop) => (st.kind === "project" ? st.project.id : st.kind === "event" ? st.event.id : "x");
+
+/**
+ * The top box pages through every stop still to come. Only one card shows at a time; you move by
+ * swiping (or dragging) the card itself. The row slides on an ease-out and the incoming card fades and
+ * settles in, so looking ahead feels like turning a page rather than scrolling a strip.
+ */
+function StopCarousel({ stops }: { stops: Stop[] }) {
+  const { visitedPicks } = useProgress();
+  const [at, setAt] = useState(0);
+  const [drag, setDrag] = useState<number | null>(null);
+  const [swiped, setSwiped] = useState(false);
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const moved = useRef(false);
+  const width = useRef(1);
+  const [boxW, setBoxW] = useState(1);
+  const last = stops.length - 1;
+  const cur = Math.min(at, last);
+  let projectsBefore = 0;
+  const numbered = stops.map((st) => {
+    const n = visitedPicks + projectsBefore + 1;
+    if (st.kind === "project") projectsBefore++;
+    return n;
+  });
+  const go = (i: number) => {
+    setAt(Math.max(0, Math.min(last, i)));
+    setSwiped(true);
+  };
+  // Past either end the card gives a little, then springs back.
+  const offset = drag === null ? 0 : (cur === 0 && drag > 0) || (cur === last && drag < 0) ? drag / 3 : drag;
+  // While dragging, the card you are pulling in fades and settles with your finger, so the gap never
+  // shows blank; on release everything eases to rest.
+  const p = Math.min(1, Math.abs(offset) / boxW);
+  const incoming = offset < 0 ? cur + 1 : offset > 0 ? cur - 1 : -1;
+  const cardStyle = (i: number): CSSProperties => {
+    if (drag !== null && drag !== 0) {
+      if (i === cur) return { opacity: 1 - p * 0.5, transition: "none" };
+      if (i === incoming) {
+        const dir = i > cur ? 1 : -1;
+        return {
+          opacity: p,
+          transform: `translateX(${dir * 28 * (1 - p)}px) scale(${0.97 + 0.03 * p})`,
+          transition: "none",
+        };
+      }
+      return { opacity: 0, transition: "none" };
+    }
+    return {
+      opacity: i === cur ? 1 : 0,
+      transform: i === cur ? "none" : `translateX(${i > cur ? 28 : -28}px) scale(.97)`,
+      transition: "opacity 440ms ease, transform 560ms cubic-bezier(.22,1,.36,1)",
+      transitionDelay: i === cur ? "90ms" : "0ms",
+    };
+  };
+  const end = () => {
+    if (drag !== null && moved.current) {
+      if (drag < -width.current * 0.16) go(cur + 1);
+      else if (drag > width.current * 0.16) go(cur - 1);
+    }
+    start.current = null;
+    setDrag(null);
+  };
+  return (
+    <div
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={`Stops still to come, ${cur + 1} of ${stops.length}. Swipe or use the arrow keys.`}
+      tabIndex={stops.length > 1 ? 0 : undefined}
+      className="overflow-hidden rounded-card outline-offset-2"
+      style={{ touchAction: "pan-y" }}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight") go(cur + 1);
+        if (e.key === "ArrowLeft") go(cur - 1);
+      }}
+      onPointerDown={(e) => {
+        if (stops.length < 2) return;
+        start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        moved.current = false;
+        width.current = e.currentTarget.offsetWidth;
+        setBoxW(width.current);
+      }}
+      onPointerMove={(e) => {
+        const st = start.current;
+        if (!st) return;
+        const dx = e.clientX - st.x;
+        if (!moved.current) {
+          // A sideways move starts a swipe; a mostly vertical one is the page scrolling.
+          if (Math.abs(dx) < 8) return;
+          if (Math.abs(e.clientY - st.y) > Math.abs(dx)) {
+            start.current = null;
+            return;
+          }
+          moved.current = true;
+          e.currentTarget.setPointerCapture(st.id);
+        }
+        setDrag(dx);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      // Starting a drag on a link would otherwise drag the link itself and cancel the swipe.
+      onDragStart={(e) => e.preventDefault()}
+      // A swipe that ends over a button or link must not also press it.
+      onClickCapture={(e) => {
+        if (moved.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          moved.current = false;
+        }
+      }}
+    >
+      <ol
+        data-testid="stop-carousel"
+        className="flex"
+        style={{
+          transform: `translateX(calc(${-cur * 100}% + ${offset}px))`,
+          transition: drag === null ? "transform 560ms cubic-bezier(.22,1,.36,1)" : "none",
+        }}
+      >
+        {stops.map((st, i) => (
+          <li
+            key={stopKey(st) + i}
+            aria-hidden={i !== cur}
+            inert={i !== cur}
+            className="w-full flex-none"
+            style={cardStyle(i)}
+          >
+            <NextCard stop={st} n={numbered[i]} first={i === 0} />
+          </li>
+        ))}
+      </ol>
+      {stops.length > 1 && !swiped && (
+        <p className="mt-1.5 text-center text-[12px] text-muted" aria-hidden>
+          Swipe the card to see the next stop
+        </p>
+      )}
+    </div>
+  );
+}
+
+function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean }) {
   const c = useCatalog();
   const s = useVisitor();
   const { from } = usePlan();
-  const { visitedPicks } = useProgress();
   const { setHere } = useActions();
+  const badges = useBadgesOn();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -194,46 +321,54 @@ function NextCard({ stop }: { stop: Stop }) {
   const atStop = from.source === "chosen" && from.buildingId === buildingId;
   const why = project ? s.why[project.id] : undefined;
 
+  const title = project ? project.title : stop.kind === "event" ? stop.event.title : "";
+  const line = project ? project.oneLiner : stop.kind === "event" ? stop.event.description : "";
+  const eyebrow = project
+    ? first
+      ? `Heading to · stop ${n} of ${s.picks.length}`
+      : `Stop ${n} of ${s.picks.length} · around ${formatHHMM(stop.arrive)}`
+    : `${first ? "Next" : "Then"} · live at ${formatHHMM(stop.arrive)}`;
+  const textLink = "text-[14px] leading-5 font-semibold underline decoration-1 underline-offset-[3px]";
+  const cluster = project ? c.clusters.find((x) => x.id === project.clusters[0]) : undefined;
+  const colour = project ? clusterColour(project.clusters[0] ?? "") : BRAND.black;
+
   return (
-    <div className="rounded-card border border-fixed-ink bg-coral text-fixed-ink" data-testid="next-stop">
-      <button
-        className="flex w-full items-center gap-3 p-3 text-left"
-        aria-expanded={open}
-        aria-controls="next-stop-more"
-        onClick={() => setOpen((o) => !o)}
-      >
-        {project ? (
-          <Mascot project={project} size={64} className="flex-none" />
-        ) : (
-          <span className="grid size-16 flex-none place-items-center bg-fixed-ink font-display text-xl text-yellow">
-            {formatHHMM(stop.arrive)}
-          </span>
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="eyebrow block">
-            {project
-              ? `Next · stop ${visitedPicks + 1} of ${s.picks.length}`
-              : `Next · live at ${formatHHMM(stop.arrive)}`}
-          </span>
-          <span className="block font-display text-[26px] leading-[0.95]">
-            {project ? project.title : stop.kind === "event" ? stop.event.title : ""}
-          </span>
-          <span className={`mt-0.5 text-[15px] leading-snug ${open ? "block" : "line-clamp-1"}`}>
-            {project ? project.oneLiner : stop.kind === "event" ? stop.event.description : ""}
-          </span>
+    // Every card in the carousel is as tall as the tallest, with its buttons along the bottom, so a
+    // swipe never leaves an empty band under a shorter card.
+    <div
+      className="flex h-full flex-col rounded-card border border-fixed-ink bg-coral p-4 text-fixed-ink select-none"
+      data-testid={first ? "next-stop" : "later-stop"}
+    >
+      {/* The number box is as tall as the eyebrow and one line of title beside it. */}
+      <div className="flex items-start gap-3">
+        {/* Filled with the stop's cluster colour, as its pin is on the map. */}
+        <span
+          className="grid size-11 flex-none place-items-center rounded-full border-2 border-fixed-ink font-display text-[22px] leading-none"
+          style={{ background: colour, color: inkOn(colour) }}
+        >
+          {project ? n : formatHHMM(stop.arrive)}
         </span>
-        <span className="sr-only">{open ? "Close" : "More"}</span>
-        <Chevron open={open} />
-      </button>
-      <div id="next-stop-more" hidden={!open} className="border-t border-fixed-ink px-3 pt-2.5 pb-3">
-        <p className="text-sm">
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow truncate !text-[11px] !leading-[14px] !tracking-[0.1em]">{eyebrow}</p>
+          <h3 className="mt-1 line-clamp-2 font-display text-[26px] leading-[26px] text-balance">{title}</h3>
+          {cluster && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-[13px] leading-4 font-semibold">
+              <Swatch color={cluster.color} />
+              {cluster.name}
+            </p>
+          )}
+        </div>
+      </div>
+      <p className={`mt-3 text-[15px] leading-[1.4] ${open ? "" : "line-clamp-2"}`}>{line}</p>
+      <div id={`stop-more-${stopKey(stop)}`} hidden={!open} className="mt-3 border-t border-fixed-ink/30 pt-3">
+        <p className="text-[14px] leading-5">
           {project
             ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, room ${project.room}` : ""}${project.roomConfirmed ? `, ${floorName(project.floor)}` : ""}.`
             : stop.kind === "event"
               ? `${c.buildingName(stop.event.buildingId)}, ${stop.event.room}.`
               : ""}
         </p>
-        <p className="mt-1 flex flex-wrap gap-1">
+        <p className="mt-2 flex flex-wrap gap-1.5 empty:hidden">
           {(why?.kind === "match"
             ? why.clusters.map((k) => c.clusters.find((x) => x.id === k)?.name ?? k)
             : why?.kind === "discovery"
@@ -253,82 +388,159 @@ function NextCard({ stop }: { stop: Stop }) {
           ))}
         </p>
         {project && c.zones.some((z) => z.buildingId === project.buildingId) && (
-          <p className="mt-2 text-sm">Tricky to find. The map has a street view that walks you there.</p>
+          <p className="mt-2 text-[14px] leading-5">Tricky to find. The map has a street view that walks you there.</p>
         )}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <ButtonLink variant="dark" className="min-h-10 px-2" href={project ? `/map?to=${project.id}` : "/map"}>
-            Show on map
+      </div>
+      <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
+        <ButtonLink variant="dark" className="px-2" href={project ? `/map?to=${project.id}` : "/map"}>
+          Show on map
+        </ButtonLink>
+        {project ? (
+          <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href={`/projects/${project.n}`}>
+            About it
           </ButtonLink>
-          {project ? (
-            <ButtonLink
-              variant="dark"
-              className="min-h-10 !bg-transparent px-2 !text-fixed-ink"
-              href={`/projects/${project.n}`}
-            >
-              About it
-            </ButtonLink>
-          ) : (
-            <ButtonLink variant="dark" className="min-h-10 !bg-transparent px-2 !text-fixed-ink" href="/live">
-              Live events
-            </ButtonLink>
-          )}
-        </div>
-        {project &&
-          (atStop ? (
-            <p className="mt-2.5 text-sm font-semibold">
-              You&apos;re here. Tap the badge at the back of the room to collect it.
+        ) : (
+          <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href="/live">
+            All events
+          </ButtonLink>
+        )}
+      </div>
+      {/* One quiet row under the buttons on every card: "I'm here" on the stop you're heading to, details on all. */}
+      <div className="mt-3 flex min-h-6 items-center justify-between gap-3">
+        {project && first ? (
+          atStop ? (
+            <p className="text-[14px] leading-5 font-semibold">
+              {badges ? "You’re here. Tap the badge at the back of the room." : "You’re here. Enjoy it."}
             </p>
           ) : (
-            <button
-              className="mt-2 min-h-10 w-full font-condensed text-[15px] font-semibold tracking-[0.05em] uppercase underline"
-              onClick={() => setHere(buildingId)}
-            >
+            <button className={`-my-2.5 py-2.5 ${textLink}`} onClick={() => setHere(buildingId)}>
               I&apos;m at this stop
             </button>
-          ))}
+          )
+        ) : (
+          <span />
+        )}
+        <button
+          className={`-my-2.5 flex-none py-2.5 ${textLink}`}
+          aria-expanded={open}
+          aria-controls={`stop-more-${stopKey(stop)}`}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? "Fewer details" : "Details"}
+        </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * The one way in to sign-in and the after-show postcard now that badges are off: a quiet line at the end
+ * of the journey, so the plan keeps the artifact's look and the Supabase sign-in still has a door.
+ */
+function PostcardLink() {
+  const s = useVisitor();
+  return (
+    <p className="mt-1 border-t border-line pt-3 text-[14px] leading-5" data-testid="postcard-link">
+      {s.postcardEmail ? (
+        <>
+          Your postcard goes to <b>{s.postcardEmail}</b> after the show.{" "}
+          <Link href="/account" className="font-semibold">
+            Change
+          </Link>
+        </>
+      ) : (
+        <Link href="/account" className="font-semibold">
+          Get a postcard of your journey by email after the show
+        </Link>
+      )}
+    </p>
   );
 }
 
 function DoneCard() {
   const c = useCatalog();
   const s = useVisitor();
+  const badges = useBadgesOn();
+  if (!badges)
+    return (
+      <div className="rounded-card border border-fixed-ink bg-coral p-4 text-fixed-ink">
+        <p className="eyebrow">Plan complete</p>
+        <h2 className="my-1 text-[34px]">You saw every stop</h2>
+        <p className="text-[15px]">There are more projects across the campus if you have time.</p>
+        <ButtonLink variant="dark" href="/projects" className="mt-3 min-h-10">
+          See all projects
+        </ButtonLink>
+      </div>
+    );
   return (
     <div className="rounded-card border border-fixed-ink bg-coral p-4 text-fixed-ink">
-      <p className="eyebrow">Journey complete</p>
+      <p className="eyebrow">Plan complete</p>
       <h2 className="my-1 text-[34px]">You saw every stop</h2>
       <p className="text-[15px]">
-        Your badge is in the scrapbook. {c.projects.length - s.collected.length} more projects to explore.
+        Your badges are saved under Badges. {c.projects.length - s.collected.length} more projects to explore.
       </p>
       <ButtonLink variant="dark" href="/scrapbook" className="mt-3 min-h-10">
-        Open scrapbook
+        See my badges
       </ButtonLink>
     </div>
   );
 }
 
-function StopNumber({ n, current }: { n: number; current: boolean }) {
+/** The stop's number in its cluster colour, the same as its pin on the map. The current stop is ringed. */
+function StopNumber({ n, current, color }: { n: number; current: boolean; color: string }) {
   return (
     <span
-      className={`grid size-8 flex-none place-items-center font-display text-lg ${current ? "bg-yellow text-fixed-ink" : "border border-line"}`}
+      className={`relative grid size-8 flex-none place-items-center rounded-full border border-fixed-ink font-display text-lg ${current ? "ring-2 ring-fixed-ink ring-offset-2 ring-offset-bg" : ""}`}
+      style={{ background: color, color: inkOn(color) }}
     >
       {n}
     </span>
   );
 }
 
-function Chevron({ open }: { open: boolean }) {
+/**
+ * Test flow only: on My plan straight after onboarding, a line that says why these stops, with the one
+ * thing to do next, start on the map.
+ */
+function CuratedBanner() {
+  const c = useCatalog();
+  const s = useVisitor();
+  const { plan, now } = usePlan();
+  const minutes = Math.max(5, Math.round((plan.end - now) / 5) * 5);
+  const loved = Object.entries(s.prefs)
+    .filter(([, v]) => v === "love" || v === "like")
+    .map(([id]) => c.clusters.find((k) => k.id === id))
+    .filter((k) => k !== undefined);
+  const first = plan.stops.find((st) => st.kind === "project");
+  // One slim row, so the next stop and the journey below keep their room.
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className={`size-6 flex-none transition-transform ${open ? "rotate-180" : ""}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.5}
-      aria-hidden
+    <div
+      className="tile-in flex flex-none items-center gap-3 rounded-card border border-fixed-ink bg-fixed-ink py-2 pr-2 pl-3 text-white"
+      data-testid="curated-banner"
     >
-      <path d="m6 9 6 6 6-6" />
-    </svg>
+      <span className="min-w-0 flex-1">
+        <span className="eyebrow block text-[10px] text-yellow">Curated for you</span>
+        <span className="flex items-center gap-1.5 text-[13px] leading-snug">
+          {loved.length > 0 && (
+            <span className="flex flex-none -space-x-1" aria-hidden>
+              {loved.slice(0, 4).map((k) => (
+                <Swatch key={k.id} color={clusterColour(k.id)} className="size-3 ring-1 ring-fixed-ink" />
+              ))}
+            </span>
+          )}
+          <span className="line-clamp-2">
+            {plan.stops.length} stops, about {minutes} min
+            {loved.length ? `, from ${loved.map((k) => k.name).join(", ")}` : ", across the show"}, in walking order
+          </span>
+        </span>
+      </span>
+      <ButtonLink
+        variant="coral"
+        className="min-h-11 flex-none px-3 whitespace-nowrap"
+        href={first ? `/map?to=${first.project.id}` : "/map"}
+      >
+        Start on the map
+      </ButtonLink>
+    </div>
   );
 }

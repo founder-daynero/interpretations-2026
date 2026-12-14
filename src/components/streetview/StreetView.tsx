@@ -19,6 +19,7 @@ import { projectPosition } from "@/lib/domain/campus";
 import { currentPin, type Project } from "@/lib/domain/types";
 import { legText } from "@/lib/streetview/steps";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
+import { cleanPath } from "@/lib/streetview/clean-path";
 import {
   aheadOnRoute,
   entrancesAt,
@@ -607,14 +608,16 @@ export default function StreetView({
     const bearing = atDoor && pin ? pin.heading : Math.atan2(aim.z - stop.z, aim.x - stop.x);
     // Metres still to walk along the route (lifts don't count).
     let m = 0;
-    const path: { x: number; z: number }[] = [];
+    const nodes = [{ x: stop.x, z: stop.z, place: stop.walk.buildingId, floor: stop.floor }];
     for (let s: Stop = stop, i = 0; i < 400; i++) {
       const h = route.next.get(s.id);
       if (!h) break;
       if (h.kind === "walk") m += Math.hypot(h.to.x - s.x, h.to.z - s.z);
-      path.push({ x: h.to.x, z: h.to.z });
+      nodes.push({ x: h.to.x, z: h.to.z, place: h.to.walk.buildingId, floor: h.to.floor });
       s = h.to;
     }
+    // The minimap shows the direct line to walk; the arrows still step between filmed spots.
+    const path = cleanPath(nodes, c.buildings).slice(1);
     m = Math.round(m * metres);
     const lift = hop?.kind === "lift" ? hop : undefined;
     const best = hop?.kind === "walk" ? links.find((l) => l.to.id === hop.to.id) : undefined;
@@ -802,7 +805,7 @@ export default function StreetView({
               disabled={moving || fade}
               className="min-h-11 border-2 border-white px-3 font-condensed text-[15px] font-semibold tracking-[0.04em] uppercase disabled:opacity-40"
             >
-              {l.kind === "back" ? "← Back" : "Forward →"}
+              {l.kind === "back" ? "Back" : "Forward"}
             </button>
           ))}
         {!tool && (

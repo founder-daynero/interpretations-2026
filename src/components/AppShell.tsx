@@ -1,22 +1,15 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { useHydrated, useProgress } from "@/lib/visitor/hooks";
+import { useBadgesOn, useHydrated, useProgress } from "@/lib/visitor/hooks";
 import { VisitorSync } from "./VisitorSync";
 import { EventReminders } from "./EventReminders";
 import { Logo, SmiLogo } from "./Brand";
 import { BackButton } from "./OnboardingParts";
+import { useBack, useRecordTrail } from "@/lib/visitor/history";
 
 const TABS = [
-  {
-    href: "/",
-    label: "Journey",
-    // A winding path between two points.
-    icon: (
-      <path d="M7.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.5M5 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM19 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
-    ),
-  },
   {
     href: "/map",
     label: "Map",
@@ -24,14 +17,28 @@ const TABS = [
     icon: <path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5L9 4ZM9 4v13.5M15 6.5V20" />,
   },
   {
+    href: "/",
+    label: "My plan",
+    // A winding path between two points.
+    icon: (
+      <path d="M7.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.5M5 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM19 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+    ),
+  },
+  {
+    href: "/projects",
+    label: "Projects",
+    // A grid of four squares.
+    icon: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
+  },
+  {
     href: "/scrapbook",
-    label: "Scrapbook",
+    label: "Badges",
     // An open book.
     icon: <path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5ZM12 6.5v14" />,
   },
   {
     href: "/live",
-    label: "Live events",
+    label: "Events",
     // A dot broadcasting.
     icon: (
       <path d="M12 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8" />
@@ -41,16 +48,19 @@ const TABS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const router = useRouter();
-  /** Back to the previous screen; opened from a link or a QR code with nothing before it, up one level. */
-  const back = () => {
-    if (window.history.length > 1) router.back();
-    else router.push(path === "/" ? "/start" : path.startsWith("/projects/") ? "/projects" : "/");
-  };
+  useRecordTrail();
+  // Back on every screen, tabs included: the last screen in this tab, or one level up when the guide
+  // was opened fresh from a QR code or link (the plan's level up is the welcome).
+  const { back } = useBack();
   const hydrated = useHydrated();
   const { points } = useProgress();
+  // Badges are opt-in (students by default): for everyone else the tab and the save pill stay out of the way.
+  const badges = useBadgesOn();
+  const tabs = badges ? TABS : TABS.filter((t) => t.href !== "/scrapbook");
   // The journey and map tabs are full-screen maps, so they drop the page padding and footer.
   const fullBleed = path === "/" || path === "/map";
+  const isOn = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const active = tabs.findIndex((t) => isOn(t.href));
   return (
     <>
       <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-3 border-b border-line bg-bg px-[max(4.5vw,16px)] md:gap-4">
@@ -65,16 +75,27 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav
           aria-label="Sections"
-          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 grid w-[500px] max-w-[calc(100%-24px)] -translate-x-1/2 grid-cols-4 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 isolate z-30 grid w-[560px] max-w-[calc(100%-16px)] -translate-x-1/2 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
         >
-          {TABS.map((t) => {
-            const on = t.href === "/" ? path === "/" : path.startsWith(t.href);
+          {/* TRIZ 29 (fluidity): one yellow pill flows between tabs instead of jumping, so the eye follows
+              where you went. Phones only: on wider screens the tabs differ in width and sit in the header. */}
+          {active >= 0 && (
+            <span
+              aria-hidden
+              data-testid="tab-pill"
+              className="pointer-events-none absolute top-[5px] bottom-[5px] left-[5px] rounded-full bg-yellow transition-transform duration-300 ease-[cubic-bezier(.3,1.4,.5,1)] md:hidden"
+              style={{ width: `calc((100% - 10px) / ${tabs.length})`, transform: `translateX(${active * 100}%)` }}
+            />
+          )}
+          {tabs.map((t) => {
+            const on = isOn(t.href);
             return (
               <Link
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium whitespace-nowrap no-underline md:min-h-11 md:flex-row md:gap-2 md:px-4 md:text-[14px] ${on ? "bg-yellow text-fixed-ink" : ""}`}
+                className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-semibold whitespace-nowrap no-underline transition-colors duration-300 md:min-h-11 md:flex-row md:gap-2 md:px-4 md:text-[14px] ${on ? "text-fixed-ink md:bg-yellow" : ""}`}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -91,13 +112,46 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+        {/* Back to the welcome to answer again. Nothing is lost: the plan only changes once a new one is made. */}
         <Link
-          href="/account"
-          className="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink"
-          aria-label={`${hydrated ? points : 0} points. Save your badges`}
+          href="/start"
+          data-testid="start-over"
+          className="flex min-h-10 flex-none items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink md:min-h-11 md:px-3.5 md:text-[14px]"
         >
-          {hydrated ? points : 0} pts
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4 flex-none"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" />
+          </svg>
+          Start over
         </Link>
+        {badges && (
+          <Link
+            href="/account"
+            className="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink"
+            aria-label={`${hydrated ? points : 0} points. Save your badges`}
+          >
+            {/* TRIZ 22 (blessing in disguise): "★ 0" read as a broken score. Before the first badge it says
+              what the button is for; after, the count becomes the reason to save. */}
+            {hydrated && points > 0 ? (
+              <>
+                <span aria-hidden>★ {points}</span>
+                <span className="ml-1.5" aria-hidden>
+                  Save
+                </span>
+              </>
+            ) : (
+              <span aria-hidden>Save badges</span>
+            )}
+          </Link>
+        )}
       </header>
       <VisitorSync />
       <EventReminders />
@@ -109,7 +163,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!fullBleed && (
         <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-[max(3vw,16px)] pb-28 md:pb-10">
           <SmiLogo className="w-[220px]" />
-          <p className="eyebrow text-muted">SMI Projects Exhibition · 18–19 December · 10 AM – 4 PM</p>
         </footer>
       )}
     </>

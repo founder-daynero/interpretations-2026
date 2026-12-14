@@ -78,6 +78,18 @@ export function usePlan(): { plan: Plan; now: number; live: boolean; from: Here 
   }, [c, s, now, live, dayEvents]);
 }
 
+/**
+ * Badges are switched off for this exhibition: the guide is for finding work, not collecting. The
+ * collecting code stays (an old badge link still records a tap) so it can come back without a rebuild.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function badgesOn(_s: VisitorState): boolean {
+  return false;
+}
+export function useBadgesOn(): boolean {
+  return badgesOn(useVisitor());
+}
+
 export function useProgress() {
   const c = useCatalog();
   const s = useVisitor();
@@ -93,6 +105,10 @@ export function useProgress() {
 
 export function useActions() {
   const c = useCatalog();
+
+  const setBadges = useCallback((on: boolean) => {
+    visitorStore.set((s) => ({ ...s, badges: on }));
+  }, []);
 
   const setGate = useCallback((gate: string, log = true) => {
     visitorStore.set((s) => ({ ...s, gate, here: null }));
@@ -217,5 +233,5 @@ export function useActions() {
     [],
   );
 
-  return { setGate, buildJourney, toggleAttend, markCollected, markShared, setHere, reset };
+  return { setGate, buildJourney, toggleAttend, markCollected, markShared, setHere, setBadges, reset };
 }

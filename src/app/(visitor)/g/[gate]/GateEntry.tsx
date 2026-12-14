@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useActions, useHydrated, useVisitor } from "@/lib/visitor/hooks";
+import { replacingScreen } from "@/lib/visitor/history";
 
 export function GateEntry({ gate }: { gate: string }) {
   const c = useCatalog();
@@ -23,6 +24,7 @@ export function GateEntry({ gate }: { gate: string }) {
   useEffect(() => {
     if (!hydrated) return;
     if (known) setGate(known.id);
+    replacingScreen();
     router.replace(s.onboarded ? "/" : "/start");
     // Run once per gate visit.
     // eslint-disable-next-line react-hooks/exhaustive-deps

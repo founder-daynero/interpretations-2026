@@ -89,7 +89,7 @@ export function BadgeTap({ token }: { token: string }) {
         {next && next.kind === "project" ? (
           <ButtonLink href="/">Next: {next.project.title}</ButtonLink>
         ) : (
-          <ButtonLink href="/">My journey</ButtonLink>
+          <ButtonLink href="/">My plan</ButtonLink>
         )}
         {p && ok && (
           <ButtonLink variant="ghost" href={`/projects/${p.n}?share=1`}>
@@ -97,7 +97,7 @@ export function BadgeTap({ token }: { token: string }) {
           </ButtonLink>
         )}
         <ButtonLink variant="ghost" href="/scrapbook">
-          Scrapbook
+          My badges
         </ButtonLink>
       </div>
     </div>

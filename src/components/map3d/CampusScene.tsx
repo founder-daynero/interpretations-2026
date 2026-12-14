@@ -9,7 +9,7 @@
  * round-canopy trees, lit by a low sun that casts shadows where the phone can afford it.
  *
  * Floors: pick one and every block is cut away just above it, like a doll's house, so you see that
- * floor's plate with its street-view walks (dotted lines; tap a dot to stand there) and its
+ * floor's plate with the street-view spots along the route (tap a dot to stand there) and its
  * projects. With no floor picked the blocks are drawn whole.
  */
 import { Html, Line, OrbitControls } from "@react-three/drei";
@@ -20,11 +20,13 @@ import { projectPosition } from "@/lib/domain/campus";
 import { COURTYARD, LANDMARKS } from "@/lib/domain/seed";
 import { GROUND_HEIGHT, LAMPS, LAWNS, STOREY_HEIGHT, UPPER_STOREYS, plantTrees } from "./scenery";
 import { ROOF_LIFT, blockGeometry, courtSides, type Part } from "./facade";
-import { positionAt, type Stop, type Walk } from "@/lib/streetview/walks";
+import { type Stop } from "@/lib/streetview/walks";
 import type { Building, Point } from "@/lib/domain/types";
 import type { ClientCatalog } from "@/lib/visitor/catalog-context";
 import type { Here } from "@/lib/visitor/hooks";
 import type { RouteStopPoint } from "@/lib/visitor/route-geometry";
+import { inkOn } from "@/lib/theme";
+import { type Pointer, pointerIcon } from "@/lib/streetview/pointers";
 
 export interface Focus {
   x: number;
@@ -34,6 +36,10 @@ export interface Focus {
   key: number;
   /** Stand at eye level, `distance` east of the target, looking west down the courtyard. */
   eyeLevel?: boolean;
+  /** Look down at least this steeply (the camera direction's height, 0 to 1), so no block hides the target. */
+  minTilt?: number;
+  /** Frame the target this share of the distance above the middle of the view (cards cover the lower half). */
+  raise?: number;
 }
 
 const UPPER_HEIGHT = UPPER_STOREYS * STOREY_HEIGHT;
@@ -281,51 +287,33 @@ function BuildingBlock({
   );
 }
 
-/** Street-view walks on the picked floor: a dotted line per walk, and a dot at each stop to stand on. */
-function WalkPaths({
-  walks,
-  stops,
-  floor,
-  onSelectStop,
-}: {
-  walks: Walk[];
-  stops: Stop[];
-  floor: number;
-  onSelectStop: (s: Stop) => void;
-}) {
+/**
+ * Street-view spots along the route on the picked floor: a dot to tap and stand there. No lines; the
+ * route is already drawn, and dots closer than a few metres are merged so they don't stack.
+ */
+function WalkDots({ stops, floor, onSelectStop }: { stops: Stop[]; floor: number; onSelectStop: (s: Stop) => void }) {
   const y = floorY(floor) + 0.12;
-  const onFloor = walks.filter((w) => w.floor === floor && w.floorTo === undefined);
+  const shown: Stop[] = [];
+  for (const s of stops) {
+    if (s.floor !== floor || s.walk.floorTo !== undefined) continue;
+    if (shown.some((k) => Math.hypot(k.x - s.x, k.z - s.z) < 3)) continue;
+    shown.push(s);
+  }
   return (
     <group>
-      {onFloor.map((w) => (
-        <Line
-          key={w.id}
-          points={Array.from({ length: 40 }, (_, i) => {
-            const p = positionAt(w, (i / 39) * (w.r.length / w.fps));
-            return [p.x, y, p.z] as [number, number, number];
-          })}
-          color="#3bc0ce"
-          lineWidth={2}
-          dashed
-          dashSize={0.6}
-          gapSize={0.4}
-        />
+      {shown.map((s) => (
+        <mesh
+          key={s.id}
+          position={[s.x, y + 0.1, s.z]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectStop(s);
+          }}
+        >
+          <cylinderGeometry args={[0.55, 0.55, 0.2, 16]} />
+          <meshBasicMaterial color="#3bc0ce" />
+        </mesh>
       ))}
-      {stops
-        .filter((s) => s.floor === floor && s.walk.floorTo === undefined && s.index % 2 === 0)
-        .map((s) => (
-          <mesh
-            key={s.id}
-            position={[s.x, y + 0.1, s.z]}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelectStop(s);
-            }}
-          >
-            <cylinderGeometry args={[0.55, 0.55, 0.2, 16]} />
-            <meshBasicMaterial color="#3bc0ce" />
-          </mesh>
-        ))}
     </group>
   );
 }
@@ -434,7 +422,8 @@ function FitOnMount({ at }: { at: Point }) {
     const tz = at.z * 0.5;
     controls.target.set(tx, 0, tz);
     // Looking down from high up: the courtyard and the paths between the blocks stay in view.
-    camera.position.set(tx - 14 * k, 92 * k, tz + 40 * k);
+    const start = new THREE.Vector3(-14, 92, 40).normalize().multiplyScalar(clampZoom(101 * k));
+    camera.position.set(tx + start.x, start.y, tz + start.z);
     controls.update();
     // Only on first mount; later framing is up to the visitor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -448,8 +437,8 @@ function KeepOnCampus() {
     const controls = raw as unknown as { target: THREE.Vector3 } | null;
     if (!controls) return;
     const t = controls.target;
-    const cx = Math.max(-48, Math.min(48, t.x));
-    const cz = Math.max(-34, Math.min(34, t.z));
+    const cx = Math.max(-40, Math.min(40, t.x));
+    const cz = Math.max(-28, Math.min(30, t.z));
     if (cx !== t.x || cz !== t.z || t.y !== 0) {
       camera.position.add(new THREE.Vector3(cx - t.x, 0, cz - t.z));
       t.set(cx, 0, cz);
@@ -457,6 +446,10 @@ function KeepOnCampus() {
   });
   return null;
 }
+
+const MIN_ZOOM = 30;
+const MAX_ZOOM = 130;
+const clampZoom = (d: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, d));
 
 function CameraRig({ focus }: { focus: Focus | null }) {
   // OrbitControls registers itself as the default controls (makeDefault).
@@ -475,9 +468,19 @@ function CameraRig({ focus }: { focus: Focus | null }) {
     const dir = camera.position.clone().sub(controls.target).normalize();
     // Coming down from eye level, swing back to the default bird's-eye angle.
     if (dir.y < 0.5) dir.set(-14, 92, 40).normalize();
+    if (focus.minTilt && dir.y < focus.minTilt) {
+      const flat = Math.hypot(dir.x, dir.z) || 1;
+      const k = Math.sqrt(1 - focus.minTilt ** 2) / flat;
+      dir.set(dir.x * k, focus.minTilt, dir.z * k);
+    }
+    if (focus.raise && !focus.eyeLevel) {
+      // Aim a little nearer the camera than the target, so the target sits higher on screen.
+      const flat = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+      toT.add(flat.multiplyScalar(clampZoom(focus.distance) * focus.raise));
+    }
     const toP = focus.eyeLevel
       ? new THREE.Vector3(focus.x + focus.distance, EYE_CAMERA, focus.z)
-      : toT.clone().add(dir.multiplyScalar(focus.distance));
+      : toT.clone().add(dir.multiplyScalar(clampZoom(focus.distance)));
     anim.current = {
       t0: performance.now(),
       fromT: controls.target.clone(),
@@ -490,8 +493,9 @@ function CameraRig({ focus }: { focus: Focus | null }) {
     const a = anim.current;
     if (!a || !controls) return;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const k = reduce ? 1 : Math.min(1, (performance.now() - a.t0) / 900);
-    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const k = reduce ? 1 : Math.min(1, (performance.now() - a.t0) / 1100);
+    // Ease in and out (cubic): a soft start and a long, gentle settle.
+    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     controls.target.lerpVectors(a.fromT, a.toT, e);
     camera.position.lerpVectors(a.fromP, a.toP, e);
     controls.update();
@@ -551,13 +555,16 @@ export interface CampusSceneProps {
   catalog: ClientCatalog;
   stops: RouteStopPoint[];
   legs: Point[][];
+  /** One colour per leg: the cluster colour of the stop it leads to. */
+  legColours?: string[];
+  /** Signs for the step being read: floor changes, doors, sharp turns. */
+  pointers?: Pointer[];
   from: Here;
   collected: string[];
   showAll: boolean;
   /** Cut every block away above this floor (0 = ground). Null draws whole blocks. */
   floor?: number | null;
-  /** Street-view walks, drawn as dotted paths on the picked floor. */
-  walks?: Walk[];
+  /** Street-view spots to draw as dots on the picked floor (the ones along the route). */
   walkStops?: Stop[];
   onSelectStop?: (s: Stop) => void;
   /** Tapping the courtyard (or its label) opens street view there. */
@@ -568,6 +575,66 @@ export interface CampusSceneProps {
   onSelectProject: (id: string) => void;
   /** Stop drawing while something covers the map (street view), so the two scenes don't share the CPU. */
   paused?: boolean;
+  /** The stretch of the route for the step being read: drawn bold and moving, the rest of the route faded. */
+  activeLeg?: Point[];
+}
+
+/**
+ * The step being read: it draws itself in from where the step starts, then a run of light dashes keeps
+ * flowing along it in the walking direction. Reduced motion gets the line, still.
+ */
+function ActiveLeg({ points, y, color }: { points: Point[]; y: number; color: string }) {
+  type Line2Like = { geometry: { instanceCount: number }; material: { dashOffset: number } };
+  const solid = useRef<Line2Like | null>(null);
+  const dash = useRef<Line2Like | null>(null);
+  const rim = useRef<Line2Like | null>(null);
+  const t0 = useRef(0);
+  const reduce = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => {
+    t0.current = performance.now();
+  }, [points]);
+  useFrame(() => {
+    const k = reduce ? 1 : Math.min(1, (performance.now() - t0.current) / 700);
+    const n = Math.max(1, Math.ceil((1 - (1 - k) ** 3) * (points.length - 1)));
+    // Line2 draws one instance per segment: showing the first n draws the line in.
+    if (solid.current) solid.current.geometry.instanceCount = n;
+    if (rim.current) rim.current.geometry.instanceCount = n;
+    if (dash.current) {
+      dash.current.geometry.instanceCount = k < 1 ? 0 : points.length - 1;
+      if (!reduce) dash.current.material.dashOffset -= 0.06;
+    }
+  });
+  if (points.length < 2) return null;
+  const pts = points.map((p) => [p.x, y, p.z] as [number, number, number]);
+  return (
+    <>
+      {/* Drawn over the trees and lamp posts: this is the stretch to read. */}
+      <Line
+        ref={rim as never}
+        points={pts}
+        color={inkOn(color) === "#ffffff" ? "#ffffff" : "#0f1238"}
+        lineWidth={11}
+        depthTest={false}
+        renderOrder={9}
+      />
+      <Line ref={solid as never} points={pts} color={color} lineWidth={8} depthTest={false} renderOrder={10} />
+      {!reduce && (
+        <Line
+          ref={dash as never}
+          points={pts.map(([x, , z]) => [x, y + 0.02, z] as [number, number, number])}
+          color={inkOn(color)}
+          lineWidth={3}
+          dashed
+          dashSize={0.6}
+          gapSize={2.2}
+          transparent
+          opacity={0.9}
+          depthTest={false}
+          renderOrder={11}
+        />
+      )}
+    </>
+  );
 }
 
 export default function CampusScene(props: CampusSceneProps) {
@@ -629,8 +696,10 @@ export default function CampusScene(props: CampusSceneProps) {
         shadow-camera-far={200}
       />
       {pal.shadows !== false && <ShadowsOnce deps={[floor, c.buildings]} />}
+      {/* The ground runs far past the fog, so it melts into the background instead of ending in a hard
+          edge of a different shade. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -1]} receiveShadow>
-        <planeGeometry args={[140, 110]} />
+        <circleGeometry args={[900, 64]} />
         <meshStandardMaterial color={pal.ground} />
       </mesh>
       <mesh
@@ -647,21 +716,6 @@ export default function CampusScene(props: CampusSceneProps) {
         <circleGeometry args={[1, 64]} />
         <meshStandardMaterial color={pal.court} />
       </mesh>
-      {props.onSelectCourtyard && (
-        <Html position={[COURTYARD.x, 1.2, COURTYARD.z]} center zIndexRange={[15, 5]}>
-          <button
-            onClick={props.onSelectCourtyard}
-            className="flex items-center gap-1.5 rounded-full border-2 border-fixed-ink bg-[#3bc0ce] px-2.5 py-1 font-condensed text-[13px] font-bold tracking-[0.04em] whitespace-nowrap text-fixed-ink uppercase"
-            data-testid="courtyard-street-view"
-          >
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-            </svg>
-            Courtyard street view
-          </button>
-        </Html>
-      )}
       <Scenery pal={pal} trees={trees} />
       {LANDMARKS.map((l) => (
         <group key={l.id}>
@@ -715,23 +769,47 @@ export default function CampusScene(props: CampusSceneProps) {
               </mesh>
             );
           })}
-      {legs.map((leg, i) => (
-        <Line
-          key={i}
-          points={leg.map(
-            (p) => [p.x, (floor === null ? 0.25 : level + 0.2) + i * 0.01, p.z] as [number, number, number],
-          )}
-          color={pal.coral}
-          lineWidth={i === 0 ? 6 : 3}
-          transparent
-          opacity={i === 0 ? 1 : 0.45}
+      {legs.map((leg, i) => {
+        const tone = props.legColours?.[i] ?? pal.coral;
+        const y = (floor === null ? 0.25 : level + 0.2) + i * 0.01;
+        const pts = leg.map((p) => [p.x, y, p.z] as [number, number, number]);
+        const width = i === 0 ? (props.activeLeg ? 4 : 6) : 3;
+        // With a step picked, the rest of the route steps back so that step reads first.
+        const opacity = props.activeLeg ? (i === 0 ? 0.3 : 0.18) : i === 0 ? 1 : 0.45;
+        return (
+          <group key={i}>
+            {/* A dark edge under pale lines, a light one under dark lines: white and the tints still read. */}
+            <Line
+              points={pts}
+              color={inkOn(tone) === "#ffffff" ? "#ffffff" : "#0f1238"}
+              lineWidth={width + 2.5}
+              transparent
+              opacity={opacity * 0.7}
+            />
+            <Line
+              points={pts.map(([x, py, z]) => [x, py + 0.005, z] as [number, number, number])}
+              color={tone}
+              lineWidth={width}
+              transparent
+              opacity={opacity}
+            />
+          </group>
+        );
+      })}
+      {props.activeLeg && (
+        <ActiveLeg
+          points={props.activeLeg}
+          y={(floor === null ? 0.25 : level + 0.2) + 0.08}
+          color={props.legColours?.[0] ?? pal.coral}
         />
-      ))}
+      )}
       {stops.map((s) => (
         // Sits on the roof (or the picked floor) of the stop's building: no stalks crossing the blocks.
         <Html key={s.id} position={[s.x, level + 0.8, s.z]} center zIndexRange={[20, 10]}>
+          {/* Filled with the stop's cluster colour, as on its project tile; the next stop is the larger one. */}
           <button
-            className={`grid size-8 place-items-center rounded-full border-2 border-yellow font-display text-sm ${s.index === 1 ? "bg-yellow text-fixed-ink" : "bg-fixed-ink text-yellow"}`}
+            className={`grid place-items-center rounded-full border-2 border-fixed-ink font-display shadow-[0_0_0_2px_#fff,0_2px_6px_#0006] ${s.index === 1 ? "size-10 text-base" : "size-8 text-sm"}`}
+            style={{ background: s.color, color: inkOn(s.color) }}
             onClick={() => (s.kind === "project" ? props.onSelectProject(s.id) : undefined)}
             aria-label={`Stop ${s.index}: ${s.label}`}
           >
@@ -739,9 +817,32 @@ export default function CampusScene(props: CampusSceneProps) {
           </button>
         </Html>
       ))}
-      {floor !== null && props.walks && props.walkStops && props.onSelectStop && (
-        <WalkPaths walks={props.walks} stops={props.walkStops} floor={floor} onSelectStop={props.onSelectStop} />
+      {floor !== null && props.walkStops && props.onSelectStop && (
+        <WalkDots stops={props.walkStops} floor={floor} onSelectStop={props.onSelectStop} />
       )}
+      {props.pointers?.map((p, i) => (
+        <Html
+          key={`${p.x},${p.z},${i}`}
+          position={[p.x, (floor === null ? 0.25 : level + 0.2) + 0.1, p.z]}
+          zIndexRange={[30, 20]}
+          style={{ pointerEvents: "none" }}
+        >
+          {/* The sign stands above its spot, with a stalk down to a yellow dot on the line. */}
+          <div
+            className="ptr-3d flex -translate-x-1/2 -translate-y-full flex-col items-center"
+            data-testid="map-pointer"
+          >
+            <span className="rounded-full border-2 border-white bg-[#0f1238] px-3 py-1 font-display text-[13px] whitespace-nowrap text-white shadow-[0_2px_8px_#0005]">
+              <span aria-hidden className="mr-1 text-[#fbed21]">
+                {pointerIcon(p)}
+              </span>
+              {p.text}
+            </span>
+            <span className="h-3 w-0.5 bg-[#0f1238]" />
+            <span className="size-2.5 translate-y-1/2 rounded-full border-2 border-[#0f1238] bg-[#fbed21]" />
+          </div>
+        </Html>
+      ))}
       <YouAreHere at={from} color={pal.blue} y={floor !== null && from.floor === floor ? level : 0.1} />
       <OrbitControls
         makeDefault
@@ -749,8 +850,12 @@ export default function CampusScene(props: CampusSceneProps) {
         minPolarAngle={0.3}
         // No lower than this: from the side, the blocks hide each other and the route behind them.
         maxPolarAngle={0.95}
-        minDistance={12}
-        maxDistance={170}
+        // A narrow zoom band: close enough to read a building, never so close the campus is lost, never
+        // so far it shrinks to a speck. Zoom is slowed so one pinch doesn't lurch.
+        minDistance={MIN_ZOOM}
+        maxDistance={MAX_ZOOM}
+        zoomSpeed={0.6}
+        rotateSpeed={0.6}
         screenSpacePanning={false}
       />
       <KeepOnCampus />

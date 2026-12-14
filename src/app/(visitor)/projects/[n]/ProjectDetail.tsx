@@ -1,29 +1,31 @@
 "use client";
-import { useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { floorName } from "@/lib/domain/campus";
-import { Mascot } from "@/components/Mascot";
+import { inkOn } from "@/components/OnboardingParts";
 import { NfcScan } from "@/components/NfcScan";
-import { PosterShare } from "@/components/PosterShare";
-import { Button, ButtonLink, Chip } from "@/components/ui";
+import { ButtonLink, Chip } from "@/components/ui";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { useVisitor } from "@/lib/visitor/hooks";
+import { useBadgesOn, useVisitor } from "@/lib/visitor/hooks";
 
 export function ProjectDetail({ id }: { id: string }) {
   const c = useCatalog();
   const s = useVisitor();
-  const params = useSearchParams();
-  const [poster, setPoster] = useState(params.get("share") === "1");
+  const badges = useBadgesOn();
   const p = c.byId.get(id);
   if (!p) return null;
   const got = s.collected.includes(p.id);
   const b = c.buildings.find((x) => x.id === p.buildingId);
+  const home = c.clusters.find((x) => x.id === p.clusters[0]);
   return (
     <article className="mx-auto max-w-[640px]">
-      <div className="grid place-items-center">
-        <Mascot project={p} size={170} />
-      </div>
-      <p className="mt-2 text-sm font-semibold text-muted">Project {p.n}</p>
+      <p className="flex items-center gap-3">
+        <span
+          className="grid size-16 place-items-center font-display text-[34px]"
+          style={{ background: home?.color, color: inkOn(home?.color ?? "#fbed21") }}
+        >
+          {p.n}
+        </span>
+        <span className="text-sm font-semibold text-muted">Project {p.n}</span>
+      </p>
       <h1 className="text-[clamp(42px,7vw,68px)]">{p.title}</h1>
       {p.fullTitle !== p.title && <p className="mt-1 text-muted">{p.fullTitle}</p>}
       <p className="mt-3 text-lg">{p.oneLiner}</p>
@@ -41,20 +43,20 @@ export function ProjectDetail({ id }: { id: string }) {
         </dd>
         <dt className="text-muted">Access</dt>
         <dd>{p.stepFree ? "Step-free" : b?.hasLift ? "Lift available" : "Stairs only"}</dd>
-        <dt className="text-muted">Badge</dt>
-        <dd>{got ? "Collected" : "At the back of the exhibit. Tap your phone on the mascot or its card."}</dd>
+        {badges && (
+          <>
+            <dt className="text-muted">Badge</dt>
+            <dd>{got ? "Collected" : "At the back of the exhibit. Tap your phone on the mascot or its card."}</dd>
+          </>
+        )}
       </dl>
       <div className="mt-5 flex flex-wrap gap-2">
         <ButtonLink href={`/map?to=${p.id}`}>Show on map</ButtonLink>
-        <Button variant="ghost" onClick={() => setPoster(true)}>
-          Share poster
-        </Button>
-        {!got && <NfcScan />}
+        {badges && !got && <NfcScan />}
         <ButtonLink variant="ghost" href="/projects">
           All projects
         </ButtonLink>
       </div>
-      {poster && <PosterShare project={p} onClose={() => setPoster(false)} />}
     </article>
   );
 }

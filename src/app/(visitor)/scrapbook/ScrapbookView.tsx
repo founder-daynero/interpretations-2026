@@ -13,7 +13,7 @@ export function ScrapbookView() {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-[clamp(42px,7vw,68px)]">Scrapbook</h1>
+        <h1 className="text-[clamp(42px,7vw,68px)]">My badges</h1>
         <p className="text-sm text-muted">
           {s.collected.length} of {c.projects.length} badges · <Link href="/account">Save them to an account</Link>
         </p>
@@ -69,7 +69,7 @@ export function ScrapbookView() {
                 </div>
                 <b className="block text-sm leading-tight">{p.title}</b>
                 <span className="text-[13px] text-muted">
-                  {got ? "Collected" : s.picks.includes(p.id) ? "In your journey" : c.buildingName(p.buildingId)}
+                  {got ? "Collected" : s.picks.includes(p.id) ? "In your plan" : c.buildingName(p.buildingId)}
                 </span>
               </Link>
             </li>

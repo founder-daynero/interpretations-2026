@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useRouter } from "next/navigation";
 import type { Catalog, CampusEvent, Project } from "@/lib/domain/types";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { doorPin } from "@/lib/streetview/doors";
+import { buildWalks } from "@/lib/streetview/walks";
 
 export interface ClientCatalog extends Catalog {
   source: "db" | "seed";
@@ -52,10 +54,14 @@ export function CatalogProvider({
   const value = useMemo<ClientCatalog>(() => {
     void version;
     const names = new Map(catalog.buildings.map((b) => [b.id, b.name]));
+    // A confirmed room whose door was read off the footage routes to that door, pinned or not.
+    const walks = buildWalks(catalog.buildings, catalog.settings.metresPerUnit);
+    const projects = catalog.projects.map((p) => (p.roomPin ? p : { ...p, roomPin: doorPin(p, walks) }));
     return {
       ...catalog,
-      byId: new Map(catalog.projects.map((p) => [p.id, p])),
-      byN: new Map(catalog.projects.map((p) => [p.n, p])),
+      projects,
+      byId: new Map(projects.map((p) => [p.id, p])),
+      byN: new Map(projects.map((p) => [p.n, p])),
       eventById: new Map(catalog.events.map((e) => [e.id, e])),
       buildingName: (id) => names.get(id) ?? id,
     };

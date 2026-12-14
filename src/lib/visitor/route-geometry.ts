@@ -1,6 +1,7 @@
 import { buildingPoint, door, projectPosition, type Placed } from "@/lib/domain/campus";
 import type { Plan } from "@/lib/domain/routing";
 import type { Building, Catalog, Point } from "@/lib/domain/types";
+import { BRAND, clusterColour } from "@/lib/theme";
 
 /** Polyline for one leg, following the walking model: out through a door, across, in through a door. */
 export function legPoints(a: Placed, b: Placed, buildings: Building[]): Point[] {
@@ -15,6 +16,8 @@ export interface RouteStopPoint extends Placed {
   kind: "project" | "event";
   id: string;
   label: string;
+  /** The stop's cluster colour (a project's first discipline), the same as on its project tile. */
+  color: string;
 }
 
 export function routeGeometry(plan: Plan, from: Placed, catalog: Pick<Catalog, "projects" | "buildings">) {
@@ -26,6 +29,7 @@ export function routeGeometry(plan: Plan, from: Placed, catalog: Pick<Catalog, "
           kind: "project",
           id: s.project.id,
           label: s.project.title,
+          color: clusterColour(s.project.clusters[0] ?? ""),
         }
       : {
           ...buildingPoint(s.event.buildingId, catalog.buildings),
@@ -33,6 +37,7 @@ export function routeGeometry(plan: Plan, from: Placed, catalog: Pick<Catalog, "
           kind: "event",
           id: s.event.id,
           label: s.event.title,
+          color: BRAND.black,
         },
   );
   const legs: Point[][] = [];

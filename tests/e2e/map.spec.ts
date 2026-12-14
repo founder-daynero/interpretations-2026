@@ -1,42 +1,73 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Waits until the map has settled: hydrated, and, where WebGL is available, with the 3D campus
- * already in place of the flat plan. A tap made while the 3D campus takes over can be lost, which
- * made the street view tests flaky on slow CI phones.
+ * Waits until the map has settled: the 3D campus, or the flat plan on a browser without WebGL.
+ * A tap made while the 3D campus mounts can be lost, which made the street view tests flaky.
  */
 async function settled(page: Page) {
   await expect(page.getByRole("heading", { name: "Campus map" })).toBeAttached();
-  const views = page.getByRole("group", { name: "Map view" });
-  await expect(async () => {
-    if (await views.isVisible()) await expect(page.getByTestId("map-3d")).toBeVisible({ timeout: 1000 });
-    else await expect(page.getByRole("img", { name: /Campus plan/ })).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await expect(page.getByTestId("map-3d").or(page.getByRole("img", { name: /Campus plan/ }))).toBeVisible({
+    timeout: 20_000,
+  });
 }
 
-test("map page shows the flat plan first and can switch to 3D", async ({ page }) => {
-  await page.goto("/map");
-  await expect(page.getByRole("heading", { name: "Campus map" })).toBeAttached();
-  const flat = page.getByRole("img", { name: /Campus plan/ });
-  const to2d = page.getByRole("button", { name: "2D", exact: true });
-  if (await page.getByRole("group", { name: "Map view" }).isVisible()) {
-    // With WebGL the 3D campus loads behind the plan and takes over.
-    await expect(page.getByTestId("map-3d")).toBeVisible({ timeout: 15_000 });
-    await to2d.click();
+test("the map switches between the 3D campus and the 2D plan, with floors on the plan", async ({ page }) => {
+  await page.goto("/map?to=p10");
+  await settled(page);
+  const views = page.getByRole("group", { name: "Map view" });
+  // Without WebGL there is only the plan, and no switch.
+  if (!(await views.isVisible())) {
+    await expect(page.getByRole("img", { name: /Campus plan/ })).toBeVisible();
+    return;
   }
-  await expect(flat).toBeVisible();
+  await views.getByRole("button", { name: "2D", exact: true }).click();
+  const plan = page.getByRole("img", { name: /Campus plan/ });
+  await expect(plan).toBeVisible();
+  await page.getByRole("group", { name: "Floor" }).getByRole("button", { name: "Floor 2" }).click();
+  await expect(plan).toHaveAttribute("aria-label", /Showing floor 2/);
+  // The steps are always out, so the current step is drawn on the plan.
+  await expect(page.getByTestId("active-leg")).toBeAttached();
+  await views.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(page.getByTestId("map-3d").or(page.getByTestId("map-loading"))).toBeVisible();
 });
 
-test("street view opens where you are, with a guide to a project", async ({ page }) => {
+test("the destination sits beside the steps, which swipe without opening anything", async ({ page }) => {
+  await page.goto("/map?to=p10");
+  await settled(page);
+  await expect(page.getByTestId("step-destination")).toContainText("Ghost of a Garden");
+  const current = page.getByTestId("route-steps").locator('li[aria-current="step"]');
+  await expect(current).toContainText("Step 1 of");
+  await page.getByRole("list", { name: /Steps, swipe/ }).press("ArrowRight");
+  await expect(current).toContainText("Step 2 of");
+  await expect(page.getByRole("button", { name: "See this step" })).toBeVisible();
+});
+
+test("the location pill recentres, changes and zooms out to the campus", async ({ page }) => {
   await page.goto("/map");
+  await page.evaluate(() =>
+    localStorage.setItem("interp26-visitor", JSON.stringify({ version: 1, gate: "rooh", onboarded: true })),
+  );
+  await page.reload();
+  await settled(page);
+  await expect(page.getByTestId("here-status")).toContainText("Rooh reception");
+  await expect(page.getByRole("button", { name: "Campus", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await expect(page.getByTestId("here-picker")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Whole campus" })).toHaveCount(0);
+});
+
+test("street view opens at the current step, with a guide to the project", async ({ page }) => {
+  await page.goto("/map?to=p10");
   await settled(page);
   const sv = page.getByRole("dialog", { name: "Street view" });
   await expect(async () => {
-    if (!(await sv.isVisible())) await page.getByRole("button", { name: "Street view", exact: true }).click();
+    if (!(await sv.isVisible())) {
+      await page.getByRole("button", { name: "See this step" }).click();
+    }
     await expect(sv).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 20_000 });
-  // You start at the main gate, the Rooh reception: ROOH's ground floor, which has its own footage now.
-  await expect(sv.getByTestId("sv-here")).toContainText("You are here: ROOH, ground floor");
+  // It opens where step 1 starts, the walk out of the reception.
+  await expect(sv.getByTestId("sv-here")).toContainText("You are here:");
   await sv.getByLabel("Find a project").selectOption("p10");
   await expect(sv.getByTestId("sv-guide")).toContainText("Ghost of a Garden");
   // A route in steps, not a straight line: it crosses the courtyard and goes in by the door.
@@ -50,7 +81,8 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   await settled(page);
   // Retry until the page has hydrated and the pick opens the building's panel.
   await expect(async () => {
-    await page.getByRole("combobox").filter({ hasText: "Find a building" }).selectOption("RAS");
+    await page.getByTestId("find-box").fill("RAS");
+    await page.getByRole("option", { name: "RAS", exact: true }).click();
     await expect(page.getByTestId("floor-chips")).toBeVisible({ timeout: 1000 });
   }).toPass();
   // Every floor is listed; the ones with no footage are there but can't be picked.
@@ -67,11 +99,14 @@ test("street view opens in the building and floor you picked", async ({ page }) 
 
 test("the map shows where you are, following your last badge", async ({ page }) => {
   await page.goto("/map");
-  await expect(page.getByTestId("here-status")).toContainText("You are here:");
+  // Nothing scanned or picked yet, so the pill asks instead of guessing; tapping it offers gates and buildings.
+  await expect(page.getByTestId("here-status")).toContainText("Where are you?");
+  await page.getByTestId("here-status").click();
+  await expect(page.getByTestId("here-picker")).toBeVisible();
   await page.goto("/t/demo-12");
   await expect(page.getByTestId("badge-result")).toHaveAttribute("data-status", "collected");
   await page.goto("/map");
-  await expect(page.getByTestId("here-status")).toContainText("at Project 12");
+  await expect(page.getByTestId("here-status")).toContainText("Project 12");
   // The pin is a label in the 3D scene, which can take over 5 s to mount on CI's software renderer.
   await expect(page.getByTestId("you-are-here").first()).toBeVisible({ timeout: 15_000 });
 });

@@ -6,7 +6,7 @@ import { Button, Card } from "@/components/ui";
 import { OAuthButtons } from "@/components/OAuthButtons";
 import { rememberReturn } from "@/lib/env";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { useVisitor } from "@/lib/visitor/hooks";
+import { useBadgesOn, useVisitor } from "@/lib/visitor/hooks";
 import { ensureSession, setPostcard } from "@/lib/visitor/sync";
 import { visitorStore } from "@/lib/visitor/state";
 import { SIGNIN_COPY } from "@/lib/copy";
@@ -19,6 +19,9 @@ import { SIGNIN_COPY } from "@/lib/copy";
 export function AccountView() {
   const db = supabaseBrowser();
   const s = useVisitor();
+  const badges = useBadgesOn();
+  // With badges off this page is only about keeping your plan and getting the postcard.
+  const heading = badges ? "Save your badges" : "Your journey postcard";
   const params = useSearchParams();
   const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState("");
@@ -35,9 +38,10 @@ export function AccountView() {
   if (!db) {
     return (
       <Card className="max-w-[560px]">
-        <h1 className="text-[40px]">Save your badges</h1>
+        <h1 className="text-[40px]">{heading}</h1>
         <p className="mt-2">
-          Sign-in turns on once the live database is connected. Your badges are saved on this phone for now.
+          Sign-in turns on once the live database is connected.{" "}
+          {badges ? "Your badges are saved on this phone for now." : "Your plan is saved on this phone for now."}
         </p>
       </Card>
     );
@@ -65,13 +69,14 @@ export function AccountView() {
 
   return (
     <div className="max-w-[560px]">
-      <h1 className="text-[clamp(42px,7vw,68px)]">Save your badges</h1>
+      <h1 className="text-[clamp(42px,7vw,68px)]">{heading}</h1>
       {anonymous ? (
         <>
           <p className="mt-2">
-            You have {s.collected.length} badge{s.collected.length === 1 ? "" : "s"}, saved on this phone without an
-            account. Sign in to keep them if you switch phones or clear your browser. We only store your email or
-            sign-in id, nothing else.
+            {badges
+              ? `You have ${s.collected.length} badge${s.collected.length === 1 ? "" : "s"}, saved on this phone without an account. Sign in to keep them if you switch phones or clear your browser.`
+              : "Leave your email and we send a postcard of your journey once, after the show. Sign in too if you want your plan on another phone."}{" "}
+            We only store your email or sign-in id, nothing else.
           </p>
           <Card className="mt-5 grid gap-4">
             <OAuthButtons next="/account" link />
@@ -96,7 +101,8 @@ export function AccountView() {
       ) : (
         <Card className="mt-5">
           <p>
-            Signed in as <b>{user?.email ?? "your account"}</b>. Your badges are saved to your account.
+            Signed in as <b>{user?.email ?? "your account"}</b>.{" "}
+            {badges ? "Your badges are saved to your account." : "Your plan is saved to your account."}
           </p>
           <Button variant="ghost" className="mt-3" onClick={() => db.auth.signOut()}>
             Sign out
