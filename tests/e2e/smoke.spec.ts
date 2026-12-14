@@ -264,3 +264,13 @@ test("no badges, even for students", async ({ page }) => {
     "Events",
   ]);
 });
+
+test("with badges off, My plan still links to sign-in and the after-show postcard", async ({ page }) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: "Skip, just show me the map" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await page.getByRole("link", { name: "My plan", exact: true }).click();
+  await page.getByTestId("postcard-link").getByRole("link").click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("heading", { name: "Your journey postcard" })).toBeVisible();
+});

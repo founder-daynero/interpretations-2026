@@ -146,6 +146,7 @@ function JourneyPanel() {
               );
             })}
           </ol>
+          <PostcardLink />
         </div>
       </div>
       <div className="flex flex-none flex-wrap gap-2">
@@ -429,6 +430,30 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * The one way in to sign-in and the after-show postcard now that badges are off: a quiet line at the end
+ * of the journey, so the plan keeps the artifact's look and the Supabase sign-in still has a door.
+ */
+function PostcardLink() {
+  const s = useVisitor();
+  return (
+    <p className="mt-1 border-t border-line pt-3 text-[14px] leading-5" data-testid="postcard-link">
+      {s.postcardEmail ? (
+        <>
+          Your postcard goes to <b>{s.postcardEmail}</b> after the show.{" "}
+          <Link href="/account" className="font-semibold">
+            Change
+          </Link>
+        </>
+      ) : (
+        <Link href="/account" className="font-semibold">
+          Get a postcard of your journey by email after the show
+        </Link>
+      )}
+    </p>
   );
 }
 
