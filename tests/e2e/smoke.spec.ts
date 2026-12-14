@@ -64,6 +64,7 @@ test("a gate link reaches the map in three taps and builds a five-stop journey",
 test("the picker says how many projects the chosen disciplines cover", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await expect(page.getByText("Nothing picked? You’ll get a mix across every field.")).toBeVisible();
   await page.getByRole("button", { name: /^AI and machine learning/ }).click();
   await expect(page.getByText(/^\d+ of 35 projects match$/)).toBeVisible();
@@ -136,6 +137,7 @@ test("screens below the main tabs have a back button", async ({ page }) => {
 test("disciplines can be picked with the keyboard", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: /^Sound design/ }).focus();
   await page.keyboard.press("Space");
   await expect(page.getByRole("button", { name: /^Sound design/ })).toHaveAttribute("aria-pressed", "true");
@@ -147,6 +149,7 @@ test("disciplines can be picked with the keyboard", async ({ page }) => {
 test("attending an event adds it to the journey", async ({ page }) => {
   await page.goto("/g/rooh");
   await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "Events", exact: true }).click();
@@ -217,6 +220,7 @@ test("every screen has a back button, and start over returns to the welcome with
 }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map/);
   const banner = page.getByRole("banner");
@@ -239,6 +243,7 @@ test("every screen has a back button, and start over returns to the welcome with
 test("opened fresh, back on the plan goes to the welcome instead of leaving the guide", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map/);
   // A new tab on the plan, as from a bookmark: nothing earlier in this tab.
@@ -251,18 +256,34 @@ test("opened fresh, back on the plan goes to the welcome instead of leaving the 
   ).toBeVisible();
 });
 
-test("no badges, even for students", async ({ page }) => {
-  await page.goto("/projects");
-  await page.evaluate(() =>
-    localStorage.setItem("interp26-visitor", JSON.stringify({ version: 1, persona: "srishti-student" })),
-  );
-  await page.reload();
+test("a student sees the scrapbook page, and saying yes adds the Scrapbook tab", async ({ page }) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await expect(page.getByTestId("scrapbook-intro")).toBeVisible();
+  await page.getByRole("button", { name: "Start my scrapbook" }).click();
+  await page.getByRole("button", { name: "Show me a mix" }).click();
+  await expect(page).toHaveURL(/\/map/);
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText([
     "Map",
     "My plan",
     "Projects",
+    "Scrapbook",
     "Events",
   ]);
+  await page.goto("/scrapbook");
+  await expect(page.getByRole("heading", { name: "My scrapbook" })).toBeVisible();
+});
+
+test("sign-in is in the header on every screen", async ({ page }) => {
+  await page.goto("/projects");
+  await page.getByRole("banner").getByTestId("sign-in").click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("every discipline shows on the picker with its icon", async ({ page }) => {
+  await page.goto("/start?step=interests");
+  await expect(page.getByRole("list", { name: "Disciplines" }).getByRole("listitem")).toHaveCount(14);
 });
 
 test("with badges off, My plan still links to sign-in and the after-show postcard", async ({ page }) => {
@@ -272,5 +293,5 @@ test("with badges off, My plan still links to sign-in and the after-show postcar
   await page.getByRole("link", { name: "My plan", exact: true }).click();
   await page.getByTestId("postcard-link").getByRole("link").click();
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByRole("heading", { name: "Your journey postcard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });

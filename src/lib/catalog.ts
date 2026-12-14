@@ -39,16 +39,26 @@ async function loadFromDb(): Promise<LoadedCatalog> {
   const err = [clusters, buildings, gates, projects, events, zones, settings].find((r) => r.error)?.error;
   if (err) throw new Error(`catalog load failed: ${err.message}`);
 
+  // A database that hasn't run the 14-disciplines migration still holds the first draft's 8 clusters, and
+  // only two of their ids exist in the app, so nearly every project would lose its disciplines. Until the
+  // migration runs, take the disciplines from the seed (projects by number, events by title).
+  const rowIds = new Set((clusters.data as ClusterRow[]).map((c) => c.id));
+  const oldDisciplines = !CLUSTER_IDS.every((id) => rowIds.has(id));
+  const seedProjectClusters = new Map(SEED_CATALOG.projects.map((p) => [p.n, p.clusters]));
+  const seedEventClusters = new Map(SEED_CATALOG.events.map((e) => [e.title, e.clusters]));
+
   return {
     source: "db",
-    clusters: (clusters.data as ClusterRow[]).map((c) => ({
-      id: c.id as ClusterId,
-      name: c.name,
-      official: c.official,
-      blurb: c.blurb,
-      // The brand colour from the code, not the row: the database may still hold the first draft's.
-      color: clusterColour(c.id),
-    })),
+    clusters: oldDisciplines
+      ? SEED_CATALOG.clusters
+      : (clusters.data as ClusterRow[]).map((c) => ({
+          id: c.id as ClusterId,
+          name: c.name,
+          official: c.official,
+          blurb: c.blurb,
+          // The brand colour from the code, not the row: the database may still hold the first draft's.
+          color: clusterColour(c.id),
+        })),
     buildings: (buildings.data as BuildingRow[]).map((b) => ({
       id: b.id,
       name: b.name,
@@ -74,7 +84,10 @@ async function loadFromDb(): Promise<LoadedCatalog> {
       title: p.title,
       fullTitle: p.full_title,
       oneLiner: p.one_liner,
-      clusters: asClusters((p.project_clusters ?? []).map((x) => x.cluster_id)),
+      clusters:
+        oldDisciplines && seedProjectClusters.has(p.n)
+          ? seedProjectClusters.get(p.n)!
+          : asClusters((p.project_clusters ?? []).map((x) => x.cluster_id)),
       buildingId: p.building_id,
       room: p.room,
       floor: p.floor,
@@ -92,7 +105,8 @@ async function loadFromDb(): Promise<LoadedCatalog> {
       durationMin: e.duration_min,
       buildingId: e.building_id,
       room: e.room,
-      clusters: asClusters(e.clusters),
+      clusters:
+        oldDisciplines && seedEventClusters.has(e.title) ? seedEventClusters.get(e.title)! : asClusters(e.clusters),
       projectN: e.project_n,
       cancelled: e.cancelled,
     })),

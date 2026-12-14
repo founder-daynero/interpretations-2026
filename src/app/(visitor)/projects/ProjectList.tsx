@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { inkOn } from "@/components/OnboardingParts";
-import { Swatch } from "@/components/ui";
+import { ClusterIcon } from "@/components/ClusterIcon";
 import { floorName } from "@/lib/domain/campus";
 import type { Cluster, ClusterId, Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
@@ -92,7 +92,7 @@ export function ProjectList() {
                       on ? "border-fixed-ink" : "border-line text-ink hover:border-ink"
                     }`}
                   >
-                    <Swatch color={k.color} className={`size-2.5 ${on ? "ring-1 ring-current" : ""}`} />
+                    <ClusterIcon id={k.id} className={`size-6 ${on ? "ring-1 ring-current" : ""}`} />
                     {k.name}
                     <span className={on ? "opacity-75" : "text-muted"}>{counts.get(k.id)}</span>
                   </button>
@@ -195,10 +195,11 @@ function ProjectTile({
               {tags.map((k) => (
                 <span
                   key={k.id}
-                  className={`border px-1.5 py-px text-[11px] leading-snug font-semibold ${
+                  className={`flex items-center gap-1 border py-px pr-1.5 pl-0.5 text-[11px] leading-snug font-semibold ${
                     chosen.has(k.id) ? "border-fixed-ink bg-yellow text-fixed-ink" : "border-line text-muted"
                   }`}
                 >
+                  <ClusterIcon id={k.id} className="size-4" />
                   {k.name}
                 </span>
               ))}
@@ -221,7 +222,7 @@ function ProjectTile({
                   key={id}
                   className="flex items-center gap-1.5 border border-line px-2 py-0.5 font-condensed text-[13px] font-semibold tracking-[0.04em] uppercase"
                 >
-                  <Swatch color={k.color} className="size-2.5" />
+                  <ClusterIcon id={k.id} className="size-5" />
                   {k.name}
                 </span>
               );

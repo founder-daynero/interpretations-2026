@@ -23,7 +23,8 @@ export function EventReminders() {
           const text = `${e.title} starts in 10 minutes, ${c.buildingName(e.buildingId)}, ${e.room}.`;
           setToast(text);
           try {
-            if (Notification.permission === "granted") new Notification("Interpretations", { body: text });
+            if (Notification.permission === "granted")
+              new Notification("Interpretations", { body: text, tag: `event-${e.id}` });
           } catch {
             /* not supported */
           }

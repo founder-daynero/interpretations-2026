@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { useBadgesOn, useHydrated, useProgress } from "@/lib/visitor/hooks";
+import { useBadgesOn, useHydrated, useProgress, useVisitor } from "@/lib/visitor/hooks";
 import { VisitorSync } from "./VisitorSync";
 import { EventReminders } from "./EventReminders";
 import { Logo, SmiLogo } from "./Brand";
@@ -32,7 +32,7 @@ const TABS = [
   },
   {
     href: "/scrapbook",
-    label: "Badges",
+    label: "Scrapbook",
     // An open book.
     icon: <path d="M12 6.5C10 5 7 4.5 3 5v14c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5ZM12 6.5v14" />,
   },
@@ -54,6 +54,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { back } = useBack();
   const hydrated = useHydrated();
   const { points } = useProgress();
+  // Points only show once a mascot is collected: picks and events alone earn some, which read as a bug.
+  const collected = useVisitor().collected.length;
   // Badges are opt-in (students by default): for everyone else the tab and the save pill stay out of the way.
   const badges = useBadgesOn();
   const tabs = badges ? TABS : TABS.filter((t) => t.href !== "/scrapbook");
@@ -132,26 +134,33 @@ export function AppShell({ children }: { children: ReactNode }) {
           </svg>
           Start over
         </Link>
-        {badges && (
-          <Link
-            href="/account"
-            className="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink"
-            aria-label={`${hydrated ? points : 0} points. Save your badges`}
+        {/* Sign-in is always one tap away: Google or an email link, for the plan, the scrapbook and the postcard.
+            A person icon on phones; on wider screens it says what it is, with the scrapbook count for students. */}
+        <Link
+          href="/account"
+          data-testid="sign-in"
+          className="flex min-h-10 flex-none items-center gap-1.5 rounded-full border border-line px-2.5 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink md:min-h-11 md:px-3.5 md:text-[14px]"
+          aria-label={badges && hydrated && collected > 0 ? `${points} points. Sign in to save them` : "Sign in"}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-5 flex-none"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            aria-hidden
           >
-            {/* TRIZ 22 (blessing in disguise): "★ 0" read as a broken score. Before the first badge it says
-              what the button is for; after, the count becomes the reason to save. */}
-            {hydrated && points > 0 ? (
-              <>
-                <span aria-hidden>★ {points}</span>
-                <span className="ml-1.5" aria-hidden>
-                  Save
-                </span>
-              </>
-            ) : (
-              <span aria-hidden>Save badges</span>
-            )}
-          </Link>
-        )}
+            <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0" />
+          </svg>
+          {badges && hydrated && collected > 0 ? (
+            <span aria-hidden>★ {points}</span>
+          ) : (
+            <span className="hidden md:inline" aria-hidden>
+              Sign in
+            </span>
+          )}
+        </Link>
       </header>
       <VisitorSync />
       <EventReminders />

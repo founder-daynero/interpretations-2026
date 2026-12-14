@@ -11,6 +11,7 @@ import { visitorStore } from "@/lib/visitor/state";
 import { BackButton, Frame, Label, Title, textBtn } from "@/components/OnboardingParts";
 import { useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
+import { ScrapbookIntro } from "./ScrapbookIntro";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
 
 const onBlueBtn =
@@ -23,7 +24,7 @@ const onBlueBtn =
  */
 const panelColours = { "--blue": "#000000", "--on-blue": "#fbed21", "--muted": "#b3b3b3" } as CSSProperties;
 
-const STEPS = ["welcome", "child", "interests"] as const;
+const STEPS = ["welcome", "scrapbook", "child", "interests"] as const;
 type Step = (typeof STEPS)[number];
 
 /** The three buttons on the welcome screen, and the persona each one sets. */
@@ -111,6 +112,14 @@ export function Onboarding() {
           <Frame label="Your route">
             <p className="font-display text-3xl">Planning your route…</p>
           </Frame>
+        ) : step === "scrapbook" ? (
+          <ScrapbookIntro
+            onBack={back}
+            onChoose={(on) => {
+              visitorStore.set((st) => ({ ...st, badges: on }));
+              setStep("interests");
+            }}
+          />
         ) : step === "child" ? (
           <FindChild
             onBack={back}
@@ -223,7 +232,8 @@ export function Onboarding() {
               className={`${onBlueBtn} min-h-14 border-yellow bg-yellow whitespace-nowrap text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]`}
               onClick={() => {
                 setPersona(g.persona);
-                setStep("interests");
+                // Students first see what the digital scrapbook is, and choose whether to collect.
+                setStep(g.id === "student" ? "scrapbook" : "interests");
               }}
             >
               {g.label}
