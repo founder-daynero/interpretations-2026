@@ -136,7 +136,7 @@ export function Onboarding() {
         ) : (
           <Frame label="What to see" step={1} steps={2} onBack={back}>
             <div className="mb-8">
-              <Title lead="Find your" word="kind of work." />
+              <Title lead="Choose your" word="journey." />
             </div>
             {child && (
               <p className="mb-6 rounded-card border border-line bg-panel px-4 py-3 text-sm">

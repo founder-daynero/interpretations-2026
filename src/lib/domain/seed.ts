@@ -393,10 +393,50 @@ const RAW: [number, string, string, string][] = [
   ],
 ];
 
+/**
+ * Where each Interim project is shown, from the organisers' "Interim project / exhibition spaces" sheet
+ * (14 December 2026): building, floor and the room or spot as they wrote it. Projects missing from the
+ * sheet keep a sample room until the organisers place them. RASA is the RAS block.
+ */
+const SPACES: Record<number, { building: string; floor: number; room: string }> = {
+  1: { building: "RAQS", floor: 0, room: "003" },
+  2: { building: "RAQS", floor: 0, room: "003" },
+  3: { building: "RTA", floor: 0, room: "Site-specific installations around the campus" },
+  4: { building: "ROOH", floor: 0, room: "Mezzanine and staircase behind the clay studio" },
+  5: { building: "RAS", floor: 5, room: "504" },
+  6: { building: "RAS", floor: 0, room: "003 and the outside wall" },
+  7: { building: "RAS", floor: 4, room: "401, and four bamboo poles in the courtyard" },
+  8: { building: "ROOH", floor: 0, room: "Wall outside the clay studio" },
+  9: { building: "RAQS", floor: 4, room: "402" },
+  10: { building: "RAQS", floor: 1, room: "1st floor landing, next to the EVS box" },
+  12: { building: "RAQS", floor: 0, room: "Near 003" },
+  13: { building: "RAQS", floor: 5, room: "504" },
+  14: { building: "RAAH", floor: 0, room: "001" },
+  15: { building: "RAS", floor: 0, room: "Dark room, and outside the ROOH clay studio" },
+  16: { building: "RTA", floor: 0, room: "002" },
+  17: { building: "RAQS", floor: 4, room: "4th floor wall" },
+  18: { building: "RAS", floor: 5, room: "501 to 503" },
+  19: { building: "RTA", floor: 0, room: "Central courtyard, several installations" },
+  20: { building: "ROOH", floor: 0, room: "Garden outside the ROOH foyer, and between RAAH and RIZQ" },
+  21: { building: "RTA", floor: 0, room: "003" },
+  23: { building: "RAQS", floor: 0, room: "003 (performance), with pieces in 403" },
+  24: { building: "RTA", floor: 0, room: "Four screens around the campus" },
+  25: { building: "ROOH", floor: 0, room: "Clay studio" },
+  26: { building: "RAS", floor: 0, room: "Wall opposite the paint studio" },
+  27: { building: "RAS", floor: 1, room: "104" },
+  29: { building: "RAQS", floor: 0, room: "Outside 003" },
+  30: { building: "RAQS", floor: 1, room: "101" },
+  31: { building: "RAQS", floor: 0, room: "Courtyard by the library" },
+  32: { building: "RAQS", floor: 5, room: "506, screening room" },
+  33: { building: "ROOH", floor: 0, room: "Courtyard entry wall, and a mural wall on RAQS 5th floor" },
+  35: { building: "RAQS", floor: 0, room: "001" },
+};
+
 export const PROJECTS: Project[] = (() => {
   const perBuilding: Record<string, number> = {};
   return RAW.map(([n, title, fullTitle, oneLiner]) => {
-    const buildingId = sampleBuilding(n);
+    const placed = SPACES[n];
+    const buildingId = placed?.building ?? sampleBuilding(n);
     perBuilding[buildingId] = (perBuilding[buildingId] ?? 0) + 1;
     const clusters = (Object.keys(CLUSTER_MEMBERS) as ClusterId[]).filter((c) => CLUSTER_MEMBERS[c].includes(n));
     return {
@@ -407,11 +447,11 @@ export const PROJECTS: Project[] = (() => {
       oneLiner,
       clusters,
       buildingId,
-      // Sample: ground-floor rooms 001, 002 and so on (rooms are numbered by floor: 501 is on the 5th).
-      room: `0${String(perBuilding[buildingId]).padStart(2, "0")}`,
-      floor: 0,
-      roomConfirmed: false,
-      stepFree: true,
+      // Unplaced projects get a sample ground-floor room: 001, 002 and so on.
+      room: placed?.room ?? `0${String(perBuilding[buildingId]).padStart(2, "0")}`,
+      floor: placed?.floor ?? 0,
+      roomConfirmed: !!placed,
+      stepFree: !placed || placed.floor === 0 || !!BUILDINGS.find((b) => b.id === buildingId)?.hasLift,
     };
   });
 })();
