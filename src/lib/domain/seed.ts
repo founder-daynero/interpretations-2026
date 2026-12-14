@@ -8,7 +8,7 @@
  *   the offline fallback used by previews and tests.
  */
 import type { Building, CampusEvent, Catalog, Cluster, ClusterId, Gate, MediaZone, Project, Settings } from "./types";
-import { clusterColour } from "@/lib/theme";
+import { clusterColour } from "../theme.ts";
 
 export const CLUSTERS: Cluster[] = [
   {
