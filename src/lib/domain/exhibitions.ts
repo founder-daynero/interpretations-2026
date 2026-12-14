@@ -16,8 +16,6 @@ export interface Exhibition {
   bg: string;
   name_ink: string;
   ink: string;
-  /** How many projects the organisers expect, shown until the catalog has them. Null if unknown. */
-  expected: number | null;
 }
 
 export const EXHIBITIONS: Exhibition[] = [
@@ -29,7 +27,6 @@ export const EXHIBITIONS: Exhibition[] = [
     bg: "#E52E82",
     name_ink: "#FFFFFF",
     ink: "#0F1238",
-    expected: 35,
   },
   {
     id: "intersections",
@@ -39,7 +36,6 @@ export const EXHIBITIONS: Exhibition[] = [
     bg: "#278D73",
     name_ink: "#E6C328",
     ink: "#FFFFFF",
-    expected: 16,
   },
   {
     id: "interlude",
@@ -49,7 +45,6 @@ export const EXHIBITIONS: Exhibition[] = [
     bg: "#4B1BD1",
     name_ink: "#FBED21",
     ink: "#FFFFFF",
-    expected: null,
   },
 ];
 

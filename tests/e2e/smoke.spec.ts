@@ -311,9 +311,8 @@ test("the welcome asks which of the three exhibitions, then Guest or Learner", a
   await page.goto("/start");
   const shows = page.getByRole("group", { name: "I’m here for" });
   await expect(shows.getByRole("button")).toHaveCount(3);
-  await expect(shows.getByRole("button", { name: /^Interim/ })).toContainText("35 projects");
-  await expect(shows.getByRole("button", { name: /^Intersections/ })).toContainText("16 projects");
-  await expect(shows.getByRole("button", { name: /^Interlude/ })).toContainText("Coming soon");
+  // No project counts on the cards.
+  await expect(shows).not.toContainText(/projects|soon/i);
   await shows.getByRole("button", { name: /^Intersections/ }).click();
   await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
   await expect(page.getByText("Intersections", { exact: true })).toBeVisible();

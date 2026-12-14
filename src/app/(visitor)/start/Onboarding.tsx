@@ -13,13 +13,7 @@ import { useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
 import { ScrapbookIntro } from "./ScrapbookIntro";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
-import {
-  EXHIBITIONS,
-  EXHIBITION_BY_ID,
-  exhibitionOf,
-  type Exhibition,
-  type ExhibitionId,
-} from "@/lib/domain/exhibitions";
+import { EXHIBITIONS, EXHIBITION_BY_ID, type ExhibitionId } from "@/lib/domain/exhibitions";
 
 const onBlueBtn =
   "inline-flex min-h-11 items-center justify-center rounded-control border-2 font-condensed text-[17px] uppercase tracking-[0.05em] px-[18px] font-semibold";
@@ -85,11 +79,6 @@ export function Onboarding() {
   const setPersona = (id: PersonaId | null) => visitorStore.set((st) => ({ ...st, persona: id }));
   const setExhibition = (id: ExhibitionId | null) => visitorStore.set((st) => ({ ...st, exhibition: id }));
   const show = s.exhibition ? EXHIBITION_BY_ID.get(s.exhibition) : undefined;
-  /** Projects in a show: from the catalog once it has them, else the number the organisers expect. */
-  const countOf = (e: Exhibition) => {
-    const n = c.projects.filter((p) => exhibitionOf(p) === e.id).length;
-    return n || e.expected;
-  };
 
   /**
    * Builds the journey and opens the map, on the child's project if there is one. The gate is left as
@@ -271,7 +260,6 @@ export function Onboarding() {
             </p>
             <div className="grid gap-3 lg:grid-cols-3" role="group" aria-label="I’m here for">
               {EXHIBITIONS.map((e) => {
-                const n = countOf(e);
                 return (
                   <button
                     key={e.id}
@@ -281,7 +269,7 @@ export function Onboarding() {
                       setExhibition(e.id);
                       setStep("who");
                     }}
-                    className="group relative flex min-h-[132px] flex-col overflow-hidden rounded-card p-4 text-left transition-transform duration-150 ease-out active:scale-[.98] sm:p-5 lg:min-h-[220px]"
+                    className="group relative flex min-h-[132px] flex-col items-center justify-center overflow-hidden rounded-card p-4 text-center transition-transform duration-150 ease-out active:scale-[.98] sm:p-5 lg:min-h-[220px]"
                     style={{ background: e.bg, color: e.ink }}
                   >
                     <span
@@ -296,11 +284,8 @@ export function Onboarding() {
                     >
                       {e.name}
                     </span>
-                    <span className="relative mt-auto flex items-end justify-between gap-3 pt-3">
-                      <span className="font-condensed text-[17px] leading-tight font-semibold">{e.theme}</span>
-                      <span className="eyebrow shrink-0 !text-[11px] !tracking-[0.14em]">
-                        {n ? `${n} projects` : "Coming soon"}
-                      </span>
+                    <span className="relative mt-3 font-condensed text-[17px] leading-tight font-semibold">
+                      {e.theme}
                     </span>
                   </button>
                 );
