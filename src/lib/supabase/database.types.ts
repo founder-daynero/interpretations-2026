@@ -46,6 +46,8 @@ export interface ProjectRow {
   poster_url: string | null;
   /** Where the room's door is in the 360° footage; see Project.roomPin. */
   room_pin: RoomPin | null;
+  /** interim, intersections or interlude; added by the exhibitions migration. */
+  exhibition?: string;
   project_clusters?: { cluster_id: string }[];
 }
 export interface EventRow {

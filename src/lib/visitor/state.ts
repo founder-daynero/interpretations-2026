@@ -5,6 +5,7 @@
 import type { PickReason } from "@/lib/domain/curation";
 import type { Preferences } from "@/lib/domain/types";
 import type { PersonaId } from "./personas";
+import type { ExhibitionId } from "@/lib/domain/exhibitions";
 import { FRESH_START } from "./flow";
 
 export interface VisitorState {
@@ -35,6 +36,8 @@ export interface VisitorState {
   here: string | null;
   /** Who's visiting, from the first question of the welcome flow; null until answered or skipped. */
   persona: PersonaId | null;
+  /** Which show the visitor came for (Interim, Intersections or Interlude); null until picked or skipped. */
+  exhibition: ExhibitionId | null;
   /**
    * Badge collecting is opt-in: null follows the default (on for students, or once a badge is tapped),
    * true or false is the visitor's own choice.
@@ -58,6 +61,7 @@ export const EMPTY_STATE: VisitorState = {
   signinDone: false,
   here: null,
   persona: null,
+  exhibition: null,
   badges: null,
 };
 

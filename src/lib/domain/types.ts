@@ -4,6 +4,7 @@
  * where one unit is roughly one metre. `Settings.metresPerUnit` corrects this once a real
  * site measurement is known.
  */
+import type { ExhibitionId } from "./exhibitions";
 
 /**
  * Disciplines, in the words a recruiter or studio lead would search for. Each project carries two to
@@ -94,6 +95,8 @@ export interface Project {
   posterUrl?: string | null;
   /** Where the room's door is in the 360° footage, pinned from the team dashboard. Null until pinned. */
   roomPin?: RoomPin | null;
+  /** Which of the three shows it is in; missing means Interim, like the first 35. */
+  exhibition?: ExhibitionId | null;
 }
 
 /** A room's door, pinned by standing at it in street view. */

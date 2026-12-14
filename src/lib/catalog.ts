@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { CLUSTER_IDS, type Catalog, type ClusterId, type Settings } from "@/lib/domain/types";
 import { asClips } from "@/lib/domain/clips";
+import { isExhibition } from "@/lib/domain/exhibitions";
 import { SEED_CATALOG } from "@/lib/domain/seed";
 import { supabasePublic } from "@/lib/supabase/server";
 import { clusterColour } from "@/lib/theme";
@@ -96,6 +97,7 @@ async function loadFromDb(): Promise<LoadedCatalog> {
       mascotUrl: p.mascot_url,
       posterUrl: p.poster_url,
       roomPin: p.room_pin ?? null,
+      exhibition: isExhibition(p.exhibition) ? p.exhibition : "interim",
     })),
     events: (events.data as EventRow[]).map((e) => ({
       id: e.id,
