@@ -133,24 +133,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           Start over
         </Link>
         {badges && (
-        <Link
-          href="/account"
-          className="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink"
-          aria-label={`${hydrated ? points : 0} points. Save your badges`}
-        >
-          {/* TRIZ 22 (blessing in disguise): "★ 0" read as a broken score. Before the first badge it says
+          <Link
+            href="/account"
+            className="rounded-full border border-line px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink"
+            aria-label={`${hydrated ? points : 0} points. Save your badges`}
+          >
+            {/* TRIZ 22 (blessing in disguise): "★ 0" read as a broken score. Before the first badge it says
               what the button is for; after, the count becomes the reason to save. */}
-          {hydrated && points > 0 ? (
-            <>
-              <span aria-hidden>★ {points}</span>
-              <span className="ml-1.5" aria-hidden>
-                Save
-              </span>
-            </>
-          ) : (
-            <span aria-hidden>Save badges</span>
-          )}
-        </Link>
+            {hydrated && points > 0 ? (
+              <>
+                <span aria-hidden>★ {points}</span>
+                <span className="ml-1.5" aria-hidden>
+                  Save
+                </span>
+              </>
+            ) : (
+              <span aria-hidden>Save badges</span>
+            )}
+          </Link>
         )}
       </header>
       <VisitorSync />

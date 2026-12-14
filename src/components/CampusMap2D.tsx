@@ -91,10 +91,17 @@ export function CampusMap2D({
   const legColours = coloursOverride ?? stops.map((st) => st.color);
   const tone = (i: number) => legColours[i] ?? "var(--coral)";
   // A pale line gets a dark edge and a dark line a light one, so white, black and the tints all read.
-  const edge = (i: number) => (legColours[i] ? (inkOn(legColours[i]) === "#ffffff" ? "#ffffff" : "#0f1238") : "var(--casing)");
+  const edge = (i: number) =>
+    legColours[i] ? (inkOn(legColours[i]) === "#ffffff" ? "#ffffff" : "#0f1238") : "var(--casing)";
   const full = useMemo<Box>(() => {
-    const xs = [...c.buildings.flatMap((b) => [b.x - b.w, b.x + b.w]), ...c.gates.flatMap((g) => g.path.map((p) => p.x))];
-    const zs = [...c.buildings.flatMap((b) => [b.z - b.d, b.z + b.d]), ...c.gates.flatMap((g) => g.path.map((p) => p.z))];
+    const xs = [
+      ...c.buildings.flatMap((b) => [b.x - b.w, b.x + b.w]),
+      ...c.gates.flatMap((g) => g.path.map((p) => p.x)),
+    ];
+    const zs = [
+      ...c.buildings.flatMap((b) => [b.z - b.d, b.z + b.d]),
+      ...c.gates.flatMap((g) => g.path.map((p) => p.z)),
+    ];
     const pad = 9;
     const x = Math.min(...xs) - pad;
     const z = Math.min(...zs) - pad;
@@ -448,7 +455,16 @@ export function CampusMap2D({
             </text>
             {st.kind === "project" && (
               <g transform={`translate(${st.x + r * 0.75} ${st.z - r * 0.95})`}>
-                <rect x={-0.2} y={-1.05} width={2.2} height={1.8} rx={0.45} fill="#111111" stroke="#ffffff" strokeWidth={0.2} />
+                <rect
+                  x={-0.2}
+                  y={-1.05}
+                  width={2.2}
+                  height={1.8}
+                  rx={0.45}
+                  fill="#111111"
+                  stroke="#ffffff"
+                  strokeWidth={0.2}
+                />
                 <text x={0.9} y={0.32} textAnchor="middle" fontSize={1.25} fontWeight={800} fill="#ffffff">
                   {floorShort(st.floor)}
                 </text>
@@ -473,7 +489,16 @@ export function CampusMap2D({
                 d={`M${p.x - fs * 0.4} ${p.z - lift} L${p.x} ${p.z - fs * 0.55} L${p.x + fs * 0.4} ${p.z - lift} Z`}
                 fill="#0f1238"
               />
-              <rect x={p.x - w / 2} y={p.z - lift - h} width={w} height={h} rx={h / 2} fill="#0f1238" stroke="#ffffff" strokeWidth={fs * 0.12} />
+              <rect
+                x={p.x - w / 2}
+                y={p.z - lift - h}
+                width={w}
+                height={h}
+                rx={h / 2}
+                fill="#0f1238"
+                stroke="#ffffff"
+                strokeWidth={fs * 0.12}
+              />
               <text
                 x={p.x}
                 y={p.z - lift - h / 2 + fs * 0.36}

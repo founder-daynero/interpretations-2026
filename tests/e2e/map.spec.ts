@@ -6,9 +6,9 @@ import { expect, test, type Page } from "@playwright/test";
  */
 async function settled(page: Page) {
   await expect(page.getByRole("heading", { name: "Campus map" })).toBeAttached();
-  await expect(
-    page.getByTestId("map-3d").or(page.getByRole("img", { name: /Campus plan/ })),
-  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("map-3d").or(page.getByRole("img", { name: /Campus plan/ }))).toBeVisible({
+    timeout: 20_000,
+  });
 }
 
 test("the map switches between the 3D campus and the 2D plan, with floors on the plan", async ({ page }) => {

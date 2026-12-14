@@ -246,7 +246,9 @@ test("opened fresh, back on the plan goes to the welcome instead of leaving the 
   await fresh.goto("/");
   await fresh.getByRole("banner").getByRole("button", { name: "Back" }).click();
   await expect(fresh).toHaveURL(/\/start$/);
-  await expect(fresh.getByRole("dialog", { name: "Welcome" }).getByRole("button", { name: "Back to my plan" })).toBeVisible();
+  await expect(
+    fresh.getByRole("dialog", { name: "Welcome" }).getByRole("button", { name: "Back to my plan" }),
+  ).toBeVisible();
 });
 
 test("no badges, even for students", async ({ page }) => {
