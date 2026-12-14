@@ -61,15 +61,16 @@ export function InterestPicker({
     <div className="flex flex-col">
       {before}
       <Label title={title} hint={intro} />
-      <ul className="grid auto-rows-fr grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Journeys">
+      <ul className="flex flex-wrap justify-center gap-2" aria-label="Journeys">
         {c.clusters
           .filter((t) => members.has(t.id))
           .map((t) => {
             const on = picked.has(t.id);
             const names = members.get(t.id) ?? [];
             return (
-              // An odd last card spans both columns, so the grid ends on an even edge.
-              <li key={t.id} className="min-w-0 sm:[&:last-child:nth-child(odd)]:col-span-2">
+              // Every card is the same size: full width on a phone, half on wider screens. An odd last card
+              // sits centred in its row.
+              <li key={t.id} className="w-full min-w-0 sm:w-[calc(50%-4px)]">
                 <button
                   type="button"
                   aria-pressed={on}
@@ -78,7 +79,7 @@ export function InterestPicker({
                   // Picked, the card fills with the cluster's colour: the same colour its projects carry on
                   // the project list and the map.
                   style={on ? { background: t.color, color: inkOn(t.color) } : undefined}
-                  className={`grid h-full min-h-[64px] w-full grid-cols-[28px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-card border px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
+                  className={`grid h-[68px] w-full grid-cols-[28px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-card border px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
                     on ? "border-fixed-ink" : "border-line bg-bg text-ink hover:border-ink"
                   }`}
                 >
