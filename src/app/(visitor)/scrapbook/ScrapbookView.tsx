@@ -6,11 +6,13 @@ import { SpecialBadgeArt } from "@/components/SpecialBadgeArt";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useProgress, useVisitor } from "@/lib/visitor/hooks";
 import { SHEEN } from "@/lib/theme";
+import { useAccount } from "@/lib/visitor/account";
 
 export function ScrapbookView() {
   const c = useCatalog();
   const s = useVisitor();
   const { specials } = useProgress();
+  const { signedIn } = useAccount();
   // The branding crew's badge is a special badge (Behind the scenes), not an exhibit in the grid.
   const exhibits = c.projects.filter((p) => p.id !== BTS_PROJECT_ID);
   const collected = exhibits.filter((p) => s.collected.includes(p.id)).length;
@@ -19,7 +21,8 @@ export function ScrapbookView() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-[clamp(42px,7vw,68px)]">My scrapbook</h1>
         <p className="text-sm text-muted">
-          {collected} of {exhibits.length} badges · <Link href="/account">Sign in to keep them</Link>
+          {collected} of {exhibits.length} badges ·{" "}
+          {signedIn ? "Saved to your account" : <Link href="/account">Sign in to keep them</Link>}
         </p>
       </div>
       <div className="mt-4 mb-7 grid gap-3.5 md:grid-cols-3">

@@ -127,7 +127,11 @@ function PostcardCard({ accountEmail }: { accountEmail: string | null }) {
   const save = async (value: string | undefined) => {
     setBusy(true);
     const saved = await setPostcard(value);
-    visitorStore.set((st) => ({ ...st, postcardEmail: value === "" ? null : (saved ?? value ?? st.postcardEmail) }));
+    visitorStore.set((st) => ({
+      ...st,
+      postcardEmail: value === "" ? null : (saved ?? value ?? st.postcardEmail),
+      postcardDeclined: value === "",
+    }));
     setBusy(false);
   };
   return (

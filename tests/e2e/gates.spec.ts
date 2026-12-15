@@ -43,6 +43,9 @@ test("opening the site without a scan starts you at the Rooh reception, the only
   await expect(picker.getByRole("button", { name: "Rooh reception" })).toBeVisible();
   for (const name of ["Rizq gate", "Rang gate", "RTA–RAQS gate"])
     await expect(picker.getByRole("button", { name })).toHaveCount(0);
+  // Picking it closes the picker, which would otherwise sit over the tabs on wide screens.
+  await picker.getByRole("button", { name: "Rooh reception" }).click();
+  await expect(picker).toBeHidden();
   await toPlan(page);
   await expect(page.getByTestId("here-chip")).toContainText("at the Rooh reception");
 });

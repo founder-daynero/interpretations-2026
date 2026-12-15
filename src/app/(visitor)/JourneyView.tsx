@@ -413,6 +413,28 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
           )}
         </div>
       </div>
+      {/* Where it is, up front: the building in bold, then the floor and room. */}
+      {(project || stop.kind === "event") && (
+        <p
+          className="mt-3 flex items-start gap-2 rounded-control border-2 border-fixed-ink bg-white/70 px-3 py-2 text-[15px] leading-5 text-fixed-ink"
+          data-testid="stop-location"
+        >
+          <svg viewBox="0 0 24 24" className="mt-px size-5 flex-none" fill="currentColor" aria-hidden>
+            <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z" />
+          </svg>
+          <span className="sr-only">Where: </span>
+          <span>
+            <b>{c.buildingName(buildingId)}</b>
+            {project
+              ? project.roomConfirmed
+                ? `, ${floorName(project.floor)}, ${roomPhrase(project.room)}`
+                : `, ${floorName(project.floor)}`
+              : stop.kind === "event"
+                ? `, ${stop.event.room}`
+                : ""}
+          </span>
+        </p>
+      )}
       <p className={`mt-3 text-[15px] leading-[1.4] ${open ? "" : "line-clamp-2"}`}>{line}</p>
       <div id={`stop-more-${stopKey(stop)}`} hidden={!open} className="mt-3 border-t border-fixed-ink/30 pt-3">
         <p className="text-[14px] leading-5">

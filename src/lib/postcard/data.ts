@@ -1,6 +1,5 @@
 import "server-only";
 import { getCatalog } from "@/lib/catalog";
-import { HAS_SUPABASE } from "@/lib/env";
 import { mascotSrc, mascotSvg } from "@/lib/mascot";
 import type { Cluster, Project } from "@/lib/domain/types";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -20,7 +19,8 @@ export const showDate = (iso: string) =>
 /** Loads a postcard by its secret token. Null if the token is unknown or the server key isn't set. */
 export async function loadPostcard(token: string): Promise<PostcardData | null> {
   if (!TOKEN.test(token)) return null;
-  if (!HAS_SUPABASE && token === DEMO_TOKEN) return demoPostcard();
+  // The sample postcard (made-up journey) is served live too, so organisers can preview and test-send it.
+  if (token === DEMO_TOKEN) return demoPostcard();
   const db = supabaseAdmin();
   if (!db) return null;
   const { data: card } = await db
@@ -74,10 +74,10 @@ export async function buildPostcard(card: {
   return { token: card.token, email: card.email, date: showDate(when), gate, stops, badges };
 }
 
-/** In demo mode (no Supabase), /postcard/000000000000000000000000 shows a sample, for design work. */
+/** /postcard/000000000000000000000000 shows a sample postcard with a made-up journey, for previews and test sends. */
 export const DEMO_TOKEN = "0".repeat(24);
 
-async function demoPostcard(): Promise<PostcardData> {
+export async function demoPostcard(): Promise<PostcardData> {
   const c = await getCatalog();
   const picks = c.projects.filter((_, i) => i % 5 === 0).slice(0, 7);
   const building = (id: string) => c.buildings.find((b) => b.id === id)?.name ?? "";

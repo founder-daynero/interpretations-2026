@@ -14,7 +14,11 @@ import { CLUSTER_IDS, type RoomPin } from "@/lib/domain/types";
 import { showsBuilding } from "@/lib/streetview/walks";
 import { WALK_DATA } from "@/lib/streetview/walks.data";
 import { supabaseServer } from "@/lib/supabase/server";
-import { sendPendingPostcards } from "@/lib/postcard/send";
+import { sendPendingPostcards, senderMissing } from "@/lib/postcard/send";
+import { demoPostcard } from "@/lib/postcard/data";
+import { buildPostcardEmail } from "@/lib/postcard/email";
+import { sendBatch } from "@/lib/postcard/mailer";
+import { SITE_URL } from "@/lib/env";
 
 type Db = NonNullable<Awaited<ReturnType<typeof supabaseServer>>>;
 
@@ -231,6 +235,25 @@ export async function sendPostcardsNow(f: FormData) {
   done(
     path,
     `Sent ${r.sent} postcard${r.sent === 1 ? "" : "s"}. ${r.waiting} waiting for a first badge, ${r.duplicates} duplicate address${r.duplicates === 1 ? "" : "es"} skipped.`,
+  );
+}
+
+/**
+ * Emails the sample postcard to the signed-in organiser, to see the real email in a real inbox. It only ever
+ * goes to your own address, and it doesn't touch the visitors' queue.
+ */
+export async function sendTestPostcard(f: FormData) {
+  const path = back(f);
+  const staff = await getStaff();
+  if (!staff) redirect("/admin/login");
+  if (staff.role !== "admin") done(path, "Only organisers can do that.");
+  const missing = senderMissing().filter((k) => k !== "SUPABASE_SERVICE_ROLE_KEY");
+  if (missing.length) done(path, `Test postcard not sent. Missing on Vercel: ${missing.join(", ")}.`);
+  const mail = buildPostcardEmail(await demoPostcard(), SITE_URL);
+  const r = await sendBatch([{ to: staff.email, ...mail, subject: `[Test] ${mail.subject}` }]);
+  done(
+    path,
+    r.ok ? `Test postcard sent to ${staff.email}. Check your inbox (and spam).` : `Sending failed: ${r.error}`,
   );
 }
 

@@ -2,7 +2,8 @@ import { ImageResponse } from "next/og";
 import { POSTCARD_COPY as T } from "@/lib/copy";
 import { loadPostcard } from "@/lib/postcard/data";
 import { postcardFonts } from "@/lib/postcard/fonts";
-import { BRAND } from "@/lib/theme";
+import { ACCENTS, BRAND } from "@/lib/theme";
+import type { PostcardData } from "@/lib/postcard/types";
 import { LOGO_ON_DARK, SMI_LOGO } from "@/lib/postcard/brand-images";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,9 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
       }),
     ),
   );
+
+  if (new URL(req.url).searchParams.get("format") === "story")
+    return storyImage(d, (n, fallback) => images.get(n) || fallback, fonts);
 
   const perRow = Math.min(Math.max(d.badges.length, 1), 9);
   const size = Math.min(150, Math.floor(1300 / perRow) - 24);
@@ -150,5 +154,135 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
       </div>
     ),
     { width: W, height: H, fonts, headers: { "Cache-Control": "public, max-age=3600" } },
+  );
+}
+
+const SW = 1080;
+const SH = 1920;
+
+/**
+ * The story-sized picture (1080 by 1920, for Instagram or WhatsApp status): the mascots scattered like
+ * stickers on yellow, with a count and the show's name. Shares well without any reading.
+ */
+function storyImage(
+  d: PostcardData,
+  image: (n: number, fallback: string) => string,
+  fonts: Awaited<ReturnType<typeof postcardFonts>>,
+) {
+  const shown = d.badges.slice(0, 12);
+  const cols = shown.length <= 4 ? 2 : 3;
+  const size = cols === 2 ? 360 : 280;
+  const tilt = [-8, 6, -4, 9, -6, 5, -9, 4, -5, 7, -3, 8];
+  const rows: (typeof shown)[] = [];
+  for (let i = 0; i < shown.length; i += cols) rows.push(shown.slice(i, i + cols));
+  const count = d.badges.length;
+  return new ImageResponse(
+    (
+      <div
+        style={{
+          width: SW,
+          height: SH,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          background: BRAND.yellow,
+          color: BRAND.black,
+          fontFamily: "Barlow, sans-serif",
+          padding: "110px 70px 90px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            padding: "12px 30px",
+            border: `5px solid ${BRAND.black}`,
+            borderRadius: 999,
+            background: "#fff",
+            fontSize: 34,
+            fontWeight: 700,
+            letterSpacing: 4,
+          }}
+        >
+          GREETINGS FROM
+        </div>
+        {/* The logo is drawn for a dark ground, so it sits on a black tag. */}
+        <div
+          style={{
+            display: "flex",
+            marginTop: 34,
+            padding: "26px 40px",
+            background: BRAND.black,
+            borderRadius: 34,
+            transform: "rotate(-3deg)",
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={LOGO_ON_DARK.src} width={560} height={257} alt="" />
+        </div>
+        <div
+          style={{
+            display: "flex",
+            fontFamily: "Anton",
+            fontSize: 96,
+            lineHeight: 1,
+            marginTop: 40,
+            textTransform: "uppercase",
+            textAlign: "center",
+          }}
+        >
+          {count === 0 ? "I was there!" : `I collected ${count} mascot${count === 1 ? "" : "s"}!`}
+        </div>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            gap: 34,
+            flex: 1,
+            paddingBottom: 30,
+          }}
+        >
+          {rows.map((row, i) => (
+            <div key={i} style={{ display: "flex", gap: 30, justifyContent: "center" }}>
+              {row.map((b, j) => (
+                <div
+                  key={b.n}
+                  style={{
+                    width: size,
+                    height: size,
+                    borderRadius: size,
+                    background: "#fff",
+                    border: `8px solid ${BRAND.black}`,
+                    boxShadow: `10px 10px 0 ${ACCENTS.pink}`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    transform: `rotate(${tilt[(i * cols + j) % tilt.length]}deg)`,
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={image(b.n, b.image)} width={size - 40} height={size - 40} alt="" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            padding: "22px 40px",
+            background: BRAND.black,
+            color: "#fff",
+            borderRadius: 30,
+          }}
+        >
+          <div style={{ fontSize: 34, fontWeight: 700 }}>{`SMI Interim Exhibition · ${d.date}`}</div>
+          <div style={{ fontSize: 28, marginTop: 6, color: BRAND.yellow }}>#SMIInterpretations</div>
+        </div>
+      </div>
+    ),
+    { width: SW, height: SH, fonts, headers: { "Cache-Control": "public, max-age=3600" } },
   );
 }

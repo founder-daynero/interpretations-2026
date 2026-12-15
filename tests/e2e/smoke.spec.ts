@@ -244,9 +244,22 @@ test("a project page carries its class brief, and the facilitator's name finds i
 test("the postcard preview renders in demo mode", async ({ page, request }) => {
   const token = "0".repeat(24);
   await page.goto(`/postcard/${token}`);
-  await expect(page.getByRole("heading", { name: "Greetings from Interpretations 2026" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You did it!" })).toBeVisible();
+  // It arrives in an envelope; a tap opens it and the card flips over to the note on the back.
+  await page.getByTestId("envelope").click();
+  await expect(page.getByTestId("flip-card")).toBeVisible();
+  await page.getByTestId("flip-card").click();
+  await expect(page.getByTestId("flip-card")).toHaveAttribute("aria-pressed", "true");
+  // Each mascot says which project it is from.
+  await page.getByTestId("mascot").first().click();
+  await expect(page.getByText(/Hi! I.m from Project/)).toBeVisible();
   const img = await request.get(`/postcard/${token}/card`);
   expect(img.headers()["content-type"]).toBe("image/png");
+  const story = await request.get(`/postcard/${token}/card?format=story`);
+  expect(story.headers()["content-type"]).toBe("image/png");
+  const email = await (await request.get(`/postcard/${token}/email`)).text();
+  expect(email).toContain("wa.me");
+  expect(email).toContain("#badge-");
   expect((await request.get(`/postcard/${"1".repeat(24)}/card`)).status()).toBe(404);
 });
 
@@ -479,6 +492,8 @@ test("a visitor can mark a stop as done without a badge, and undo it", async ({ 
   await page.getByRole("link", { name: "My plan", exact: true }).click();
   const card = page.getByTestId("next-stop");
   const first = await card.locator("h3").innerText();
+  // Where it is, in plain sight on the card.
+  await expect(card.getByTestId("stop-location")).toContainText(/RAS|RAQS|RANG|RIZQ|ROOH|RAAH|RTA/);
   await card.getByTestId("mark-done").click();
   await expect(page.getByText("1 of 5 seen")).toBeVisible();
   await expect(page.getByTestId("next-stop").locator("h3")).not.toHaveText(first);
