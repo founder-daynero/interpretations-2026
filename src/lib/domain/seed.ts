@@ -7,6 +7,8 @@
  *   is editable from the team admin once Supabase is connected; this file is only the starting point and
  *   the offline fallback used by previews and tests.
  */
+import { BRIEFS } from "./briefs.ts";
+import { INTERLUDE } from "./interlude.ts";
 import type { Building, CampusEvent, Catalog, Cluster, ClusterId, Gate, MediaZone, Project, Settings } from "./types";
 import { clusterColour } from "../theme.ts";
 
@@ -14,71 +16,68 @@ export const CLUSTERS: Cluster[] = [
   {
     id: "climate",
     name: "Climate & Ecology",
-    official: "Ecology, Climate & Multispecies Worlds; nature, El Niño, landscapes, trees, plants, multispecies",
-    blurb: "Landscapes, weather, trees and the creatures we share the city with.",
+    official: "ecology, environment, nature, weather, El Niño, botanical, trees, multispecies",
+    blurb: "Weather, land, plants and the more-than-human.",
     color: clusterColour("climate"),
   },
   {
     id: "perf",
     name: "Performance & Participation",
-    official: "Performance & Participation; theatre, live art, talk show, clowning, movement, interactive",
-    blurb: "Theatre, live art and work you step into.",
+    official: "performance, theatre, live art, clowning, participatory, workshop, crew",
+    blurb: "Live work you watch, join or help make.",
     color: clusterColour("perf"),
   },
   {
     id: "memory",
     name: "Memory & Identity",
-    official: "Memory, Identity & Care; archive, oral history, belonging, food, textile, care",
-    blurb: "Who we are, what we keep, and looking after each other.",
+    official: "memory, identity, oral history, archive, belonging, migration, community history",
+    blurb: "Who we are and what we carry with us.",
     color: clusterColour("memory"),
   },
   {
     id: "sound",
     name: "Sound & Machine",
-    official: "Sound & Machine; sensors, creative coding, TouchDesigner, kinetic, AI, audio, listening",
-    blurb: "Sensors, code, kinetic sculpture, AI and listening.",
+    official: "sound, listening, audio, sensors, kinetic, code, AI, algorithms, automata",
+    blurb: "Listening, circuits and machines that move or think.",
     color: clusterColour("sound"),
   },
   {
     id: "image",
     name: "Manipulated Image Art",
-    official: "Manipulated Image Art; drawing, print, woodcut, film, animation, photography, illustration",
-    blurb: "Drawing, print, film and images that bend reality.",
+    official: "film, video, animation, print, drawing, photography, graphic design, publication",
+    blurb: "Images printed, drawn, cut, filmed and remade.",
     color: clusterColour("image"),
   },
   {
     id: "place",
     name: "Critical Place-making",
-    official: "Community & Critical Place-making; neighbourhood, public space, city, urban, community, mapping",
-    blurb: "Neighbourhoods, public space and the people who make the city.",
+    official: "public space, city, site, mapping, neighbourhood, urbanism, spatial design",
+    blurb: "Questioning the places we live in and pass through.",
     color: clusterColour("place"),
   },
   {
-    id: "spec",
+    id: "speculative",
     name: "Speculative Worlds",
-    official: "Histories, Language & Speculative Worlds; folklore, writing, puns, science fiction, futures",
-    blurb: "Histories, language, folklore and imagined futures.",
-    color: clusterColour("spec"),
+    official: "speculative design, science fiction, futures, folklore, miniatures, rituals, generative",
+    blurb: "Other worlds, imagined futures and strange fictions.",
+    color: clusterColour("speculative"),
   },
 ];
 
 /**
- * Project numbers under each Interim cluster, from the cluster pages of the sign-up book
- * (INTERIM26_Signup_book_YR3.pdf), mapped onto the organisers' seven strands: Ecology, Climate &
- * Multispecies Worlds is Climate & Ecology, Community & Critical Place-making is Critical Place-making,
- * Histories, Language & Speculative Worlds is Speculative Worlds, Memory, Identity & Care is Memory &
- * Identity. The book's eighth cluster (Space, Communication & Material Practice) is not a strand;
- * project 14 (Interim Publications) was only in that one and sits under Manipulated Image Art until the
- * organisers say otherwise. Every project's tags can be corrected from the team admin.
+ * Project numbers under each of Interim's seven journeys ("Choose your journey"), the organisers' edit of
+ * the sign-up book's original clusters. A DRAFT tagged from each project's description in the sign-up
+ * book (INTERIM26_Signup_book_YR3.pdf), not confirmed by the students or faculty yet: every project's
+ * tags can be corrected from the team admin.
  */
 export const CLUSTER_MEMBERS: Record<ClusterId, number[]> = {
-  climate: [1, 2, 4, 6, 7, 12, 15, 20, 32, 33],
-  perf: [5, 8, 9, 11, 12, 13, 15, 16, 18, 21, 29],
-  memory: [3, 8, 9, 15, 16, 19, 21, 23, 25, 27, 31, 32, 33],
-  sound: [1, 2, 22, 28, 29, 30, 35],
-  image: [1, 4, 6, 8, 10, 11, 12, 14, 17, 18, 20, 24, 25, 27, 28, 30, 32, 33, 34],
-  place: [4, 5, 7, 8, 10, 11, 13, 16, 19, 25, 26, 27, 28, 29, 31, 35],
-  spec: [3, 5, 9, 13, 16, 17, 18, 19, 21, 22, 23, 25, 26, 31],
+  climate: [1, 2, 4, 10, 12, 18, 20, 33],
+  perf: [5, 8, 9, 12, 13, 15, 16, 21, 23, 28, 29, 35],
+  memory: [7, 8, 9, 14, 15, 16, 19, 25, 27, 30, 31],
+  sound: [1, 2, 3, 22, 29, 30, 35],
+  image: [6, 10, 12, 14, 17, 21, 24, 26, 32, 34],
+  place: [4, 6, 7, 10, 11, 13, 17, 19, 26, 33],
+  speculative: [3, 5, 18, 22, 32],
 };
 
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -396,10 +395,50 @@ const RAW: [number, string, string, string][] = [
   ],
 ];
 
+/**
+ * Where each Interim project is shown, from the organisers' "Interim project / exhibition spaces" sheet
+ * (14 December 2026): building, floor and the room or spot as they wrote it. Projects missing from the
+ * sheet keep a sample room until the organisers place them. RASA is the RAS block.
+ */
+const SPACES: Record<number, { building: string; floor: number; room: string }> = {
+  1: { building: "RAQS", floor: 0, room: "003" },
+  2: { building: "RAQS", floor: 0, room: "003" },
+  3: { building: "RTA", floor: 0, room: "Site-specific installations around the campus" },
+  4: { building: "ROOH", floor: 0, room: "Mezzanine and staircase behind the clay studio" },
+  5: { building: "RAS", floor: 5, room: "504" },
+  6: { building: "RAS", floor: 0, room: "003 and the outside wall" },
+  7: { building: "RAS", floor: 4, room: "401, and four bamboo poles in the courtyard" },
+  8: { building: "ROOH", floor: 0, room: "Wall outside the clay studio" },
+  9: { building: "RAQS", floor: 4, room: "402" },
+  10: { building: "RAQS", floor: 1, room: "1st floor landing, next to the EVS box" },
+  12: { building: "RAQS", floor: 0, room: "Near 003" },
+  13: { building: "RAQS", floor: 5, room: "504" },
+  14: { building: "RAAH", floor: 0, room: "001" },
+  15: { building: "RAS", floor: 0, room: "Dark room, and outside the ROOH clay studio" },
+  16: { building: "RTA", floor: 0, room: "002" },
+  17: { building: "RAQS", floor: 4, room: "4th floor wall" },
+  18: { building: "RAS", floor: 5, room: "501 to 503" },
+  19: { building: "RTA", floor: 0, room: "Central courtyard, several installations" },
+  20: { building: "ROOH", floor: 0, room: "Garden outside the ROOH foyer, and between RAAH and RIZQ" },
+  21: { building: "RTA", floor: 0, room: "003" },
+  23: { building: "RAQS", floor: 0, room: "003 (performance), with pieces in 403" },
+  24: { building: "RTA", floor: 0, room: "Four screens around the campus" },
+  25: { building: "ROOH", floor: 0, room: "Clay studio" },
+  26: { building: "RAS", floor: 0, room: "Wall opposite the paint studio" },
+  27: { building: "RAS", floor: 1, room: "104" },
+  29: { building: "RAQS", floor: 0, room: "Space between RAS and RAQS" },
+  30: { building: "RAQS", floor: 1, room: "101" },
+  31: { building: "RAQS", floor: 0, room: "Courtyard by the library" },
+  32: { building: "RAQS", floor: 5, room: "506, screening room" },
+  33: { building: "ROOH", floor: 0, room: "Courtyard entry wall, and a mural wall on RAQS 5th floor" },
+  35: { building: "RAQS", floor: 0, room: "001" },
+};
+
 export const PROJECTS: Project[] = (() => {
   const perBuilding: Record<string, number> = {};
   return RAW.map(([n, title, fullTitle, oneLiner]) => {
-    const buildingId = sampleBuilding(n);
+    const placed = SPACES[n];
+    const buildingId = placed?.building ?? sampleBuilding(n);
     perBuilding[buildingId] = (perBuilding[buildingId] ?? 0) + 1;
     const clusters = (Object.keys(CLUSTER_MEMBERS) as ClusterId[]).filter((c) => CLUSTER_MEMBERS[c].includes(n));
     return {
@@ -410,14 +449,26 @@ export const PROJECTS: Project[] = (() => {
       oneLiner,
       clusters,
       buildingId,
-      // Sample: ground-floor rooms 001, 002 and so on (rooms are numbered by floor: 501 is on the 5th).
-      room: `0${String(perBuilding[buildingId]).padStart(2, "0")}`,
-      floor: 0,
-      roomConfirmed: false,
-      stepFree: true,
+      // Unplaced projects get a sample ground-floor room: 001, 002 and so on.
+      room: placed?.room ?? `0${String(perBuilding[buildingId]).padStart(2, "0")}`,
+      floor: placed?.floor ?? 0,
+      roomConfirmed: !!placed,
+      stepFree: !placed || placed.floor === 0 || !!BUILDINGS.find((b) => b.id === buildingId)?.hasLift,
+      brief: BRIEFS[n] ?? null,
     };
   });
-})();
+})().concat(
+  // Interlude's classes: no rooms allocated yet, so visitors see the building only.
+  INTERLUDE.map((p) => ({
+    ...p,
+    id: `p${p.n}`,
+    room: "",
+    floor: 0,
+    roomConfirmed: false,
+    stepFree: true,
+    exhibition: "interlude" as const,
+  })),
+);
 
 const buildingOf = (n: number) => PROJECTS[n - 1].buildingId;
 
@@ -454,7 +505,7 @@ export const EVENTS: CampusEvent[] = [
     durationMin: 40,
     buildingId: buildingOf(16),
     room: "Ground floor",
-    clusters: ["memory", "place"],
+    clusters: ["memory"],
     projectN: 16,
     description: "Taste the recipes collected from migrant cooks across the city.",
     cancelled: false,

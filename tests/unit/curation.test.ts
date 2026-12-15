@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { clusterWeights, interestScore, pickJourney } from "@/lib/domain/curation";
-import { CLUSTERS, PROJECTS } from "@/lib/domain/seed";
+import { projectsFor } from "@/lib/domain/exhibitions";
+import { CLUSTERS, PROJECTS as ALL } from "@/lib/domain/seed";
+
+// A route is drawn from one show at a time; these cases are about Interim's 35.
+const PROJECTS = projectsFor(ALL, "interim");
 
 const opts = { clusters: CLUSTERS, seed: "visitor-1" };
 
@@ -12,8 +16,8 @@ describe("pickJourney", () => {
   });
 
   it("is deterministic for the same visitor", () => {
-    const a = pickJourney(PROJECTS, { spec: "like" }, opts);
-    const b = pickJourney(PROJECTS, { spec: "like" }, opts);
+    const a = pickJourney(PROJECTS, { memory: "like" }, opts);
+    const b = pickJourney(PROJECTS, { memory: "like" }, opts);
     expect(a.ids).toEqual(b.ids);
   });
 

@@ -102,6 +102,14 @@ export function floorFromRoom(room: string): number | null {
 }
 
 /** "ground floor", "floor 1" up to "floor 5", as the building signs count them. */
+/**
+ * A project's room as a phrase after the building name: "room 504" for a numbered room, and the
+ * organisers' description as it is for a spot ("space between RAS and RAQS", "clay studio").
+ */
+export function roomPhrase(room: string): string {
+  return /^\d{3}\b/.test(room) ? `room ${room}` : room.charAt(0).toLowerCase() + room.slice(1);
+}
+
 export function floorName(floor: number): string {
   return floor === 0 ? "ground floor" : `floor ${floor}`;
 }

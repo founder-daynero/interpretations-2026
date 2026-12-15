@@ -18,6 +18,7 @@ import { cutSegments } from "@/lib/streetview/segments";
 import { stepPointers } from "@/lib/streetview/pointers";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
 import { BRAND } from "@/lib/theme";
+import { EXHIBITION_BY_ID } from "@/lib/domain/exhibitions";
 import {
   buildStops,
   buildWalks,
@@ -47,6 +48,8 @@ export function MapView() {
 function MapInner() {
   const c = useCatalog();
   const s = useVisitor();
+  // The visitor's exhibition: their route line is drawn in the show's colour.
+  const show = s.exhibition ? EXHIBITION_BY_ID.get(s.exhibition) : undefined;
   const router = useRouter();
   const params = useSearchParams();
   const { plan, from } = usePlan();
@@ -302,9 +305,11 @@ function MapInner() {
         : [],
     [directions, showSteps, stepsOpen, stepIndex, c],
   );
-  // Each leg takes the colour of the cluster it walks you to, the same colour as that stop's pin and tile.
-  const stopColours = stops.map((st) => st.color);
-  const guideColour = (guide && stops.find((st) => st.kind === "project" && st.id === guide.id)?.color) ?? BRAND.yellow;
+  // With a show picked, the whole route is drawn in that show's colour (Interlude purple, Interim
+  // pink). Without one, each leg takes the colour of the cluster it walks you to, like its pin.
+  const stopColours = stops.map((st) => show?.bg ?? st.color);
+  const guideColour =
+    show?.bg ?? (guide && stops.find((st) => st.kind === "project" && st.id === guide.id)?.color) ?? BRAND.yellow;
   const shownColours = directions ? [guideColour, ...(guidingNext ? stopColours.slice(1) : stopColours)] : stopColours;
 
   return (
@@ -568,7 +573,7 @@ function MapInner() {
               <i className="grid size-4 place-items-center rounded-full border border-fixed-ink bg-[#e52e82] text-[10px] font-bold text-white not-italic">
                 1
               </i>
-              Your stops, in their cluster&apos;s colour
+              Your stops, in their journey&apos;s colour
             </li>
             <li className="flex items-center gap-1.5">
               <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view

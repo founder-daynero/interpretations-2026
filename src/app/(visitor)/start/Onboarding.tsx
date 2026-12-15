@@ -9,10 +9,11 @@ import { useActions, useVisitor } from "@/lib/visitor/hooks";
 import { PERSONAS, type PersonaId, type VisitorGroup } from "@/lib/visitor/personas";
 import { visitorStore } from "@/lib/visitor/state";
 import { BackButton, Frame, Label, Title, textBtn } from "@/components/OnboardingParts";
-import { useBack } from "@/lib/visitor/history";
+import { backOr, useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
 import { ScrapbookIntro } from "./ScrapbookIntro";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
+import { EXHIBITIONS, EXHIBITION_BY_ID, type ExhibitionId } from "@/lib/domain/exhibitions";
 
 const onBlueBtn =
   "inline-flex min-h-11 items-center justify-center rounded-control border-2 font-condensed text-[17px] uppercase tracking-[0.05em] px-[18px] font-semibold";
@@ -24,14 +25,13 @@ const onBlueBtn =
  */
 const panelColours = { "--blue": "#000000", "--on-blue": "#fbed21", "--muted": "#b3b3b3" } as CSSProperties;
 
-const STEPS = ["welcome", "scrapbook", "child", "interests"] as const;
+const STEPS = ["welcome", "who", "scrapbook", "child", "interests"] as const;
 type Step = (typeof STEPS)[number];
 
-/** The three buttons on the welcome screen, and the persona each one sets. */
+/** The two buttons on "Who's visiting?", and the persona each one sets. */
 const GROUPS: { id: VisitorGroup; label: string; persona: PersonaId }[] = [
-  { id: "parent", label: "Parent", persona: "prospective-parent" },
-  { id: "student", label: "Student", persona: "srishti-student" },
-  { id: "industry", label: "Industry professional", persona: "industry" },
+  { id: "guest", label: "Guest", persona: "guest" },
+  { id: "learner", label: "Learner", persona: "srishti-student" },
 ];
 
 /** How long the visitor has (curated test flow), and the stops that fit in it. */
@@ -43,10 +43,11 @@ const TIMES = [
 ];
 
 /**
- * The welcome flow, three taps to the map: who you are (one tap on the welcome screen), the disciplines
- * you want to see (tap one or more), then "Show my route", which builds a five-stop route and opens the
- * map. The map asks where you are only if a gate's QR code hasn't told it already. A Srishti parent can
- * detour to find their child's project by name; it becomes the first stop.
+ * The welcome flow, four taps to the map: which of the three shows you came for (the Interpretations
+ * 2026 welcome screen), who you are (Guest or Learner), the disciplines you want to see (tap one or
+ * more), then "Show my route", which builds a five-stop route from that show and opens the map. The map
+ * asks where you are only if a gate's QR code hasn't told it already. A guest can detour to find a
+ * student's project by name; it becomes the first stop.
  */
 export function Onboarding() {
   const c = useCatalog();
@@ -60,7 +61,22 @@ export function Onboarding() {
   const step: Step =
     asked === "swipe" || asked === "pace" ? "interests" : STEPS.includes(asked as Step) ? (asked as Step) : "welcome";
   const setStep = (next: Step) => router.push(next === "welcome" ? "/start" : `/start?step=${next}`, { scroll: false });
-  const back = () => router.back();
+  // The digital scrapbook (badges) is an Interim thing: Interlude and Intersections learners skip it.
+  const hasScrapbook = !s.exhibition || s.exhibition === "interim";
+  // The step before this one, for when the browser won't go back (see backOr).
+  const before: Record<Step, string> = {
+    welcome: "/start",
+    who: "/start",
+    scrapbook: "/start?step=who",
+    child: "/start?step=who",
+    interests:
+      s.persona === "srishti-student" && hasScrapbook
+        ? "/start?step=scrapbook"
+        : s.persona === "srishti-parent"
+          ? "/start?step=child"
+          : "/start?step=who",
+  };
+  const back = () => backOr(router, before[step]);
   // The welcome's own back: to the screen before it in this tab, or to the plan if there is one.
   const leave = useBack(s.onboarded ? "/" : null);
   // The child's project a Srishti parent found, kept for the route once interests are picked.
@@ -76,19 +92,23 @@ export function Onboarding() {
   const persona = s.persona ? PERSONAS[s.persona] : null;
 
   const setPersona = (id: PersonaId | null) => visitorStore.set((st) => ({ ...st, persona: id }));
+  const setExhibition = (id: ExhibitionId | null) => visitorStore.set((st) => ({ ...st, exhibition: id }));
+  const show = s.exhibition ? EXHIBITION_BY_ID.get(s.exhibition) : undefined;
 
   /**
    * Builds the journey and opens the map, on the child's project if there is one. The gate is left as
    * it is: set by a gate's QR code, or unset so the map asks "Where are you?" in one tap instead of
    * quietly starting the route from a gate the visitor may not have used.
    */
-  const go = async (p: Preferences, first?: string) => {
+  const go = async (p: Preferences, first?: string, stops?: number) => {
     setBusy(true);
     await buildJourney(p, {
-      count: CURATED_FLOW
-        ? // As many stops as fit: each is a visit plus a short walk, so 30 min is two and 120 is seven.
-          Math.max(2, Math.round(minutes / (c.settings.visitMinutes + 2)))
-        : 5,
+      count: stops
+        ? stops
+        : CURATED_FLOW
+          ? // As many stops as fit: each is a visit plus a short walk, so 30 min is two and 120 is seven.
+            Math.max(2, Math.round(minutes / (c.settings.visitMinutes + 2)))
+          : 5,
       first,
     });
     // The curated test flow opens on My plan, which says the stops were picked for you and leads to the map.
@@ -99,11 +119,16 @@ export function Onboarding() {
     router.push(first ? `/map?to=${first}` : "/map");
   };
 
-  if (step !== "welcome" || busy)
+  // Interlude has three classes, so there is nothing to choose between: its visitors skip the
+  // journey screen and get a route through all of them.
+  const routeAll = s.exhibition === "interlude";
+  const toInterests = () => (routeAll ? void go({}, undefined, c.projects.length) : setStep("interests"));
+
+  if ((step !== "welcome" && step !== "who") || busy)
     return (
       <div
         ref={panel}
-        className="fixed inset-0 z-50 overflow-auto bg-bg"
+        className="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto bg-bg"
         role="dialog"
         aria-modal="true"
         aria-label="Welcome"
@@ -117,7 +142,7 @@ export function Onboarding() {
             onBack={back}
             onChoose={(on) => {
               visitorStore.set((st) => ({ ...st, badges: on }));
-              setStep("interests");
+              toInterests();
             }}
           />
         ) : step === "child" ? (
@@ -173,15 +198,40 @@ export function Onboarding() {
                 ),
               })}
             />
-            {persona?.group === "parent" && !child && (
+            {persona?.group === "guest" && !child && (
               <button className={`${textBtn} mt-4`} onClick={() => setStep("child")}>
-                Is your child exhibiting? Find their project by name
+                Know someone exhibiting? Find their project by name
               </button>
             )}
           </Frame>
         )}
       </div>
     );
+
+  const skipLinks = (
+    <div className="flex flex-wrap justify-center gap-x-5">
+      {CURATED_FLOW ? (
+        <button
+          className={`${textBtn} text-white`}
+          onClick={() => {
+            setPersona(null);
+            setStep("interests");
+          }}
+        >
+          Skip, go straight to what&apos;s on
+        </button>
+      ) : !s.onboarded ? (
+        <button className={`${textBtn} text-white`} onClick={() => void go({})}>
+          Skip, just show me the map
+        </button>
+      ) : null}
+      {!s.onboarded ? null : (
+        <button className={`${textBtn} text-white`} onClick={() => router.push("/")}>
+          Back to my plan
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div
@@ -196,72 +246,119 @@ export function Onboarding() {
         aria-hidden
         className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]"
       />
-      <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col gap-5 px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
-        <div className="flex items-center gap-3">
-          {leave.canGoBack && !CURATED_FLOW && (
+      <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-5 text-center px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
+        <div className="relative flex w-full items-center justify-center gap-3">
+          {step === "who" ? (
             <BackButton
-              onClick={leave.back}
-              className="size-10 !border-white/40 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink md:size-11"
+              onClick={back}
+              className="absolute left-0 size-10 !border-white/40 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink md:size-11"
             />
+          ) : (
+            leave.canGoBack &&
+            !CURATED_FLOW && (
+              <BackButton
+                onClick={leave.back}
+                className="absolute left-0 size-10 !border-white/40 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink md:size-11"
+              />
+            )
           )}
           <SmiLogo className="w-[min(240px,60vw)]" />
         </div>
         <Logo tone="dark" className="mt-2 w-[min(360px,74vw)]" priority />
         {/* Two lines on a phone, so the time never wraps onto a line of its own after a stray dot. */}
-        <p className="eyebrow flex flex-col text-yellow sm:flex-row sm:gap-[0.6em]">
-          <span>Interim · SMI Projects Exhibition</span>
+        <p className="eyebrow flex flex-col items-center text-yellow sm:flex-row sm:gap-[0.6em]">
+          <span>SMI Projects Exhibition</span>
           <span>
             <span className="hidden sm:inline">· </span>18–19 December · 10 AM – 4 PM
           </span>
         </p>
-        <h1 className="text-[clamp(40px,8vw,88px)]">
-          Who&apos;s <span className="highlight">visiting?</span>
-        </h1>
-        <p className="max-w-[44ch] text-[18px]">
-          Interim is one of the exhibitions of Interpretations 2026: {c.projects.length} projects across the campus.
-          Tell us who you are and what you want to see, and we&apos;ll map a route.
-        </p>
-        <div
-          className="grid max-w-[760px] grid-cols-1 gap-2 sm:grid-cols-3"
-          role="group"
-          aria-label="I’m visiting as a"
-        >
-          {GROUPS.map((g) => (
-            <button
-              key={g.id}
-              className={`${onBlueBtn} min-h-14 border-yellow bg-yellow whitespace-nowrap text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]`}
-              onClick={() => {
-                setPersona(g.persona);
-                // Students first see what the digital scrapbook is, and choose whether to collect.
-                setStep(g.id === "student" ? "scrapbook" : "interests");
-              }}
-            >
-              {g.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-x-5">
-          {CURATED_FLOW ? (
-            <button
-              className={`${textBtn} text-white`}
-              onClick={() => {
-                setPersona(null);
-                setStep("interests");
-              }}
-            >
-              Skip, go straight to what&apos;s on
-            </button>
-          ) : !s.onboarded ? (
-            <button className={`${textBtn} text-white`} onClick={() => void go({})}>
-              Skip, just show me the map
-            </button>
-          ) : null}
-          {!s.onboarded ? null : (
-            <button className={`${textBtn} text-white`} onClick={() => router.push("/")}>
-              Back to my plan
-            </button>
-          )}
-        </div>
+        {step === "welcome" ? (
+          <>
+            <h1 className="text-[clamp(40px,8vw,88px)]">
+              Which <span className="highlight">exhibition?</span>
+            </h1>
+            <p className="max-w-[44ch] text-[18px]">
+              Three shows share the campus this year. Pick the one you came for and we&apos;ll map a route through it.
+            </p>
+            <div className="grid w-full gap-3 lg:grid-cols-3" role="group" aria-label="I’m here for">
+              {EXHIBITIONS.map((e) => {
+                return (
+                  <button
+                    key={e.id}
+                    type="button"
+                    aria-label={`${e.name}: ${e.theme}`}
+                    onClick={() => {
+                      setExhibition(e.id);
+                      setStep("who");
+                    }}
+                    className="relative flex min-h-[112px] flex-col items-center justify-center overflow-hidden rounded-card p-4 text-center transition-transform duration-150 ease-out active:scale-[.98] sm:p-5 lg:min-h-[180px]"
+                    style={{ background: e.bg, color: e.ink }}
+                  >
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 bg-cover bg-center"
+                      style={{ backgroundImage: `url(${e.texture})`, mixBlendMode: e.texture_blend }}
+                    />
+                    {/* A soft wash of the card colour behind the words, so they stay readable on the texture. */}
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background: `radial-gradient(ellipse 58% 52% at center, ${e.bg}e6 35%, ${e.bg}00 100%)`,
+                      }}
+                    />
+                    <span
+                      className="relative font-display text-[44px] lg:text-[clamp(44px,4.4vw,58px)] leading-[0.9]"
+                      style={{ color: e.name_ink }}
+                    >
+                      {e.name}
+                    </span>
+                    <span className="relative mt-3 font-condensed text-[17px] leading-tight font-semibold">
+                      {e.theme}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {skipLinks}
+          </>
+        ) : (
+          <>
+            {show && (
+              <p
+                className="self-center rotate-[-1deg] px-3 pt-1.5 pb-1 font-display text-[clamp(28px,4vw,40px)] leading-none"
+                style={{ background: show.bg, color: show.name_ink }}
+              >
+                {show.name}
+              </p>
+            )}
+            <h1 className="text-[clamp(40px,8vw,88px)]">
+              Who&apos;s <span className="highlight">visiting?</span>
+            </h1>
+            <p className="max-w-[44ch] text-[18px]">
+              Tell us who you are and what you want to see, and we&apos;ll map a route
+              {show ? ` through ${show.name}` : ""}.
+            </p>
+            <div className="grid w-full max-w-[520px] grid-cols-2 gap-2" role="group" aria-label="I’m visiting as a">
+              {GROUPS.map((g) => (
+                <button
+                  key={g.id}
+                  className={`${onBlueBtn} min-h-14 border-yellow bg-yellow whitespace-nowrap text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]`}
+                  onClick={() => {
+                    setPersona(g.persona);
+                    // Interim learners first see what the digital scrapbook is, and choose whether to
+                    // collect. The other shows have no scrapbook (see badgesOn).
+                    if (g.id === "learner" && hasScrapbook) setStep("scrapbook");
+                    else toInterests();
+                  }}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+            {skipLinks}
+          </>
+        )}
       </div>
     </div>
   );

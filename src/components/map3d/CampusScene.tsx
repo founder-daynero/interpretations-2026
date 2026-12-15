@@ -193,6 +193,7 @@ function BuildingBlock({
   selected,
   floor,
   onSelect,
+  glow,
 }: {
   b: Building;
   pal: Palette;
@@ -200,6 +201,8 @@ function BuildingBlock({
   /** Cut the block away above this floor; null draws it whole. */
   floor: number | null;
   onSelect: () => void;
+  /** The visitor's exhibition uses this block: a soft halo and roof edge in the show's colour. */
+  glow?: string;
 }) {
   const [hover, setHover] = useState(false);
   const storeys = 1 + b.upperFloors;
@@ -220,6 +223,20 @@ function BuildingBlock({
   const top = plate === null ? full : plate + low;
   return (
     <group position={[b.x, 0, b.z]} rotation={[0, b.rotation, 0]}>
+      {glow && (
+        // A soft pool of the show's colour on the ground around the block: noticeable, never loud.
+        <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+          <planeGeometry args={[b.w + 5, b.d + 5]} />
+          <meshBasicMaterial color={glow} transparent opacity={0.35} depthWrite={false} />
+        </mesh>
+      )}
+      {glow && plate === null && (
+        // And a light wash of it on the roof, which is what the map mostly shows.
+        <mesh position={[0, full + lift + 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+          <planeGeometry args={[b.w - 0.3, b.d - 0.3]} />
+          <meshBasicMaterial color={glow} transparent opacity={0.2} depthWrite={false} />
+        </mesh>
+      )}
       <Block b={b} pal={pal} storeys={cut} whole={plate === null} />
       {plate !== null && (
         <>
@@ -270,7 +287,7 @@ function BuildingBlock({
       </mesh>
       {plate === null && !lit && (
         <lineSegments geometry={roofEdge} position={[0, full + lift + 0.02, 0]} raycast={() => null}>
-          <lineBasicMaterial color={pal.blue} />
+          <lineBasicMaterial color={glow ?? pal.blue} />
         </lineSegments>
       )}
       {lit && (
@@ -577,6 +594,8 @@ export interface CampusSceneProps {
   paused?: boolean;
   /** The stretch of the route for the step being read: drawn bold and moving, the rest of the route faded. */
   activeLeg?: Point[];
+  /** The visitor's exhibition: its buildings get a soft halo in its colour. */
+  strand?: { buildings: string[]; color: string };
 }
 
 /**
@@ -733,6 +752,7 @@ export default function CampusScene(props: CampusSceneProps) {
           selected={props.selectedBuilding === b.id}
           floor={floor}
           onSelect={() => props.onSelectBuilding(b.id)}
+          glow={props.strand?.buildings.includes(b.id) ? props.strand.color : undefined}
         />
       ))}
       {c.gates

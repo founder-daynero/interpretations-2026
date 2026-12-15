@@ -1,10 +1,12 @@
 "use client";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Catalog, CampusEvent, Project } from "@/lib/domain/types";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { doorPin } from "@/lib/streetview/doors";
 import { buildWalks } from "@/lib/streetview/walks";
+import { projectsFor } from "@/lib/domain/exhibitions";
+import { visitorStore } from "./state";
 
 export interface ClientCatalog extends Catalog {
   source: "db" | "seed";
@@ -18,11 +20,23 @@ const Ctx = createContext<ClientCatalog | null>(null);
 
 export function CatalogProvider({
   catalog,
+  forVisitor = false,
   children,
 }: {
   catalog: Catalog & { source: "db" | "seed" };
+  /**
+   * In the visitor app, `projects` holds only the show the visitor picked (Interim until they pick),
+   * so lists, counts, the map and routes stay within one show. `byId` and `byN` still find every
+   * project, so a shared link or an earlier badge from another show keeps working.
+   */
+  forVisitor?: boolean;
   children: ReactNode;
 }) {
+  const exhibition = useSyncExternalStore(
+    visitorStore.subscribe,
+    () => (forVisitor ? visitorStore.get().exhibition : null),
+    () => null,
+  );
   const router = useRouter();
   const [version, setVersion] = useState(0);
 
@@ -56,16 +70,17 @@ export function CatalogProvider({
     const names = new Map(catalog.buildings.map((b) => [b.id, b.name]));
     // A confirmed room whose door was read off the footage routes to that door, pinned or not.
     const walks = buildWalks(catalog.buildings, catalog.settings.metresPerUnit);
-    const projects = catalog.projects.map((p) => (p.roomPin ? p : { ...p, roomPin: doorPin(p, walks) }));
+    const all = catalog.projects.map((p) => (p.roomPin ? p : { ...p, roomPin: doorPin(p, walks) }));
+    const projects = forVisitor ? projectsFor(all, exhibition ?? "interim") : all;
     return {
       ...catalog,
       projects,
-      byId: new Map(projects.map((p) => [p.id, p])),
-      byN: new Map(projects.map((p) => [p.n, p])),
+      byId: new Map(all.map((p) => [p.id, p])),
+      byN: new Map(all.map((p) => [p.n, p])),
       eventById: new Map(catalog.events.map((e) => [e.id, e])),
       buildingName: (id) => names.get(id) ?? id,
     };
-  }, [catalog, version]);
+  }, [catalog, version, forVisitor, exhibition]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

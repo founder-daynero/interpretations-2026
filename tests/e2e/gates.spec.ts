@@ -3,8 +3,9 @@ import { GATES } from "../../src/lib/domain/seed";
 
 /** The three taps: who's visiting, a mix of everything, then the map. */
 async function onboard(page: Page) {
-  await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
-  await page.getByRole("button", { name: "Industry professional" }).click();
+  await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Guest", exact: true }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map$/);
 }
@@ -69,7 +70,7 @@ test("a returning visitor who scans another gate goes straight to their journey 
 
 test("a visitor who scans a second gate mid-onboarding gets the new gate", async ({ page }) => {
   await page.goto("/g/rooh");
-  await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   await page.goto("/g/rang");
   await onboard(page);
   await toPlan(page);
