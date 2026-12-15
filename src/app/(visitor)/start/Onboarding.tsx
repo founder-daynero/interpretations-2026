@@ -277,33 +277,22 @@ export function Onboarding() {
                   <button
                     key={e.id}
                     type="button"
-                    aria-label={`${e.name}: ${e.cohort}, ${e.theme}. ${e.where.join(". ")}`}
+                    aria-label={`${e.name}: ${e.theme}`}
                     onClick={() => {
                       setExhibition(e.id);
                       setStep("who");
                     }}
-                    className="group relative flex min-h-[132px] flex-col items-center justify-center overflow-hidden rounded-card p-4 text-center transition-transform duration-150 ease-out active:scale-[.98] sm:p-5 lg:min-h-[220px]"
+                    className="relative flex min-h-[112px] flex-col items-center justify-center overflow-hidden rounded-card p-4 text-center transition-transform duration-150 ease-out active:scale-[.98] sm:p-5 lg:min-h-[180px]"
                     style={{ background: e.bg, color: e.ink }}
                   >
                     <span
-                      aria-hidden
-                      className="brand-lines absolute inset-[-20%] rotate-[-12deg] opacity-25 transition-opacity duration-300 group-hover:opacity-40"
-                      style={{ color: e.name_ink }}
-                    />
-                    <span className="eyebrow relative !text-[12px]">{e.cohort}</span>
-                    <span
-                      className="relative mt-1 font-display text-[44px] lg:text-[clamp(44px,4.4vw,58px)] leading-[0.9]"
+                      className="relative font-display text-[44px] lg:text-[clamp(44px,4.4vw,58px)] leading-[0.9]"
                       style={{ color: e.name_ink }}
                     >
                       {e.name}
                     </span>
                     <span className="relative mt-3 font-condensed text-[17px] leading-tight font-semibold">
                       {e.theme}
-                    </span>
-                    <span className="relative mt-3 flex flex-col text-[13px] leading-snug opacity-90">
-                      {e.where.map((line) => (
-                        <span key={line}>{line}</span>
-                      ))}
                     </span>
                   </button>
                 );
