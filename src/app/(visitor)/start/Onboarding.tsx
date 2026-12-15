@@ -300,18 +300,25 @@ export function Onboarding() {
     </div>
   );
 
+  // Inside a show, the whole screen takes its colour: the drop's colour stays, the lines stay behind it,
+  // and the small type switches to the show's own name and text colours.
+  const tint = step === "who" ? show : undefined;
   return (
     <div
       ref={panel}
       className="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto bg-fixed-ink text-white"
-      style={panelColours}
+      style={tint ? { ...panelColours, background: tint.bg } : panelColours}
       role="dialog"
       aria-modal="true"
       aria-label="Welcome"
     >
       <div
         aria-hidden
-        className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]"
+        className={`brand-lines lines-drift fixed rotate-[-8deg] text-yellow opacity-30 ${
+          // Inside a show the lines run behind the whole screen; on the picker they sit top right.
+          tint ? "-inset-[12%]" : "top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] md:right-[-10%]"
+        }`}
+        style={tint ? { color: tint.name_ink } : undefined}
       />
       <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-5 text-center px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
         {step === "who" && switcher && <div className="-mb-1 w-full">{switcher}</div>}
@@ -336,8 +343,8 @@ export function Onboarding() {
           // Inside a show, its name takes the logo's place, falling in letter by letter as the drop clears.
           <p
             key={show.id}
-            className="mt-2 rotate-[-1.5deg] px-[0.14em] pt-[0.1em] pb-[0.08em] font-display text-[clamp(56px,13vw,120px)] leading-none"
-            style={{ background: show.bg, color: show.name_ink }}
+            className="mt-2 rotate-[-1.5deg] font-display text-[clamp(64px,15vw,140px)] leading-none"
+            style={{ color: show.name_ink }}
           >
             {/* One word for screen readers; the falling letters are drawn separately. */}
             <span className="sr-only">{show.name}</span>
@@ -353,7 +360,10 @@ export function Onboarding() {
           <Logo tone="dark" className="mt-2 w-[min(360px,74vw)]" priority />
         )}
         {/* Two lines on a phone, so the time never wraps onto a line of its own after a stray dot. */}
-        <p className="eyebrow flex flex-col items-center text-yellow sm:flex-row sm:gap-[0.6em]">
+        <p
+          className="eyebrow flex flex-col items-center text-yellow sm:flex-row sm:gap-[0.6em]"
+          style={tint ? { color: tint.name_ink } : undefined}
+        >
           <span>SMI Projects Exhibition</span>
           <span>
             <span className="hidden sm:inline">· </span>18–19 December · 10 AM – 4 PM
@@ -410,8 +420,11 @@ export function Onboarding() {
           <>
             {show && (
               // The concept note: four lines to start with; Read more opens it in its paragraphs.
-              <div key={show.id} className="w-full max-w-[60ch] text-[15px] leading-[1.55] text-white/90">
-                <p className="mb-2 font-condensed text-[15px] font-semibold tracking-[0.08em] text-yellow uppercase">
+              <div key={show.id} className="w-full max-w-[60ch] text-[15px] leading-[1.55]" style={{ color: show.ink }}>
+                <p
+                  className="mb-2 font-condensed text-[15px] font-semibold tracking-[0.08em] uppercase"
+                  style={{ color: show.name_ink }}
+                >
                   {show.theme}
                 </p>
                 <div id="concept-note" className={noteOpen ? "space-y-3 text-left" : "line-clamp-3"}>
@@ -422,7 +435,8 @@ export function Onboarding() {
                   aria-expanded={noteOpen}
                   aria-controls="concept-note"
                   onClick={() => setNoteOpen((o) => !o)}
-                  className={`${textBtn} mt-1 text-yellow`}
+                  className={`${textBtn} mt-1`}
+                  style={{ color: show.name_ink }}
                 >
                   {noteOpen ? "Read less" : "Read more"}
                 </button>

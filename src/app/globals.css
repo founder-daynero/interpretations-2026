@@ -159,6 +159,27 @@ a {
   mask: url("/brand/pattern-lines.png") center / cover no-repeat;
 }
 
+/*
+ * The lines drift slowly, as one piece, echoing the brand's key words (shift, displacement, time).
+ * Only their position moves: stroke, dash, gap, colour and opacity stay as the guidelines set them.
+ */
+.lines-drift {
+  animation: lines-drift 14s ease-in-out infinite alternate;
+}
+@keyframes lines-drift {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -4% 3%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lines-drift {
+    animation: none;
+  }
+}
+
 /* A slightly tilted block, echoing the logo's offset blocks. */
 .brand-tilt {
   transform: rotate(-1.5deg);
