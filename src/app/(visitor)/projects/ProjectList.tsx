@@ -21,7 +21,7 @@ export function ProjectList() {
   const [open, setOpen] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   // Opens on the strands; "All projects" is the filterable grid.
-  const [view, setView] = useState<"clusters" | "all">("clusters");
+  const [view, setView] = useState<"clusters" | "all">("all");
   const [chosen, setChosen] = useState<Set<ClusterId>>(
     () =>
       new Set(
@@ -61,13 +61,13 @@ export function ProjectList() {
     <div>
       <h1 className="text-[clamp(42px,7vw,68px)]">Projects</h1>
       <p className="mt-2 max-w-[52ch] text-muted">
-        Choose your journey: browse the projects by journey, or filter and find. Tap a project to read about it.
+        Filter and find, or browse the projects by journey. Tap a project to read about it.
       </p>
       <div role="tablist" aria-label="View" className="mt-4 inline-flex rounded-full border border-line p-1">
         {(
           [
-            ["clusters", "By journey"],
             ["all", "All projects"],
+            ["clusters", "By journey"],
           ] as const
         ).map(([id, label]) => (
           <button

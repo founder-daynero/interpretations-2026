@@ -176,7 +176,9 @@ test("attending an event adds it to the journey", async ({ page }) => {
 
 test("project list and detail pages", async ({ page }) => {
   await page.goto("/projects");
-  await page.getByRole("tab", { name: "All projects" }).click();
+  // All projects comes first and is open by default; By journey is the second tab.
+  await expect(page.getByRole("tab")).toHaveText(["All projects", "By journey"]);
+  await expect(page.getByRole("tab", { name: "All projects" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   const main = page.getByRole("main");
   const grid = page.getByTestId("project-grid");
@@ -417,8 +419,9 @@ test("Intersections learners skip the scrapbook and go straight to the journeys"
   await expect(page.getByText(/scrapbook/i)).toHaveCount(0);
 });
 
-test("Projects opens on the journeys, each listing its projects", async ({ page }) => {
+test("By journey lists each journey's projects", async ({ page }) => {
   await page.goto("/projects");
+  await page.getByRole("tab", { name: "By journey" }).click();
   const strands = page.getByTestId("cluster-strands");
   await expect(strands.getByRole("heading", { level: 2 })).toHaveCount(7);
   const sound = strands.getByRole("region", { name: "Sound & Machine" });

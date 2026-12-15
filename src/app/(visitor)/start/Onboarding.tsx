@@ -420,8 +420,14 @@ export function Onboarding() {
         ) : (
           <>
             {show && (
-              // The concept note: four lines to start with; Read more opens it in its paragraphs.
-              <div key={show.id} className="w-full max-w-[60ch] text-[15px] leading-[1.55]" style={{ color: show.ink }}>
+              // The concept note: three lines to start with; Read more opens it in its paragraphs.
+              // White on a deeper shade of the show colour, so the drifting lines never run behind the words
+              // (white on the bare show colour is only about 4:1, and the lines cut through it).
+              <div
+                key={show.id}
+                className="w-full max-w-[60ch] rounded-2xl px-5 py-4 text-[15px] leading-[1.55] font-medium text-white"
+                style={{ background: `color-mix(in srgb, #0F1238 30%, ${show.bg})` }}
+              >
                 <p
                   className="mb-2 font-condensed text-[15px] font-semibold tracking-[0.08em] uppercase"
                   style={{ color: show.name_ink }}
@@ -473,7 +479,11 @@ export function Onboarding() {
       </div>
       {/* The other shows sit pinned along the bottom, clear of the notch and the home indicator. */}
       {step === "who" && switcher && (
-        <div className="fixed inset-x-0 bottom-0 z-10 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        // A solid band in the show colour, so the buttons scroll under it rather than showing through.
+        <div
+          className="fixed inset-x-0 bottom-0 z-10 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-[0_-12px_16px_-4px_var(--band)]"
+          style={tint ? ({ background: tint.bg, "--band": tint.bg } as CSSProperties) : undefined}
+        >
           {switcher}
         </div>
       )}

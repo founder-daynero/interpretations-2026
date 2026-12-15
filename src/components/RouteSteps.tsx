@@ -33,7 +33,7 @@ function Progress({ n, index }: { n: number; index: number }) {
 function Badge({ children, on }: { children: string; on?: boolean }) {
   return (
     <span
-      className={`grid size-9 flex-none place-items-center rounded-control font-display text-xl ${on ? "bg-fixed-ink text-yellow" : "border border-line bg-bg text-ink"}`}
+      className={`grid size-8 flex-none place-items-center rounded-control font-display text-lg ${on ? "bg-fixed-ink text-yellow" : "border border-line bg-bg text-ink"}`}
     >
       {children}
     </span>
@@ -139,12 +139,12 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
   return (
     <section aria-label={`Steps to ${to}`} className="pointer-events-auto flex gap-2 px-3" data-testid="route-steps">
       <div
-        className="flex w-[31%] max-w-36 flex-none flex-col rounded-card border border-fixed-ink bg-yellow p-2.5 text-fixed-ink shadow-[0_6px_20px_#0003]"
+        className="flex w-[26%] max-w-28 flex-none flex-col rounded-card border border-fixed-ink bg-yellow px-2 py-1.5 text-fixed-ink shadow-[0_6px_20px_#0003]"
         data-testid="step-destination"
       >
-        <span className="text-[10px] font-semibold tracking-[0.08em] uppercase">To · {minutes} min</span>
-        <b className="mt-0.5 line-clamp-3 font-condensed text-[16px] leading-[1.1]">{to}</b>
-        <span className="mt-auto flex pt-2">
+        <span className="text-[9px] font-semibold tracking-[0.08em] uppercase">To · {minutes} min</span>
+        <b className="mt-0.5 line-clamp-2 font-condensed text-[14px] leading-[1.05]">{to}</b>
+        <span className="mt-auto flex pt-1">
           <Progress n={steps.length} index={index} />
         </span>
       </div>
@@ -166,25 +166,25 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
             key={i}
             data-i={i}
             aria-current={i === index ? "step" : undefined}
-            className={`flex w-[92%] flex-none snap-start flex-col rounded-card border bg-bg p-2.5 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
+            className={`flex w-[92%] flex-none snap-start flex-col rounded-card border bg-bg px-2.5 py-1.5 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
           >
-            {/* Wide cards keep the buttons on the title's row; narrow ones wrap them underneath. */}
-            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
-              <span className="flex min-w-0 flex-1 basis-44 items-start gap-2.5">
+            {/* One compact row: badge, the step, and its buttons on the right. */}
+            <span className="flex items-center gap-2">
+              <span className="flex min-w-0 flex-1 items-center gap-2">
                 <Badge on={i === index}>{s.badge}</Badge>
                 <span className="min-w-0 flex-1">
-                  <span className="eyebrow block text-[10px] text-muted">
+                  <span className="eyebrow block text-[9px] text-muted">
                     Step {i + 1} of {steps.length}
                   </span>
-                  <b className="block truncate font-condensed text-[17px] leading-tight font-bold">{s.title}</b>
-                  <span className="line-clamp-2 block text-[13px] leading-snug text-muted">{s.detail}</span>
+                  <b className="block truncate font-condensed text-[15px] leading-tight font-bold">{s.title}</b>
+                  <span className="block truncate text-[12px] leading-snug text-muted">{s.detail}</span>
                 </span>
               </span>
               {i === index && (onStreetView || (last && onArrive)) && (
-                <span className="ml-auto flex gap-1.5">
+                <span className="ml-auto flex flex-none flex-col gap-1">
                   {onStreetView && (
                     <button
-                      className="min-h-9 rounded-control bg-[#3bc0ce] px-3 text-[13px] font-semibold text-fixed-ink"
+                      className="min-h-8 rounded-control bg-[#3bc0ce] px-2.5 text-[12px] font-semibold whitespace-nowrap text-fixed-ink"
                       onClick={onStreetView}
                     >
                       See this step
@@ -192,7 +192,7 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
                   )}
                   {last && onArrive && (
                     <button
-                      className="min-h-9 rounded-control bg-fixed-ink px-3 text-[13px] font-semibold text-yellow"
+                      className="min-h-8 rounded-control bg-fixed-ink px-2.5 text-[12px] font-semibold whitespace-nowrap text-yellow"
                       onClick={onArrive}
                       data-testid="step-arrive"
                     >
