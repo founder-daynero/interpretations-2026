@@ -286,6 +286,19 @@ export function Onboarding() {
                     style={{ background: e.bg, color: e.ink }}
                   >
                     <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 bg-cover bg-center"
+                      style={{ backgroundImage: `url(${e.texture})`, mixBlendMode: e.texture_blend }}
+                    />
+                    {/* A soft wash of the card colour behind the words, so they stay readable on the texture. */}
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background: `radial-gradient(ellipse 58% 52% at center, ${e.bg}e6 35%, ${e.bg}00 100%)`,
+                      }}
+                    />
+                    <span
                       className="relative font-display text-[44px] lg:text-[clamp(44px,4.4vw,58px)] leading-[0.9]"
                       style={{ color: e.name_ink }}
                     >

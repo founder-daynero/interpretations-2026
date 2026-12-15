@@ -20,6 +20,13 @@ export interface Exhibition {
   bg: string;
   name_ink: string;
   ink: string;
+  /**
+   * The show's poster texture with its theme lettering, cropped from the poster page of the
+   * guidelines (pattern, type and colours untouched), and the blend the guidelines give it.
+   * Interlude's poster sits on black, so it is screened onto the purple card.
+   */
+  texture: string;
+  texture_blend: "normal" | "screen";
 }
 
 export const EXHIBITIONS: Exhibition[] = [
@@ -33,6 +40,8 @@ export const EXHIBITIONS: Exhibition[] = [
     bg: "#E52E82",
     name_ink: "#FFFFFF",
     ink: "#0F1238",
+    texture: "/brand/textures/interim.webp",
+    texture_blend: "normal",
   },
   {
     id: "intersections",
@@ -44,6 +53,8 @@ export const EXHIBITIONS: Exhibition[] = [
     bg: "#278D73",
     name_ink: "#E6C328",
     ink: "#FFFFFF",
+    texture: "/brand/textures/intersections.webp",
+    texture_blend: "normal",
   },
   {
     id: "interlude",
@@ -55,6 +66,8 @@ export const EXHIBITIONS: Exhibition[] = [
     bg: "#4B1BD1",
     name_ink: "#FBED21",
     ink: "#FFFFFF",
+    texture: "/brand/textures/interlude.webp",
+    texture_blend: "screen",
   },
 ];
 
