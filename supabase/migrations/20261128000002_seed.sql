@@ -57,13 +57,16 @@ insert into public.projects (n, title, full_title, one_liner, building_id, room,
   (26, 'Archaeologies of the Present', 'Archaeologies of the Present', 'Site interventions, film and relational art that dig into the present.', 'RAS', 'Wall opposite the paint studio', 0, true, true),
   (27, 'Tenderness, Ferocity and Care', 'How to Occupy Oneself with Tenderness, Ferocity and Care in Uncertain Times', 'A thrivival guide about nostalgia, remembering and owning your own story.', 'RAS', '104', 1, true, false),
   (28, 'Be Part of the Crew', 'Be Part of the Crew. Make the Show Happen.', 'The crew that produces and runs the exhibition.', 'RTA', '006', 0, false, true),
-  (29, 'AI/BI_DIY', 'AI/BI_DIY (Anatomy of Abstraction)', 'Performance and installation about AI and embodied thinking.', 'RAQS', 'Outside 003', 0, true, true),
+  (29, 'AI/BI_DIY', 'AI/BI_DIY (Anatomy of Abstraction)', 'Performance and installation about AI and embodied thinking.', 'RAQS', 'Space between RAS and RAQS', 0, true, true),
   (30, 'Imagine, a Sound', 'Imagine, a Sound', 'Sound documentary, sculpture and audio scapes built from stories.', 'RAQS', '101', 1, true, false),
   (31, 'Writing People', 'Writing People in Creative Forms', 'Writing about culture, identity, exile and dislocation.', 'RAQS', 'Courtyard by the library', 0, true, true),
   (32, 'Space Fish', 'Space Fish', 'Films from folklore, oral tradition and absurd science fiction.', 'RAQS', '506, screening room', 5, true, false),
   (33, 'Arborescence', 'Arborescence', 'Heritage trees and the people who stand up for them.', 'ROOH', 'Courtyard entry wall, and a mural wall on RAQS 5th floor', 0, true, true),
   (34, 'Interim Branding', 'Interim Branding & Communication', 'The visual identity and campaign for Interim 2026.', 'ROOH', '006', 0, false, true),
-  (35, 'Listening, Sensing, Belonging', 'Listening, Sensing, Belonging', 'Immersive listening and spaces made together.', 'RAQS', '001', 0, true, true)
+  (35, 'Listening, Sensing, Belonging', 'Listening, Sensing, Belonging', 'Immersive listening and spaces made together.', 'RAQS', '001', 0, true, true),
+  (36, 'Artistic Liminality', 'Artistic Liminality in Representation: This Is (Not) It', 'How a frame tries to hold what is ambiguous, through deconstruction, scepticism and “neti neti”.', 'ROOH', '', 0, false, true),
+  (37, 'Psychological Liminality', 'Psychological Liminality: At the Mind’s Edge', 'Photographs of the threshold states where self and other, certain and uncertain, blur.', 'RTA', '', 0, false, true),
+  (38, 'Liminality and the Void', 'Liminality and the Void', 'Stop-motion animation about the childhood objects we lose, and the void they leave.', 'ROOH', '', 0, false, true)
 on conflict (n) do nothing;
 
 insert into public.project_clusters (project_n, cluster_id) values
@@ -129,7 +132,13 @@ insert into public.project_clusters (project_n, cluster_id) values
   (33, 'place'),
   (34, 'image'),
   (35, 'perf'),
-  (35, 'sound')
+  (35, 'sound'),
+  (36, 'image'),
+  (36, 'speculative'),
+  (37, 'image'),
+  (37, 'memory'),
+  (38, 'image'),
+  (38, 'memory')
 on conflict (project_n, cluster_id) do nothing;
 
 insert into public.media_zones (id, name, building_id, why, pano_url, pano_kind, splat_url) values
