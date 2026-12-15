@@ -5,9 +5,13 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useHydrated } from "@/lib/visitor/hooks";
 import { visitorStore } from "@/lib/visitor/state";
-import { fetchCollected } from "@/lib/visitor/sync";
+import { fetchCollected, setPostcard } from "@/lib/visitor/sync";
 
-/** Merges badges stored on the visitor's account into this phone (e.g. after signing in on a new phone). */
+/**
+ * Merges badges stored on the visitor's account into this phone (e.g. after signing in on a new phone), and
+ * queues the after-show postcard to the account's email on signing in, as the welcome promises, unless the
+ * visitor said not to send it.
+ */
 export function VisitorSync() {
   const c = useCatalog();
   const hydrated = useHydrated();
@@ -23,8 +27,18 @@ export function VisitorSync() {
         }));
     };
     void merge();
-    const sub = supabaseBrowser()?.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "USER_UPDATED") void merge();
+    const queuePostcard = async (email: string | undefined) => {
+      const st = visitorStore.get();
+      if (!email || st.postcardEmail || st.postcardDeclined) return;
+      const saved = await setPostcard();
+      if (saved) visitorStore.set((x) => ({ ...x, postcardEmail: saved }));
+    };
+    const sub = supabaseBrowser()?.auth.onAuthStateChange((event, session) => {
+      if (event !== "SIGNED_IN" && event !== "USER_UPDATED" && event !== "INITIAL_SESSION") return;
+      if (event !== "INITIAL_SESSION") void merge();
+      const user = session?.user;
+      // Deferred: Supabase calls made inside this callback can stall its auth lock.
+      if (user && !user.is_anonymous) setTimeout(() => void queuePostcard(user.email), 0);
     });
     return () => sub?.data.subscription.unsubscribe();
   }, [hydrated, c]);

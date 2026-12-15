@@ -1,5 +1,5 @@
 import { Field, Flash, Input, Save, Section } from "@/components/admin/bits";
-import { sendPostcardsNow } from "@/app/admin/actions";
+import { sendPostcardsNow, sendTestPostcard } from "@/app/admin/actions";
 import { senderMissing } from "@/lib/postcard/send";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin/auth";
@@ -95,11 +95,24 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
         {missing.length > 0 ? (
           <p className="mt-2 text-sm text-danger">Not set up yet. Missing on Vercel: {missing.join(", ")}.</p>
         ) : (
-          <form action={sendPostcardsNow} className="mt-3">
-            <input type="hidden" name="back" value={`/admin/reports?${qs}`} />
-            <Save>Send queued postcards now</Save>
-          </form>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <form action={sendPostcardsNow}>
+              <input type="hidden" name="back" value={`/admin/reports?${qs}`} />
+              <Save>Send queued postcards now</Save>
+            </form>
+            <form action={sendTestPostcard}>
+              <input type="hidden" name="back" value={`/admin/reports?${qs}`} />
+              <Save>Email me a test postcard</Save>
+            </form>
+          </div>
         )}
+        <p className="mt-2 text-sm">
+          The test postcard uses a made-up journey and goes only to your own address.{" "}
+          <a href="/postcard/000000000000000000000000" target="_blank" rel="noopener">
+            See the sample postcard page
+          </a>
+          .
+        </p>
       </Section>
     </div>
   );

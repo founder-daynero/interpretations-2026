@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useBadgesOn, useHydrated, useProgress, useVisitor } from "@/lib/visitor/hooks";
+import { useAccount } from "@/lib/visitor/account";
 import { VisitorSync } from "./VisitorSync";
 import { EventReminders } from "./EventReminders";
 import { Logo, SmiLogo } from "./Brand";
@@ -58,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const collected = useVisitor().collected.length;
   // Badges are opt-in (students by default): for everyone else the tab and the save pill stay out of the way.
   const badges = useBadgesOn();
+  const account = useAccount();
   const tabs = badges ? TABS : TABS.filter((t) => t.href !== "/scrapbook");
   // The journey and map tabs are full-screen maps, so they drop the page padding and footer.
   const fullBleed = path === "/" || path === "/map";
@@ -142,7 +144,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           href="/account"
           data-testid="sign-in"
           className="flex min-h-10 flex-none items-center gap-1.5 rounded-full border border-line px-2.5 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink md:min-h-11 md:px-3.5 md:text-[14px]"
-          aria-label={badges && hydrated && collected > 0 ? `${points} points. Sign in to save them` : "Sign in"}
+          aria-label={
+            account.signedIn
+              ? `Signed in as ${account.name}${badges && hydrated && collected > 0 ? `, ${points} points` : ""}`
+              : badges && hydrated && collected > 0
+                ? `${points} points. Sign in to save them`
+                : "Sign in"
+          }
         >
           <svg
             viewBox="0 0 24 24"
@@ -155,7 +163,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20.5a7.5 7.5 0 0 1 15 0" />
           </svg>
-          {badges && hydrated && collected > 0 ? (
+          {account.signedIn ? (
+            <span aria-hidden className="flex items-center gap-1.5">
+              <span className="hidden max-w-[9ch] truncate md:inline">{account.name}</span>
+              {badges && hydrated && collected > 0 && <span>★ {points}</span>}
+              <span className="grid size-4 place-items-center rounded-full bg-[#278d73] text-[10px] text-white">✓</span>
+            </span>
+          ) : badges && hydrated && collected > 0 ? (
             <span aria-hidden>★ {points}</span>
           ) : (
             <span className="hidden md:inline" aria-hidden>
