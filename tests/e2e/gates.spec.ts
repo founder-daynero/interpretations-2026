@@ -1,11 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 import { GATES } from "../../src/lib/domain/seed";
 
+/** The sign-in step of the welcome: these tests carry on without an email. */
+async function skipSignIn(page: Page) {
+  await page.getByRole("button", { name: "Skip, no email needed" }).click();
+}
+
 /** The three taps: who's visiting, a mix of everything, then the map. */
 async function onboard(page: Page) {
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await skipSignIn(page);
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map$/);
 }

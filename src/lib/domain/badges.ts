@@ -9,26 +9,40 @@ export interface Progress {
   shared: boolean;
 }
 
+/**
+ * The branding class's project. Its badge isn't at an exhibit: members of the branding crew carry its
+ * QR code around the campus on the day, and finding one of them earns the Behind the scenes badge.
+ */
+export const BTS_PROJECT_N = 34;
+export const BTS_PROJECT_ID = `p${BTS_PROJECT_N}`;
+
 export const SPECIAL_BADGES = [
   { id: "journey", name: "Journey's end", description: "Visit every stop in your journey." },
-  { id: "all", name: "Completionist", description: "Visit every project in the show." },
-  { id: "share", name: "Hype crew", description: "Share a ready-made Instagram poster." },
+  { id: "all", name: "Completionist", description: "Collect the badge of every project in the show." },
+  {
+    id: "bts",
+    name: "Behind the scenes",
+    description: "Find someone from the branding crew on the day and scan their QR code.",
+  },
 ] as const;
 export type SpecialBadgeId = (typeof SPECIAL_BADGES)[number]["id"];
 
-export function earnedSpecials(p: Progress, totalProjects: number): SpecialBadgeId[] {
+/** `projectIds` are the show's projects; the branding crew's badge is not needed for Completionist. */
+export function earnedSpecials(p: Progress, projectIds: string[]): SpecialBadgeId[] {
   const out: SpecialBadgeId[] = [];
-  if (p.picks.length > 0 && p.picks.every((id) => p.collected.includes(id))) out.push("journey");
-  if (totalProjects > 0 && new Set(p.collected).size >= totalProjects) out.push("all");
-  if (p.shared) out.push("share");
+  const got = new Set(p.collected);
+  if (p.picks.length > 0 && p.picks.every((id) => got.has(id))) out.push("journey");
+  const exhibits = projectIds.filter((id) => id !== BTS_PROJECT_ID);
+  if (exhibits.length > 0 && exhibits.every((id) => got.has(id))) out.push("all");
+  if (got.has(BTS_PROJECT_ID)) out.push("bts");
   return out;
 }
 
-export function points(p: Progress, totalProjects: number): number {
+export function points(p: Progress, projectIds: string[]): number {
   return (
     new Set(p.collected).size * 100 +
     p.attendedEvents * 25 +
     (p.shared ? 50 : 0) +
-    earnedSpecials(p, totalProjects).length * 250
+    earnedSpecials(p, projectIds).length * 250
   );
 }

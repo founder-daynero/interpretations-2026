@@ -350,7 +350,12 @@ const RAW: [number, string, string, string][] = [
     "Colour made through fermentation and botanical life.",
   ],
   [21, "Bodies Out of Place", "Bodies Out of Place", "Performance art and video installation."],
-  [22, "The Shape of Tomorrow", "The Shape of Tomorrow", "Generative art, algorithms, AI and fabrication."],
+  [
+    22,
+    "Computationally Yours",
+    "Computationally Yours (The Shape of Tomorrow)",
+    "Generative art, algorithms, AI and fabrication.",
+  ],
   [23, "Performing Pun", "Performing Pun", "Clowning, puns and embodied encounters as resistance."],
   [
     24,

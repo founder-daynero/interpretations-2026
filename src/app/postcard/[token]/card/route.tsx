@@ -15,10 +15,22 @@ const H = 1500;
  * across the middle, and the journey's stops. Layout uses only what the image renderer supports
  * (flexbox, inline styles).
  */
-export async function GET(_req: Request, ctx: RouteContext<"/postcard/[token]/card">) {
+export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/card">) {
   const { token } = await ctx.params;
   const [d, fonts] = await Promise.all([loadPostcard(token), postcardFonts()]);
   if (!d) return new Response("Not found", { status: 404 });
+  // Drawn mascots are site files (/mascots/card/<n>.png). Fetched here and inlined, because the image
+  // renderer refuses to fetch from the site's own address.
+  const images = new Map(
+    await Promise.all(
+      d.badges.map(async (b): Promise<[number, string]> => {
+        if (!b.image.startsWith("/")) return [b.n, b.image];
+        const r = await fetch(new URL(b.image, req.url)).catch(() => null);
+        if (!r?.ok) return [b.n, ""];
+        return [b.n, `data:image/png;base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`];
+      }),
+    ),
+  );
 
   const perRow = Math.min(Math.max(d.badges.length, 1), 9);
   const size = Math.min(150, Math.floor(1300 / perRow) - 24);
@@ -96,7 +108,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/postcard/[token]/ca
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={b.image} width={size - 16} height={size - 16} alt="" />
+                    <img src={images.get(b.n) || b.image} width={size - 16} height={size - 16} alt="" />
                   </div>
                 ))}
               </div>

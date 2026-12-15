@@ -17,4 +17,8 @@ where n = 22;
 update public.projects set room = 'Outside 003, in the space between RAS and RAQS'
 where n = 29;
 
+-- The Shape of Tomorrow is the class the organisers list as "Computationally Yours".
+update public.projects set title = 'Computationally Yours', full_title = 'Computationally Yours (The Shape of Tomorrow)'
+where n = 22;
+
 commit;

@@ -58,7 +58,7 @@ export function mascotSvg(p: Project, clusters: Cluster[], size = 120): string {
  * keep the generated placeholder until theirs arrives; projects.mascot_url in the admin overrides both.
  */
 const DRAWN = new Set([
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 27, 29, 30, 31, 32, 33, 35,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 29, 30, 31, 32, 33, 35,
 ]);
 
 export function mascotSrc(project: Project): string | null {

@@ -5,12 +5,13 @@ import { InterestPicker } from "@/components/InterestPicker";
 import { Logo, SmiLogo } from "@/components/Brand";
 import type { Preferences } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { useActions, useVisitor } from "@/lib/visitor/hooks";
+import { badgesOn, useActions, useVisitor } from "@/lib/visitor/hooks";
 import { PERSONAS, type PersonaId, type VisitorGroup } from "@/lib/visitor/personas";
 import { visitorStore } from "@/lib/visitor/state";
 import { BackButton, Frame, Label, Title, textBtn } from "@/components/OnboardingParts";
 import { backOr, useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
+import { SignInStep } from "./SignInStep";
 import { ScrapbookIntro } from "./ScrapbookIntro";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
 import { EXHIBITIONS, EXHIBITION_BY_ID, type ExhibitionId } from "@/lib/domain/exhibitions";
@@ -25,7 +26,7 @@ const onBlueBtn =
  */
 const panelColours = { "--blue": "#000000", "--on-blue": "#fbed21", "--muted": "#b3b3b3" } as CSSProperties;
 
-const STEPS = ["welcome", "who", "scrapbook", "child", "interests"] as const;
+const STEPS = ["welcome", "who", "scrapbook", "child", "signin", "interests"] as const;
 type Step = (typeof STEPS)[number];
 
 /** The two buttons on "Who's visiting?", and the persona each one sets. */
@@ -69,6 +70,12 @@ export function Onboarding() {
     who: "/start",
     scrapbook: "/start?step=who",
     child: "/start?step=who",
+    signin:
+      s.persona === "srishti-student" && hasScrapbook
+        ? "/start?step=scrapbook"
+        : s.persona === "srishti-parent"
+          ? "/start?step=child"
+          : "/start?step=who",
     interests:
       s.persona === "srishti-student" && hasScrapbook
         ? "/start?step=scrapbook"
@@ -76,6 +83,7 @@ export function Onboarding() {
           ? "/start?step=child"
           : "/start?step=who",
   };
+  if (s.signinDone) before.interests = "/start?step=signin";
   const back = () => backOr(router, before[step]);
   // The welcome's own back: to the screen before it in this tab, or to the plan if there is one.
   const leave = useBack(s.onboarded ? "/" : null);
@@ -122,7 +130,9 @@ export function Onboarding() {
   // Interlude has three classes, so there is nothing to choose between: its visitors skip the
   // journey screen and get a route through all of them.
   const routeAll = s.exhibition === "interlude";
-  const toInterests = () => (routeAll ? void go({}, undefined, c.projects.length) : setStep("interests"));
+  const pickInterests = () => (routeAll ? void go({}, undefined, c.projects.length) : setStep("interests"));
+  // Sign-in is a step of its own, once: Google, an email link, or skip without giving an email.
+  const toInterests = () => (s.signinDone ? pickInterests() : setStep("signin"));
 
   if ((step !== "welcome" && step !== "who") || busy)
     return (
@@ -148,12 +158,19 @@ export function Onboarding() {
         ) : step === "child" ? (
           <FindChild
             onBack={back}
-            onExplore={() => setStep("interests")}
+            onExplore={toInterests}
             onPick={(projectId) => {
               setPersona("srishti-parent");
               setChild(projectId);
-              setStep("interests");
+              toInterests();
             }}
+          />
+        ) : step === "signin" ? (
+          <SignInStep
+            badges={hasScrapbook && badgesOn(s)}
+            next="/start?step=interests"
+            onBack={back}
+            onDone={pickInterests}
           />
         ) : (
           <Frame label="What to see" step={1} steps={2} onBack={back}>

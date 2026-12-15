@@ -1,7 +1,8 @@
 import "server-only";
 import { getCatalog } from "@/lib/catalog";
 import { HAS_SUPABASE } from "@/lib/env";
-import { mascotSvg } from "@/lib/mascot";
+import { mascotSrc, mascotSvg } from "@/lib/mascot";
+import type { Cluster, Project } from "@/lib/domain/types";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { PostcardData } from "./types";
 
@@ -64,8 +65,7 @@ export async function buildPostcard(card: {
   const badges = [...collected].flatMap((n) => {
     const p = byN.get(n);
     if (!p) return [];
-    const image =
-      p.mascotUrl || `data:image/svg+xml;base64,${Buffer.from(mascotSvg(p, c.clusters, 120)).toString("base64")}`;
+    const image = postcardMascot(p, c.clusters);
     return [{ n, title: p.title, image }];
   });
   const firstScan = (scans.data ?? [])[0] as { scanned_at: string } | undefined;
@@ -90,7 +90,19 @@ async function demoPostcard(): Promise<PostcardData> {
     badges: picks.slice(0, 5).map((p) => ({
       n: p.n,
       title: p.title,
-      image: `data:image/svg+xml;base64,${Buffer.from(mascotSvg(p, c.clusters, 120)).toString("base64")}`,
+      image: postcardMascot(p, c.clusters),
     })),
   };
+}
+
+/**
+ * The mascot for the postcard image. Drawn mascots use their PNG copy in public/mascots/card (the image
+ * renderer can't read WebP); the card route makes the site-relative path absolute. Projects without a
+ * drawn mascot get the generated placeholder.
+ */
+function postcardMascot(p: Project, clusters: Cluster[]): string {
+  if (p.mascotUrl) return p.mascotUrl;
+  const drawn = mascotSrc(p);
+  if (drawn) return `/mascots/card/${p.n}.png`;
+  return `data:image/svg+xml;base64,${Buffer.from(mascotSvg(p, clusters, 120)).toString("base64")}`;
 }
