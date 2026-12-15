@@ -425,7 +425,7 @@ const SPACES: Record<number, { building: string; floor: number; room: string }> 
   25: { building: "ROOH", floor: 0, room: "Clay studio" },
   26: { building: "RAS", floor: 0, room: "Wall opposite the paint studio" },
   27: { building: "RAS", floor: 1, room: "104" },
-  29: { building: "RAQS", floor: 0, room: "Outside 003" },
+  29: { building: "RAQS", floor: 0, room: "Space between RAS and RAQS" },
   30: { building: "RAQS", floor: 1, room: "101" },
   31: { building: "RAQS", floor: 0, room: "Courtyard by the library" },
   32: { building: "RAQS", floor: 5, room: "506, screening room" },

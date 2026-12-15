@@ -1,5 +1,5 @@
 "use client";
-import { floorName } from "@/lib/domain/campus";
+import { floorName, roomPhrase } from "@/lib/domain/campus";
 import { inkOn } from "@/components/OnboardingParts";
 import { NfcScan } from "@/components/NfcScan";
 import { ClusterIcon } from "@/components/ClusterIcon";
@@ -58,7 +58,7 @@ export function ProjectDetail({ id }: { id: string }) {
         <dt className="text-muted">Where</dt>
         <dd>
           {c.buildingName(p.buildingId)}
-          {p.roomConfirmed ? `, room ${p.room}` : " (room to be confirmed)"}
+          {p.roomConfirmed ? `, ${roomPhrase(p.room)}` : " (room to be confirmed)"}
           {`, ${floorName(p.floor)}`}
         </dd>
         <dt className="text-muted">Access</dt>

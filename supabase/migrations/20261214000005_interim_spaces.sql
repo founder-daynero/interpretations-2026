@@ -30,7 +30,7 @@ from (values
   (25, 'ROOH', 'Clay studio', 0, true),
   (26, 'RAS', 'Wall opposite the paint studio', 0, true),
   (27, 'RAS', '104', 1, false),
-  (29, 'RAQS', 'Outside 003', 0, true),
+  (29, 'RAQS', 'Space between RAS and RAQS', 0, true),
   (30, 'RAQS', '101', 1, false),
   (31, 'RAQS', 'Courtyard by the library', 0, true),
   (32, 'RAQS', '506, screening room', 5, false),

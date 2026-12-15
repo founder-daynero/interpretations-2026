@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { floorName } from "@/lib/domain/campus";
+import { floorName, roomPhrase } from "@/lib/domain/campus";
 import { ButtonLink, Swatch } from "@/components/ui";
 import { ClusterIcon } from "@/components/ClusterIcon";
 import { BRAND, clusterColour, inkOn } from "@/lib/theme";
@@ -406,7 +406,7 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
       <div id={`stop-more-${stopKey(stop)}`} hidden={!open} className="mt-3 border-t border-fixed-ink/30 pt-3">
         <p className="text-[14px] leading-5">
           {project
-            ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, room ${project.room}` : ""}${project.roomConfirmed ? `, ${floorName(project.floor)}` : ""}.`
+            ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, ${roomPhrase(project.room)}` : ""}${project.roomConfirmed ? `, ${floorName(project.floor)}` : ""}.`
             : stop.kind === "event"
               ? `${c.buildingName(stop.event.buildingId)}, ${stop.event.room}.`
               : ""}

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { inkOn } from "@/components/OnboardingParts";
 import { ClusterIcon } from "@/components/ClusterIcon";
-import { floorName } from "@/lib/domain/campus";
+import { floorName, roomPhrase } from "@/lib/domain/campus";
 import type { Cluster, ClusterId, Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useVisitor } from "@/lib/visitor/hooks";
@@ -232,7 +232,7 @@ function ProjectTile({
             <dt className="text-muted">Where</dt>
             <dd>
               {c.buildingName(p.buildingId)}
-              {p.roomConfirmed ? `, room ${p.room}` : " (room to be confirmed)"}, {floorName(p.floor)}
+              {p.roomConfirmed ? `, ${roomPhrase(p.room)}` : " (room to be confirmed)"}, {floorName(p.floor)}
             </dd>
             <dt className="text-muted">Access</dt>
             <dd>{p.stepFree ? "Step-free" : b?.hasLift ? "Lift available" : "Stairs only"}</dd>

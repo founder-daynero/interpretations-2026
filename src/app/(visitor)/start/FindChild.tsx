@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { Frame, cardClass, primaryBtn, secondaryBtn, textBtn } from "@/components/OnboardingParts";
 import { exact, MAKERS, suggest, words, yearLabel, type Student } from "@/lib/visitor/students";
+import { roomPhrase } from "@/lib/domain/campus";
 
 const bigBtn = `${primaryBtn} w-full`;
 const ghostBtn = `${secondaryBtn} mb-[9px] w-full`;
@@ -78,7 +79,7 @@ export function FindChild({
             {p && (
               <p className="text-sm text-muted">
                 {c.buildingName(p.buildingId)}
-                {p.roomConfirmed ? `, room ${p.room}` : " · room to be confirmed"}
+                {p.roomConfirmed ? `, ${roomPhrase(p.room)}` : " · room to be confirmed"}
               </p>
             )}
             <button className={bigBtn} onClick={() => onPick(id)}>
