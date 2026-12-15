@@ -191,7 +191,9 @@ test("attending an event adds it to the journey", async ({ page }) => {
 
 test("project list and detail pages", async ({ page }) => {
   await page.goto("/projects");
-  await page.getByRole("tab", { name: "All projects" }).click();
+  // All projects comes first and is open by default; By journey is the second tab.
+  await expect(page.getByRole("tab")).toHaveText(["All projects", "By journey"]);
+  await expect(page.getByRole("tab", { name: "All projects" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   const main = page.getByRole("main");
   const grid = page.getByTestId("project-grid");
@@ -360,12 +362,42 @@ test("the welcome asks which of the three exhibitions, then Guest or Learner", a
   await expect(shows).not.toContainText(/projects|soon/i);
   await shows.getByRole("button", { name: /^Intersections/ }).click();
   await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
-  await expect(page.getByText("Intersections", { exact: true })).toBeVisible();
+  // The show's name takes the logo's place.
+  const welcome = page.getByRole("dialog", { name: "Welcome" });
+  await expect(welcome.getByText("Intersections", { exact: true }).first()).toBeVisible();
+  await expect(welcome.getByRole("img", { name: "Interpretations 2026" })).toHaveCount(0);
   const who = page.getByRole("group", { name: "I’m visiting as a" });
   await expect(who.getByRole("button")).toHaveText(["Guest", "Learner"]);
   // Back returns to the exhibitions.
-  await page.getByRole("dialog", { name: "Welcome" }).getByRole("button", { name: "Back" }).click();
+  await welcome.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
+});
+
+test("each show's concept note opens short above Guest or Learner, and the other shows are a tap away", async ({
+  page,
+}) => {
+  await page.goto("/start");
+  await page
+    .getByRole("group", { name: "I’m here for" })
+    .getByRole("button", { name: /^Interim/ })
+    .click();
+  const more = page.getByRole("button", { name: "Read more" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  const note = page.locator("#concept-note");
+  await expect(note).toContainText("Interim 2026 comes in a moment when around us, the ground is shifting");
+  // Clamped to a few lines until Read more.
+  const short = (await note.boundingBox())!.height;
+  await more.click();
+  await expect(page.getByRole("button", { name: "Read less" })).toHaveAttribute("aria-expanded", "true");
+  expect((await note.boundingBox())!.height).toBeGreaterThan(short * 2);
+  await expect(note).toContainText("ways of knowing.");
+  await page.getByRole("button", { name: "Switch to Interlude" }).click();
+  await expect(note).toContainText("2026 focuses on the idea of");
+  await expect(page.getByRole("button", { name: "Read more" })).toBeVisible();
+  await page.getByRole("button", { name: "Switch to Intersections" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Welcome" }).getByText("Intersections", { exact: true }).first(),
+  ).toBeVisible();
 });
 
 test("Interlude visitors see only Interlude's projects", async ({ page }) => {
@@ -407,8 +439,9 @@ test("Intersections learners skip the scrapbook and go straight to the journeys"
   await expect(page.getByText(/scrapbook/i)).toHaveCount(0);
 });
 
-test("Projects opens on the journeys, each listing its projects", async ({ page }) => {
+test("By journey lists each journey's projects", async ({ page }) => {
   await page.goto("/projects");
+  await page.getByRole("tab", { name: "By journey" }).click();
   const strands = page.getByTestId("cluster-strands");
   await expect(strands.getByRole("heading", { level: 2 })).toHaveCount(7);
   const sound = strands.getByRole("region", { name: "Sound & Machine" });
