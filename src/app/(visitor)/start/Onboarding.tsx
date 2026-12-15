@@ -320,8 +320,9 @@ export function Onboarding() {
         }`}
         style={tint ? { color: tint.name_ink } : undefined}
       />
-      <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-5 text-center px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
-        {step === "who" && switcher && <div className="-mb-1 w-full">{switcher}</div>}
+      <div
+        className={`relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-5 text-center px-[max(4vw,16px)] pt-[clamp(20px,4vw,48px)] ${step === "who" ? "pb-28" : "pb-[clamp(20px,4vw,48px)]"}`}
+      >
         <div className="relative flex w-full items-center justify-center gap-3">
           {step === "who" ? (
             <BackButton
@@ -470,6 +471,12 @@ export function Onboarding() {
           </>
         )}
       </div>
+      {/* The other shows sit pinned along the bottom, clear of the notch and the home indicator. */}
+      {step === "who" && switcher && (
+        <div className="fixed inset-x-0 bottom-0 z-10 px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+          {switcher}
+        </div>
+      )}
       {ink}
     </div>
   );
