@@ -22,6 +22,7 @@ import { EXHIBITION_BY_ID } from "@/lib/domain/exhibitions";
 import {
   buildStops,
   buildWalks,
+  COURTYARD_VIEW,
   floorsWithWalks,
   goalStop,
   nearestStop,
@@ -29,6 +30,7 @@ import {
   routeGraph,
   routeSteps,
   routeTo,
+  stopAt,
   type Stop,
 } from "@/lib/streetview/walks";
 
@@ -74,7 +76,8 @@ function MapInner() {
   // undefined until the visitor picks: then the route's first step decides (see below).
   const [floorChoice, setFloor] = useState<number | null | undefined>(undefined);
   // Street view: where you stand, and the project it guides you to.
-  const [street, setStreet] = useState<Stop | null>(null);
+  const [street, setStreetSpot] = useState<{ stop: Stop; at?: number } | null>(null);
+  const setStreet = (stop: Stop | null, at?: number) => setStreetSpot(stop ? { stop, at } : null);
   const [guideTo, setGuideTo] = useState<string | null | undefined>(undefined);
 
   // ?to=p12 focuses a project, e.g. from "Walk me there".
@@ -250,9 +253,14 @@ function MapInner() {
     if (s) setStreet(s);
   };
   /** Street view of the courtyard: from the fixed 360° button, or by tapping the lawn itself. */
+  // It opens on the path in front of the Rooh reception, facing ROOH, where every visitor comes in.
   const openCourtyard = () => {
-    const s = nearestStop(walkStops, from, OUTDOORS, 0);
-    if (s) setStreet(s);
+    const s = stopAt(walkStops, COURTYARD_VIEW.walk, COURTYARD_VIEW.t);
+    if (s) setStreet(s, COURTYARD_VIEW.at);
+    else {
+      const near = nearestStop(walkStops, from, OUTDOORS, 0);
+      if (near) setStreet(near);
+    }
   };
   const showSteps = Boolean(directions && !selected && mode !== null);
   // Draw the leg being guided along the real walks, not door to door, so the line matches the steps.
@@ -319,7 +327,6 @@ function MapInner() {
         {mode === "3d" ? (
           <div className="absolute inset-0 isolate z-0" data-testid="map-3d">
             <CampusScene
-              paused={street !== null}
               catalog={c}
               stops={stops}
               legs={shownLegs}
@@ -330,7 +337,7 @@ function MapInner() {
               showAll={false}
               floor={floor}
               walkStops={directions?.onRoute}
-              onSelectStop={setStreet}
+              onSelectStop={(s) => setStreet(s)}
               onSelectCourtyard={openCourtyard}
               focus={focus}
               selectedBuilding={building}
@@ -676,7 +683,9 @@ function MapInner() {
           catalog={c}
           walks={walks}
           stops={walkStops}
-          start={street}
+          key={street.stop.id}
+          start={street.stop}
+          startAt={street.at}
           target={guide}
           onTarget={setGuideTo}
           onClose={() => setStreet(null)}

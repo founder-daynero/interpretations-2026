@@ -96,10 +96,8 @@ test("street view opens in the building and floor you picked", async ({ page }) 
 
 test("the map shows where you are, following your last badge", async ({ page }) => {
   await page.goto("/map");
-  // Nothing scanned or picked yet, so the pill asks instead of guessing; tapping it offers gates and buildings.
-  await expect(page.getByTestId("here-status")).toContainText("Where are you?");
-  await page.getByTestId("here-status").click();
-  await expect(page.getByTestId("here-picker")).toBeVisible();
+  // Nothing scanned or picked yet: everyone comes in at the Rooh reception, so the route starts there.
+  await expect(page.getByTestId("here-status")).toContainText("Rooh reception");
   await page.goto("/t/demo-12");
   await expect(page.getByTestId("badge-result")).toHaveAttribute("data-status", "collected");
   await page.goto("/map");

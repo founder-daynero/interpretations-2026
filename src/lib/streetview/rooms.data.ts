@@ -46,7 +46,7 @@ export const ROOM_DOORS: RoomDoor[] = [
   { buildingId: "ROOH", room: "404", floor: 4, walk: "rooh-4", t: 42.0, at: 0.593 },
   { buildingId: "ROOH", room: "503", floor: 5, walk: "rooh-5", t: 24.0, at: 0.331 },
   { buildingId: "ROOH", room: "504", floor: 5, walk: "rooh-5", t: 3.0, at: 0.856, plate: [33.6, 28.1] },
-  { buildingId: "RTA", room: "003", floor: 0, walk: "rang-g", t: 18.0, at: 0.791, plate: [42.9, 31.3] },
+  { buildingId: "RTA", room: "003", floor: 0, walk: "rta-g", t: 18.0, at: 0.791, plate: [42.9, 31.3] },
   { buildingId: "RTA", room: "201", floor: 2, walk: "rta-2", t: 12.0, at: 0.628, plate: [42.0, 36.7] },
   { buildingId: "RTA", room: "202", floor: 2, walk: "rta-2", t: 9.0, at: 0.757, plate: [45.2, 31.3] },
   { buildingId: "RTA", room: "204", floor: 2, walk: "rta-2", t: 0.0, at: 0.084 },

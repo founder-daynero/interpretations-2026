@@ -30,6 +30,7 @@ import {
   routeGraph,
   routeTo,
   showsBuilding,
+  bearingInFrame,
   linksFrom,
   nearestStop,
   OUTDOORS,
@@ -461,6 +462,8 @@ export interface StreetViewProps {
   walks: Walk[];
   stops: Stop[];
   start: Stop;
+  /** Where in the start's frame to face (0 to 1), when the view should open looking somewhere in particular. */
+  startAt?: number;
   /** The project to guide you to, if any. */
   target: Project | null;
   onTarget: (id: string | null) => void;
@@ -477,6 +480,7 @@ export default function StreetView({
   walks,
   stops,
   start,
+  startAt,
   target,
   onTarget,
   onClose,
@@ -491,7 +495,11 @@ export default function StreetView({
   const [moving, setMoving] = useState(false);
   const [fade, setFade] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [startYaw] = useState(() => linksFrom(start, stops).find((l) => l.kind === "forward")?.bearing ?? 0);
+  const [startYaw] = useState(() =>
+    startAt !== undefined
+      ? bearingInFrame(start, startAt)
+      : (linksFrom(start, stops).find((l) => l.kind === "forward")?.bearing ?? 0),
+  );
   const view = useRef<View>({ yaw: startYaw, pitch: -0.08, fov: 75 });
   const wrapRef = useRef<HTMLDivElement>(null);
   useLookControls(wrapRef, view);

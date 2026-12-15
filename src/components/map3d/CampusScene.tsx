@@ -592,8 +592,6 @@ export interface CampusSceneProps {
   selectedBuilding: string | null;
   onSelectBuilding: (id: string) => void;
   onSelectProject: (id: string) => void;
-  /** Stop drawing while something covers the map (street view), so the two scenes don't share the CPU. */
-  paused?: boolean;
   /** The stretch of the route for the step being read: drawn bold and moving, the rest of the route faded. */
   activeLeg?: Point[];
   /** The visitor's exhibition: its buildings get a soft halo in its colour. */
