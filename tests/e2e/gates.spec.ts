@@ -1,11 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 import { GATES } from "../../src/lib/domain/seed";
 
+/** The sign-in step of the welcome: these tests carry on without an email. */
+async function skipSignIn(page: Page) {
+  await page.getByRole("button", { name: "Skip, no email needed" }).click();
+}
+
 /** The three taps: who's visiting, a mix of everything, then the map. */
 async function onboard(page: Page) {
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await skipSignIn(page);
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map$/);
 }
@@ -27,7 +33,7 @@ for (const gate of GATES.filter((g) => g.active)) {
   });
 }
 
-test("opening the site without a scan asks on the map where you are, offering the four real entrances", async ({
+test("opening the site without a scan asks on the map where you are, offering only the Rooh reception", async ({
   page,
 }) => {
   await page.goto("/start");
@@ -35,15 +41,16 @@ test("opening the site without a scan asks on the map where you are, offering th
   await expect(page.getByTestId("here-status")).toContainText("Where are you?");
   await page.getByTestId("here-status").click();
   const picker = page.getByTestId("here-picker");
-  for (const name of ["Rooh reception", "Rizq gate", "Rang gate", "RTA–RAQS gate"])
-    await expect(picker.getByRole("button", { name })).toBeVisible();
-  await picker.getByRole("button", { name: "Rang gate" }).click();
+  await expect(picker.getByRole("button", { name: "Rooh reception" })).toBeVisible();
+  for (const name of ["Rizq gate", "Rang gate", "RTA–RAQS gate"])
+    await expect(picker.getByRole("button", { name })).toHaveCount(0);
+  await picker.getByRole("button", { name: "Rooh reception" }).click();
   await toPlan(page);
-  await expect(page.getByTestId("here-chip")).toContainText("at the Rang gate");
+  await expect(page.getByTestId("here-chip")).toContainText("at the Rooh reception");
 });
 
-test("old or unknown gate codes still onboard, then ask on the map", async ({ page }) => {
-  for (const old of ["main", "not-a-gate"]) {
+test("old, closed or unknown gate codes still onboard, then ask on the map", async ({ page }) => {
+  for (const old of ["main", "not-a-gate", "rizq", "rang", "rta-raqs"]) {
     await page.goto(`/g/${old}`);
     await onboard(page);
     await expect(page.getByTestId("here-status")).toContainText("Where are you?");
@@ -52,27 +59,18 @@ test("old or unknown gate codes still onboard, then ask on the map", async ({ pa
 });
 
 test("gate links work whatever the letter case", async ({ page }) => {
-  await page.goto("/g/RIZQ");
+  await page.goto("/g/ROOH");
   await onboard(page);
   await toPlan(page);
-  await expect(page.getByTestId("here-chip")).toContainText("at the Rizq gate");
+  await expect(page.getByTestId("here-chip")).toContainText("at the Rooh reception");
 });
 
-test("a returning visitor who scans another gate goes straight to their journey from there", async ({ page }) => {
+test("a returning visitor who scans the Rooh code again goes straight to their journey", async ({ page }) => {
   await page.goto("/g/rooh");
   await onboard(page);
 
-  await page.goto("/g/rta-raqs");
+  await page.goto("/g/rooh");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("next-stop")).toBeVisible();
-  await expect(page.getByTestId("here-chip")).toContainText("at the RTA–RAQS gate");
-});
-
-test("a visitor who scans a second gate mid-onboarding gets the new gate", async ({ page }) => {
-  await page.goto("/g/rooh");
-  await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
-  await page.goto("/g/rang");
-  await onboard(page);
-  await toPlan(page);
-  await expect(page.getByTestId("here-chip")).toContainText("at the Rang gate");
+  await expect(page.getByTestId("here-chip")).toContainText("at the Rooh reception");
 });

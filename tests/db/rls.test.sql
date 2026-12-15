@@ -73,7 +73,7 @@ reset role;
 update public.settings set data = data || '{"minSecondsBetweenBadges": 0, "minMinutesGateToBadge": 5}'::jsonb;
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select public.log_gate_scan('rizq');
+select public.log_gate_scan('rooh');
 select pg_temp.check((select status from public.collect_badge(current_setting('test.token2'))) = 'too_soon_after_gate', 'badge right after gate is refused');
 
 -- Class team for project 12

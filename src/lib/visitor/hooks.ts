@@ -99,9 +99,10 @@ export function useProgress() {
   const s = useVisitor();
   return useMemo(() => {
     const progress = { collected: s.collected, picks: s.picks, attendedEvents: s.attending.length, shared: s.shared };
+    const ids = c.projects.map((p) => p.id);
     return {
-      points: points(progress, c.projects.length),
-      specials: earnedSpecials(progress, c.projects.length),
+      points: points(progress, ids),
+      specials: earnedSpecials(progress, ids),
       visitedPicks: s.picks.filter((id) => s.collected.includes(id)).length,
     };
   }, [c, s]);

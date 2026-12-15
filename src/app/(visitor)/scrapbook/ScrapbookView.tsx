@@ -1,21 +1,25 @@
 "use client";
 import Link from "next/link";
 import { Mascot } from "@/components/Mascot";
-import { SPECIAL_BADGES } from "@/lib/domain/badges";
+import { BTS_PROJECT_ID, SPECIAL_BADGES } from "@/lib/domain/badges";
+import { SpecialBadgeArt } from "@/components/SpecialBadgeArt";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useProgress, useVisitor } from "@/lib/visitor/hooks";
-import { BRAND, SHEEN } from "@/lib/theme";
+import { SHEEN } from "@/lib/theme";
 
 export function ScrapbookView() {
   const c = useCatalog();
   const s = useVisitor();
   const { specials } = useProgress();
+  // The branding crew's badge is a special badge (Behind the scenes), not an exhibit in the grid.
+  const exhibits = c.projects.filter((p) => p.id !== BTS_PROJECT_ID);
+  const collected = exhibits.filter((p) => s.collected.includes(p.id)).length;
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-[clamp(42px,7vw,68px)]">My scrapbook</h1>
         <p className="text-sm text-muted">
-          {s.collected.length} of {c.projects.length} badges · <Link href="/account">Sign in to keep them</Link>
+          {collected} of {exhibits.length} badges · <Link href="/account">Sign in to keep them</Link>
         </p>
       </div>
       <div className="mt-4 mb-7 grid gap-3.5 md:grid-cols-3">
@@ -26,17 +30,7 @@ export function ScrapbookView() {
               key={b.id}
               className={`flex items-center gap-3.5 rounded-card p-[18px] ${got ? "bg-blue text-on-blue" : "bg-panel"}`}
             >
-              <svg viewBox="0 0 64 64" className="size-16 flex-none" aria-hidden>
-                <circle
-                  cx="32"
-                  cy="32"
-                  r="29"
-                  fill={got ? BRAND.yellow : "none"}
-                  stroke="currentColor"
-                  strokeWidth={3}
-                  strokeDasharray={got ? undefined : "5 5"}
-                />
-              </svg>
+              <SpecialBadgeArt id={b.id} got={got} />
               <div>
                 <h3 className="text-[21px] font-semibold uppercase">{b.name}</h3>
                 <p className="text-sm">{b.description}</p>
@@ -47,7 +41,7 @@ export function ScrapbookView() {
         })}
       </div>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3.5">
-        {c.projects.map((p) => {
+        {exhibits.map((p) => {
           const got = s.collected.includes(p.id);
           return (
             <li key={p.id}>

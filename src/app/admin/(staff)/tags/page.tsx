@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { BTS_PROJECT_N } from "@/lib/domain/badges";
 import { headers } from "next/headers";
 import { Flash, Section } from "@/components/admin/bits";
 import { requireAdmin } from "@/lib/admin/auth";
@@ -92,7 +93,7 @@ export default async function TagsAdmin({ searchParams }: PageProps<"/admin/tags
       </Section>
       <Section
         title="Badge tags"
-        intro="One per project, placed at the back of the exhibit. Rotate a token if a photo of a tag gets shared."
+        intro={`One per project, placed at the back of the exhibit. Rotate a token if a photo of a tag gets shared. Project ${BTS_PROJECT_N}'s tag is different: the branding crew carry it around on the day, and scanning it earns the Behind the scenes badge. "Add spare" gives each crew member their own.`}
       >
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
           {tagCards.map(({ t, url, svg }) => {
@@ -101,7 +102,7 @@ export default async function TagsAdmin({ searchParams }: PageProps<"/admin/tags
               <QrCard
                 key={t.id}
                 svg={svg}
-                title={`${t.project_n}. ${p?.title ?? ""} · ${t.label}${t.active ? "" : " (off)"}`}
+                title={`${t.project_n}. ${p?.title ?? ""}${t.project_n === BTS_PROJECT_N ? " (Behind the scenes, carried by the crew)" : ""} · ${t.label}${t.active ? "" : " (off)"}`}
                 url={url}
                 mascot={p ? mascotSrc(p) : null}
               >

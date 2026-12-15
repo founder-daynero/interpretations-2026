@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
+/** The sign-in step of the welcome: these tests carry on without an email. */
+async function skipSignIn(page: Page) {
+  await page.getByRole("button", { name: "Skip, no email needed" }).click();
+}
+
 /** Taps disciplines on the picker by name, then "Show my route". */
 async function pickInterests(page: Page, question: string, names: string[]) {
   await expect(page.getByRole("heading", { name: question })).toBeVisible();
@@ -12,11 +17,12 @@ async function pickInterests(page: Page, question: string, names: string[]) {
 }
 
 test("a gate link reaches the map in four taps and builds a five-stop journey", async ({ page }) => {
-  await page.goto("/g/rizq");
+  await page.goto("/g/rooh");
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   // Tap 1: which exhibition. Tap 2: who. Tap 3: one or more disciplines. Tap 4: show the route.
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await skipSignIn(page);
   await pickInterests(page, "What would you like to see?", ["Sound & Machine", "Climate & Ecology"]);
 
   await expect(page).toHaveURL(/\/map$/);
@@ -67,6 +73,7 @@ test("the picker says how many projects the chosen disciplines cover", async ({ 
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
+  await skipSignIn(page);
   await expect(page.getByText("Nothing picked? You’ll get a mix across every field.")).toBeVisible();
   await page.getByRole("button", { name: /^Speculative Worlds/ }).click();
   await expect(page.getByText(/^\d+ of 35 projects match$/)).toBeVisible();
@@ -77,6 +84,7 @@ test("a guest goes through disciplines to the map", async ({ page }) => {
   await page.goto("/g/rooh");
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await skipSignIn(page);
   await pickInterests(page, "What would you like to see?", ["Performance & Participation", "Manipulated Image Art"]);
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "My plan" }).click();
@@ -87,6 +95,7 @@ test("a Srishti parent finds their child's project and is taken to it on the map
   await page.goto("/g/rooh");
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await skipSignIn(page);
   await page.getByRole("button", { name: /Know someone exhibiting/ }).click();
 
   await page.getByRole("searchbox", { name: "Child's full name" }).fill("aadhithan karthik");
@@ -107,6 +116,7 @@ test("a misspelt child's name suggests close matches", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await skipSignIn(page);
   await page.getByRole("button", { name: /Know someone exhibiting/ }).click();
   await page.getByRole("searchbox", { name: "Child's full name" }).fill("Aadhitan Karthik");
   await page.getByRole("button", { name: "Find", exact: true }).click();
@@ -120,12 +130,15 @@ test("back goes to the previous step, by button or by the phone's back gesture",
   const welcome = page.getByRole("dialog", { name: "Welcome" });
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await skipSignIn(page);
   await expect(page.getByRole("heading", { name: "What would you like to see?" })).toBeVisible();
   await page.getByRole("button", { name: /Know someone exhibiting/ }).click();
   await expect(page.getByRole("searchbox", { name: "Child's full name" })).toBeVisible();
 
   await welcome.getByRole("button", { name: "Back" }).first().click();
   await expect(page.getByRole("heading", { name: "What would you like to see?" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("signin-step")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
 });
@@ -146,6 +159,7 @@ test("disciplines can be picked with the keyboard", async ({ page }) => {
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
+  await skipSignIn(page);
   await page.getByRole("button", { name: /^Sound & Machine/ }).focus();
   await page.keyboard.press("Space");
   await expect(page.getByRole("button", { name: /^Sound & Machine/ })).toHaveAttribute("aria-pressed", "true");
@@ -159,6 +173,7 @@ test("attending an event adds it to the journey", async ({ page }) => {
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
+  await skipSignIn(page);
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "Events", exact: true }).click();
@@ -257,6 +272,7 @@ test("every screen has a back button, and start over returns to the welcome with
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
+  await skipSignIn(page);
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map/);
   const banner = page.getByRole("banner");
@@ -281,6 +297,7 @@ test("opened fresh, back on the plan goes to the welcome instead of leaving the 
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
+  await skipSignIn(page);
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map/);
   // A new tab on the plan, as from a bookmark: nothing earlier in this tab.
@@ -299,6 +316,7 @@ test("a student sees the scrapbook page, and saying yes adds the Scrapbook tab",
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await expect(page.getByTestId("scrapbook-intro")).toBeVisible();
   await page.getByRole("button", { name: "Start my scrapbook" }).click();
+  await skipSignIn(page);
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map/);
   await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText([
@@ -372,6 +390,7 @@ test("Interlude guests skip the journey screen and get a route through all three
     .getByRole("button", { name: /^Interlude/ })
     .click();
   await page.getByRole("group", { name: "I’m visiting as a" }).getByRole("button", { name: "Guest" }).click();
+  await skipSignIn(page);
   await expect(page.getByText(/Choose your/)).toHaveCount(0);
   await expect(page).toHaveURL(/\/(map)?$/);
 });
@@ -383,6 +402,7 @@ test("Intersections learners skip the scrapbook and go straight to the journeys"
     .getByRole("button", { name: /^Intersections/ })
     .click();
   await page.getByRole("group", { name: "I’m visiting as a" }).getByRole("button", { name: "Learner" }).click();
+  await skipSignIn(page);
   await expect(page).toHaveURL(/step=interests/);
   await expect(page.getByText(/scrapbook/i)).toHaveCount(0);
 });
@@ -395,4 +415,27 @@ test("Projects opens on the journeys, each listing its projects", async ({ page 
   await expect(sound).toContainText("Imagine, a Sound");
   await sound.getByRole("link", { name: /Imagine, a Sound/ }).click();
   await expect(page).toHaveURL(/\/projects\/30$/);
+});
+
+test("the welcome has a sign-in step, and skipping it needs no email", async ({ page }) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Guest", exact: true }).click();
+  const step = page.getByTestId("signin-step");
+  await expect(step.getByRole("heading", { name: /Keep it/ })).toBeVisible();
+  await expect(step.getByLabel("Your email")).toBeVisible();
+  await skipSignIn(page);
+  await expect(page.getByRole("heading", { name: "What would you like to see?" })).toBeVisible();
+  // Back from the journeys returns to it.
+  await page.getByRole("dialog", { name: "Welcome" }).getByRole("button", { name: "Back" }).first().click();
+  await expect(step).toBeVisible();
+});
+
+test("the branding crew's QR earns Behind the scenes, not an exhibit badge", async ({ page }) => {
+  await page.goto("/scrapbook");
+  await expect(page.getByRole("heading", { name: "Behind the scenes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Journey's end" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Completionist" })).toBeVisible();
+  await expect(page.getByText("Hype crew")).toHaveCount(0);
+  await expect(page.getByText(/0 of 34 badges/)).toBeVisible();
 });

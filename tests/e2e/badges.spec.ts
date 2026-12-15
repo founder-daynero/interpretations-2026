@@ -10,7 +10,7 @@ test("tapping a tag collects the badge once", async ({ page }) => {
   await expect(page.getByTestId("badge-result")).toHaveAttribute("data-status", "already");
 
   await page.goto("/scrapbook");
-  await expect(page.getByText("1 of 35 badges")).toBeVisible();
+  await expect(page.getByText("1 of 34 badges")).toBeVisible();
 });
 
 test("a second badge straight away is refused", async ({ page }) => {
