@@ -33,27 +33,25 @@ for (const gate of GATES.filter((g) => g.active)) {
   });
 }
 
-test("opening the site without a scan asks on the map where you are, offering only the Rooh reception", async ({
-  page,
-}) => {
+test("opening the site without a scan starts you at the Rooh reception, the only entrance", async ({ page }) => {
   await page.goto("/start");
   await onboard(page);
-  await expect(page.getByTestId("here-status")).toContainText("Where are you?");
-  await page.getByTestId("here-status").click();
+  await expect(page.getByTestId("here-status")).toContainText("Rooh reception");
+  await expect(page.getByTestId("here-status")).not.toContainText("Where are you?");
+  await page.getByRole("button", { name: "Change", exact: true }).click();
   const picker = page.getByTestId("here-picker");
   await expect(picker.getByRole("button", { name: "Rooh reception" })).toBeVisible();
   for (const name of ["Rizq gate", "Rang gate", "RTA–RAQS gate"])
     await expect(picker.getByRole("button", { name })).toHaveCount(0);
-  await picker.getByRole("button", { name: "Rooh reception" }).click();
   await toPlan(page);
   await expect(page.getByTestId("here-chip")).toContainText("at the Rooh reception");
 });
 
-test("old, closed or unknown gate codes still onboard, then ask on the map", async ({ page }) => {
+test("old, closed or unknown gate codes still onboard, and start at the Rooh reception", async ({ page }) => {
   for (const old of ["main", "not-a-gate", "rizq", "rang", "rta-raqs"]) {
     await page.goto(`/g/${old}`);
     await onboard(page);
-    await expect(page.getByTestId("here-status")).toContainText("Where are you?");
+    await expect(page.getByTestId("here-status")).toContainText("Rooh reception");
     await page.evaluate(() => localStorage.clear());
   }
 });

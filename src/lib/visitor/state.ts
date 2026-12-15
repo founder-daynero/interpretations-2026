@@ -17,6 +17,8 @@ export interface VisitorState {
   why: Record<string, PickReason | { kind: "event"; eventId: string }>;
   /** Projects whose badge was collected, oldest first. */
   collected: string[];
+  /** Projects the visitor marked as done by hand (seen without a badge tap), oldest first. */
+  done: string[];
   /** Event ids the visitor is attending. */
   attending: string[];
   /** Picks swapped in for an event: eventId -> { out, in }. Undone if the visitor leaves the event. */
@@ -52,6 +54,7 @@ export const EMPTY_STATE: VisitorState = {
   picks: [],
   why: {},
   collected: [],
+  done: [],
   attending: [],
   swaps: {},
   notes: [],

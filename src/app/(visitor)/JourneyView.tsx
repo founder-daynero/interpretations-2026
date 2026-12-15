@@ -9,7 +9,7 @@ import { BRAND, clusterColour, inkOn } from "@/lib/theme";
 import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
-import { useActions, useBadgesOn, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
+import { isSeen, useActions, useBadgesOn, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
 import { replacingScreen } from "@/lib/visitor/history";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
 
@@ -65,8 +65,9 @@ function JourneyPanel() {
   const { plan } = usePlan();
   const { visitedPicks } = useProgress();
   const next = plan.stops[0];
+  const { markDone } = useActions();
   const seen = s.picks
-    .filter((id) => s.collected.includes(id))
+    .filter((id) => isSeen(s, id))
     .map((id) => c.byId.get(id))
     .filter((p) => p !== undefined);
   const messages = [...s.notes, ...plan.dropped.map((d) => `${d.project.title} is off today's route. ${d.reason}`)];
@@ -114,6 +115,16 @@ function JourneyPanel() {
                     {p.title}
                   </b>
                 </Link>
+                {/* A project marked done by hand can go back on the plan; a tapped badge stays. */}
+                {s.done.includes(p.id) && !s.collected.includes(p.id) && (
+                  <button
+                    className="-my-1 flex-none self-start px-1 pt-1 text-[13px] font-semibold underline underline-offset-[3px]"
+                    onClick={() => markDone(p.id, false)}
+                    aria-label={`Not done yet: put ${p.title} back on my plan`}
+                  >
+                    Undo
+                  </button>
+                )}
               </li>
             ))}
             {plan.stops.map((st, i) => {
@@ -348,7 +359,7 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
   const c = useCatalog();
   const s = useVisitor();
   const { from } = usePlan();
-  const { setHere } = useActions();
+  const { setHere, markDone } = useActions();
   const badges = useBadgesOn();
   const [open, setOpen] = useState(false);
 
@@ -452,6 +463,16 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
           </ButtonLink>
         )}
       </div>
+      {/* Seen it: tick it off and move on to the next stop, badge or no badge. */}
+      {project && (
+        <button
+          data-testid="mark-done"
+          className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-control border-2 border-fixed-ink bg-bg px-3 text-[15px] font-semibold text-ink"
+          onClick={() => markDone(project.id)}
+        >
+          <span aria-hidden>✓</span> Done, I&apos;ve seen it
+        </button>
+      )}
       {/* One quiet row under the buttons on every card: "I'm here" on the stop you're heading to, details on all. */}
       <div className="mt-3 flex min-h-6 items-center justify-between gap-3">
         {project && first ? (

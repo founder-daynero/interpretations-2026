@@ -43,7 +43,8 @@ describe("room pins", () => {
   });
 
   it("lets RTA and RAAH rooms be pinned from the walks that run into them", () => {
-    expect(floorsWithWalks(walks, "RTA")).not.toContain(0);
+    // The canteen clip is RTA's own ground floor now.
+    expect(floorsWithWalks(walks, "RTA")).toContain(0);
     expect(floorsShowing(walks, "RTA")).toEqual(expect.arrayContaining([0, 1, 5]));
     expect(floorsShowing(walks, "RAAH")).toEqual([0, 1]);
   });

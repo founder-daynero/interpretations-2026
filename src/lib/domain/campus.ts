@@ -68,8 +68,12 @@ export function buildingPoint(buildingId: string, buildings: Building[], floor =
   return b ? { x: b.x, z: b.z, buildingId, floor } : { x: 0, z: 0, buildingId: null, floor };
 }
 
+/**
+ * Where a visitor stands on coming in at a gate: the inner end of its path, where the reception opens onto the
+ * courtyard (the Rooh reception, as Sidd marked it on the map), not the road outside.
+ */
 export function gatePoint(g: Gate): Placed {
-  return { ...g.path[0], buildingId: null, floor: 0 };
+  return { ...(g.path.at(-1) ?? g.path[0]), buildingId: null, floor: 0 };
 }
 
 /** Walking distance in plan units, via building doors when changing buildings. */

@@ -31,6 +31,12 @@ export interface Here extends Placed {
   source: "chosen" | "badge" | "gate" | "unknown";
 }
 
+/** Seen: the badge was tapped, or the visitor marked it done. */
+export const isSeen = (s: VisitorState, id: string) => s.collected.includes(id) || s.done.includes(id);
+
+/** The one entrance: everyone comes in at the Rooh reception. */
+export const MAIN_GATE = "rooh";
+
 export function whereNow(c: ClientCatalog, s: VisitorState): Here {
   const chosen = s.here ? c.buildings.find((b) => b.id === s.here) : undefined;
   if (chosen) {
@@ -40,11 +46,14 @@ export function whereNow(c: ClientCatalog, s: VisitorState): Here {
   const last = s.collected.at(-1);
   const p = last ? c.byId.get(last) : undefined;
   if (p) return { ...projectPosition(p, c), label: `at Project ${p.n}: ${p.title}`, source: "badge" };
-  const g = c.gates.find((x) => x.id === s.gate);
-  if (g) return { ...gatePoint(g), label: `at the ${g.name}`, source: "gate" };
-  const guess = c.gates.find((x) => x.active) ?? c.gates[0];
-  return guess
-    ? { ...gatePoint(guess), label: `near the ${guess.name}`, source: "unknown" }
+  // Everyone comes in at the Rooh reception, the only entrance, so a route starts there unless the visitor
+  // scanned the QR code of another gate that is still open.
+  const g =
+    c.gates.find((x) => x.id === s.gate && x.active) ??
+    c.gates.find((x) => x.id === MAIN_GATE) ??
+    c.gates.find((x) => x.active);
+  return g
+    ? { ...gatePoint(g), label: `at the ${g.name}`, source: "gate" }
     : { x: 0, z: 0, buildingId: null, floor: 0, label: "in the courtyard", source: "unknown" };
 }
 
@@ -62,7 +71,7 @@ export function usePlan(): { plan: Plan; now: number; live: boolean; from: Here 
     const from = whereNow(c, s);
     const cw = clusterWeights(c.projects, c.clusters);
     const remaining = s.picks
-      .filter((id) => !s.collected.includes(id))
+      .filter((id) => !isSeen(s, id))
       .map((id) => c.byId.get(id))
       .filter((p) => p !== undefined);
     const events = dayEvents.filter((e) => s.attending.includes(e.id) && !e.cancelled);
@@ -103,7 +112,7 @@ export function useProgress() {
     return {
       points: points(progress, ids),
       specials: earnedSpecials(progress, ids),
-      visitedPicks: s.picks.filter((id) => s.collected.includes(id)).length,
+      visitedPicks: s.picks.filter((id) => isSeen(s, id)).length,
     };
   }, [c, s]);
 }
@@ -181,7 +190,7 @@ export function useActions() {
           delete swaps[eventId];
           let picks = s.picks;
           const notes = [...s.notes];
-          if (swap && !s.collected.includes(swap.in)) {
+          if (swap && !isSeen(s, swap.in)) {
             picks = picks.map((x) => (x === swap.in ? swap.out : x));
             notes.unshift(`You left ${e.title}, so ${c.byId.get(swap.out)?.title} is back in your journey.`);
           }
@@ -196,13 +205,13 @@ export function useActions() {
           return p ? interestScore(p, s.prefs, cw) : 0;
         };
         const candidate = c.projects
-          .filter((p) => p.buildingId === e.buildingId && !s.picks.includes(p.id) && !s.collected.includes(p.id))
+          .filter((p) => p.buildingId === e.buildingId && !s.picks.includes(p.id) && !isSeen(s, p.id))
           .map((p) => ({
             p,
             score: p.clusters.filter((k) => e.clusters.includes(k)).length + interestScore(p, s.prefs, cw),
           }))
           .sort((a, b) => b.score - a.score)[0];
-        const worst = s.picks.filter((id) => !s.collected.includes(id)).sort((a, b) => rel(a) - rel(b))[0];
+        const worst = s.picks.filter((id) => !isSeen(s, id)).sort((a, b) => rel(a) - rel(b))[0];
         if (candidate && worst && candidate.score > rel(worst) && candidate.score > 0) {
           picks = picks.map((x) => (x === worst ? candidate.p.id : x));
           why = { ...why, [candidate.p.id]: { kind: "event", eventId } };
@@ -228,6 +237,21 @@ export function useActions() {
     );
   }, []);
 
+  /**
+   * "Done": the visitor has seen a project without tapping its badge. It drops off the plan, counts as seen,
+   * and the next route starts from its building. `false` puts it back on the plan.
+   */
+  const markDone = useCallback(
+    (projectId: string, done = true) =>
+      visitorStore.set((s) => {
+        const rest = s.done.filter((id) => id !== projectId);
+        if (!done) return { ...s, done: rest };
+        const p = c.byId.get(projectId);
+        return { ...s, done: [...rest, projectId], here: p?.buildingId ?? s.here };
+      }),
+    [c],
+  );
+
   /** "I'm here": the visitor says which building they are in, or null to go back to the last badge. */
   const setHere = useCallback((buildingId: string | null) => visitorStore.set((s) => ({ ...s, here: buildingId })), []);
 
@@ -238,5 +262,5 @@ export function useActions() {
     [],
   );
 
-  return { setGate, buildJourney, toggleAttend, markCollected, markShared, setHere, setBadges, reset };
+  return { setGate, buildJourney, toggleAttend, markCollected, markDone, markShared, setHere, setBadges, reset };
 }

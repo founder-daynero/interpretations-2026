@@ -56,6 +56,12 @@ export interface Link {
 /** The building id of walks filmed outdoors. They join the buildings through DOORS. */
 export const OUTDOORS = "COURTYARD";
 
+/**
+ * Where the courtyard's 360° view opens: on the courtyard path in front of the Rooh reception, facing ROOH with
+ * "Enter ROOH" ahead (Sidd's still, 2:58 of the courtyard walk, at 0.2).
+ */
+export const COURTYARD_VIEW: DoorSide = { walk: "court-2", t: 77.65, at: 0.2 };
+
 const rad = (d: number) => (d * Math.PI) / 180;
 
 /** Linear interpolation into a track sampled at `fps`. */
@@ -132,6 +138,8 @@ export interface DoorSide {
   walk: string;
   t: number;
   at: number;
+  /** Where in the frame to face on arriving through this door; by default, away from the door. */
+  arrive?: number;
 }
 /** `label` names the move from `a`; `labelBack` the move from `b` (both default to the same label). */
 export const DOORS: { a: DoorSide; b: DoorSide; label?: string; labelBack?: string }[] = [
@@ -155,7 +163,9 @@ export const DOORS: { a: DoorSide; b: DoorSide; label?: string; labelBack?: stri
   },
   // ROOH: the SMI reception clip (Sidd: it is ROOH's ground floor) starts in the reception undercroft, the
   // courtyard lawn and RANG's curved bridge to the left (0:00, at 0.15); the courtyard walk faces it at 2:58.
-  { a: { walk: "court-2", t: 77.65, at: 0.2 }, b: { walk: "rooh-g", t: 0, at: 0.15 } },
+  // Enter ROOH lands where Sidd showed: inside the reception hall, facing back out through the big opening onto
+  // the courtyard (1:13, at 0.38), so the visitor sees where they came in.
+  { a: { walk: "court-2", t: 77.65, at: 0.2 }, b: { walk: "rooh-g", t: 73.25, at: 0.38, arrive: 0.38 } },
   // The walkway outside SMI, out through the far side of the reception from the courtyard. A guess: the footage
   // doesn't show where the walkway meets the reception.
   {
@@ -221,7 +231,7 @@ export const DOORWAYS_IN_VIEW: {
   {
     through: { walk: "rooh-g", t: 76.5 },
     from: 45,
-    to: 75,
+    to: 72,
     label: "Out to the courtyard",
     dest: { walk: "court-2", t: 77.65, at: 0.2 },
   },
@@ -286,7 +296,7 @@ export function entrancesAt(stop: Stop, stops: Stop[]): { label: string; bearing
   return [...out.values()].map(({ label, bearing }) => ({ label, bearing }));
 }
 
-const stopAt = (stops: Stop[], walk: string, t: number) => {
+export const stopAt = (stops: Stop[], walk: string, t: number) => {
   let best: Stop | undefined;
   for (const s of stops) if (s.walk.id === walk && (!best || Math.abs(s.t - t) < Math.abs(best.t - t))) best = s;
   return best;
@@ -403,7 +413,13 @@ export function linksFrom(stop: Stop, stops: Stop[]): Link[] {
       const named = mine === door.b ? (door.labelBack ?? door.label) : door.label;
       const label = named ?? (to.walk.buildingId === OUTDOORS ? "Out to the courtyard" : `Enter ${to.walk.buildingId}`);
       if (links.some((l) => l.label === label)) continue;
-      links.push({ to, kind: "across", label, bearing, face: bearingInFrame(to, other.at) + Math.PI });
+      links.push({
+        to,
+        kind: "across",
+        label,
+        bearing,
+        face: other.arrive !== undefined ? bearingInFrame(to, other.arrive) : bearingInFrame(to, other.at) + Math.PI,
+      });
     }
 
   for (const lift of LIFT_DOORS)
@@ -542,11 +558,10 @@ export function floorsWithWalks(walks: Walk[], buildingId: string): number[] {
 }
 
 /**
- * Walks filed under one building that also pass rooms of another: RANG's ground and 5th floor runs
+ * Walks filed under one building that also pass rooms of another: RANG's 5th floor runs
  * into RTA, the RTA bridge into RANG, and the Rooh reception walks into RAAH. Used when pinning rooms.
  */
 export const ALSO_SHOWS: Record<string, string[]> = {
-  "rang-g": ["RTA"],
   "rang-5": ["RTA"],
   "rang-rta-1": ["RANG"],
   "rooh-g": ["RAAH"],

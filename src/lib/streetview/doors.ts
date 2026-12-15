@@ -14,7 +14,7 @@ export const STILL_ROWS: Record<string, number> = {
   "rang-3": 16,
   "rang-4": 15,
   "rang-5": 30,
-  "rang-g": 13,
+  "rta-g": 13,
   "rang-rta-1": 18,
   "rooh-1": 19,
   "rooh-3": 18,

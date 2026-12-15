@@ -252,8 +252,8 @@ test("a first-time visitor can skip every question and still get a plan", async 
   await page.goto("/start");
   await page.getByRole("button", { name: "Skip, just show me the map" }).click();
   await expect(page).toHaveURL(/\/map$/);
-  // No gate scanned and none picked, so the map asks where they are rather than guessing a gate.
-  await expect(page.getByTestId("here-status")).toContainText("Where are you?");
+  // No gate scanned and none picked: they came in at the Rooh reception, the only entrance.
+  await expect(page.getByTestId("here-status")).toContainText("Rooh reception");
   await page.getByRole("link", { name: "My plan", exact: true }).click();
   await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(5);
 });
@@ -438,4 +438,19 @@ test("the branding crew's QR earns Behind the scenes, not an exhibit badge", asy
   await expect(page.getByRole("heading", { name: "Completionist" })).toBeVisible();
   await expect(page.getByText("Hype crew")).toHaveCount(0);
   await expect(page.getByText(/0 of 34 badges/)).toBeVisible();
+});
+
+test("a visitor can mark a stop as done without a badge, and undo it", async ({ page }) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: "Skip, just show me the map" }).click();
+  await page.getByRole("link", { name: "My plan", exact: true }).click();
+  const card = page.getByTestId("next-stop");
+  const first = await card.locator("h3").innerText();
+  await card.getByTestId("mark-done").click();
+  await expect(page.getByText("1 of 5 seen")).toBeVisible();
+  await expect(page.getByTestId("next-stop").locator("h3")).not.toHaveText(first);
+  // The next stop is in the building they just left.
+  await expect(page.getByTestId("here-chip")).not.toContainText("Rooh reception");
+  await page.getByRole("button", { name: /^Not done yet/ }).click();
+  await expect(page.getByText("0 of 5 seen")).toBeVisible();
 });
