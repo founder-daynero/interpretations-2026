@@ -16,6 +16,7 @@ test("a gate link reaches the map in four taps and builds a five-stop journey", 
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   // Tap 1: which exhibition. Tap 2: who. Tap 3: one or more disciplines. Tap 4: show the route.
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
   await pickInterests(page, "What would you like to see?", ["Sound & Machine", "Climate & Ecology"]);
 
@@ -65,6 +66,7 @@ test("a gate link reaches the map in four taps and builds a five-stop journey", 
 test("the picker says how many projects the chosen disciplines cover", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await expect(page.getByText("Nothing picked? You’ll get a mix across every field.")).toBeVisible();
@@ -76,6 +78,7 @@ test("the picker says how many projects the chosen disciplines cover", async ({ 
 test("a guest goes through disciplines to the map", async ({ page }) => {
   await page.goto("/g/rooh");
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
   await pickInterests(page, "What would you like to see?", ["Performance & Participation", "Manipulated Image Art"]);
   await expect(page).toHaveURL(/\/map$/);
@@ -86,6 +89,7 @@ test("a guest goes through disciplines to the map", async ({ page }) => {
 test("a Srishti parent finds their child's project and is taken to it on the map", async ({ page }) => {
   await page.goto("/g/rooh");
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
   await page.getByRole("button", { name: /Know someone exhibiting/ }).click();
 
@@ -106,6 +110,7 @@ test("a Srishti parent finds their child's project and is taken to it on the map
 test("a misspelt child's name suggests close matches", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
   await page.getByRole("button", { name: /Know someone exhibiting/ }).click();
   await page.getByRole("searchbox", { name: "Child's full name" }).fill("Aadhitan Karthik");
@@ -119,6 +124,7 @@ test("back goes to the previous step, by button or by the phone's back gesture",
   await page.goto("/start");
   const welcome = page.getByRole("dialog", { name: "Welcome" });
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
   await expect(page.getByRole("heading", { name: "What would you like to see?" })).toBeVisible();
   await page.getByRole("button", { name: /Know someone exhibiting/ }).click();
@@ -143,6 +149,7 @@ test("screens below the main tabs have a back button", async ({ page }) => {
 test("disciplines can be picked with the keyboard", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: /^Sound & Machine/ }).focus();
@@ -156,6 +163,7 @@ test("disciplines can be picked with the keyboard", async ({ page }) => {
 test("attending an event adds it to the journey", async ({ page }) => {
   await page.goto("/g/rooh");
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
@@ -252,6 +260,7 @@ test("every screen has a back button, and start over returns to the welcome with
 }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
@@ -276,6 +285,7 @@ test("every screen has a back button, and start over returns to the welcome with
 test("opened fresh, back on the plan goes to the welcome instead of leaving the guide", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
@@ -293,6 +303,7 @@ test("opened fresh, back on the plan goes to the welcome instead of leaving the 
 test("a student sees the scrapbook page, and saying yes adds the Scrapbook tab", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
   await expect(page.getByTestId("scrapbook-intro")).toBeVisible();
   await page.getByRole("button", { name: "Start my scrapbook" }).click();
@@ -338,13 +349,41 @@ test("the welcome asks which of the three exhibitions, then Guest or Learner", a
   // No project counts on the cards.
   await expect(shows).not.toContainText(/projects|soon/i);
   await shows.getByRole("button", { name: /^Intersections/ }).click();
+  // The show's concept note comes first.
+  const note = page.getByRole("dialog", { name: "About Intersections" });
+  await expect(note.getByRole("heading", { name: "Intersections" })).toBeVisible();
+  await note.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
   await expect(page.getByText("Intersections", { exact: true })).toBeVisible();
   const who = page.getByRole("group", { name: "I’m visiting as a" });
   await expect(who.getByRole("button")).toHaveText(["Guest", "Learner"]);
-  // Back returns to the exhibitions.
+  // Back returns to the concept note, then to the exhibitions.
   await page.getByRole("dialog", { name: "Welcome" }).getByRole("button", { name: "Back" }).click();
+  await expect(note).toBeVisible();
+  // A second back within a moment of the first is dropped by the router while it settles; a person
+  // just taps again. Give it that moment.
+  await page.waitForTimeout(400);
+  await note.getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
+});
+
+test("each show's concept note sits between the picker and Guest or Learner", async ({ page }) => {
+  await page.goto("/start");
+  await page
+    .getByRole("group", { name: "I’m here for" })
+    .getByRole("button", { name: /^Interim/ })
+    .click();
+  const note = page.getByRole("dialog", { name: "About Interim" });
+  await expect(note).toContainText("Interim 2026 comes in a moment when around us, the ground is shifting");
+  await expect(note).toContainText("ways of knowing.");
+  await expect(page).toHaveURL(/step=concept/);
+  // The other two shows are one tap away, from the note and from Guest or Learner.
+  await note.getByRole("button", { name: "Switch to Interlude" }).click();
+  const interlude = page.getByRole("dialog", { name: "About Interlude" });
+  await expect(interlude).toContainText("Liminality refers to a place");
+  await interlude.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Switch to Intersections" }).click();
+  await expect(page.getByRole("dialog", { name: "About Intersections" })).toBeVisible();
 });
 
 test("Interlude visitors see only Interlude's projects", async ({ page }) => {
@@ -353,6 +392,7 @@ test("Interlude visitors see only Interlude's projects", async ({ page }) => {
     .getByRole("group", { name: "I’m here for" })
     .getByRole("button", { name: /^Interlude/ })
     .click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
   await page.goto("/projects");
   const grid = page.getByTestId("project-grid");
@@ -367,6 +407,7 @@ test("Interlude guests skip the journey screen and get a route through all three
     .getByRole("group", { name: "I’m here for" })
     .getByRole("button", { name: /^Interlude/ })
     .click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("group", { name: "I’m visiting as a" }).getByRole("button", { name: "Guest" }).click();
   await expect(page.getByText(/Choose your/)).toHaveCount(0);
   await expect(page).toHaveURL(/\/(map)?$/);
@@ -378,6 +419,7 @@ test("Intersections learners skip the scrapbook and go straight to the journeys"
     .getByRole("group", { name: "I’m here for" })
     .getByRole("button", { name: /^Intersections/ })
     .click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("group", { name: "I’m visiting as a" }).getByRole("button", { name: "Learner" }).click();
   await expect(page).toHaveURL(/step=interests/);
   await expect(page.getByText(/scrapbook/i)).toHaveCount(0);

@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { InterestPicker } from "@/components/InterestPicker";
 import { Logo, SmiLogo } from "@/components/Brand";
 import type { Preferences } from "@/lib/domain/types";
@@ -25,7 +25,7 @@ const onBlueBtn =
  */
 const panelColours = { "--blue": "#000000", "--on-blue": "#fbed21", "--muted": "#b3b3b3" } as CSSProperties;
 
-const STEPS = ["welcome", "who", "scrapbook", "child", "interests"] as const;
+const STEPS = ["welcome", "concept", "who", "scrapbook", "child", "interests"] as const;
 type Step = (typeof STEPS)[number];
 
 /** The two buttons on "Who's visiting?", and the persona each one sets. */
@@ -58,15 +58,19 @@ export function Onboarding() {
   // The step lives in the address (/start?step=interests), so the back button and the phone's back
   // gesture both go to the previous step. Old links (who, pace, swipe) land on the nearest step.
   const asked = params.get("step");
-  const step: Step =
+  const show = s.exhibition ? EXHIBITION_BY_ID.get(s.exhibition) : undefined;
+  const wanted: Step =
     asked === "swipe" || asked === "pace" ? "interests" : STEPS.includes(asked as Step) ? (asked as Step) : "welcome";
+  // The concept note belongs to a show: without one picked, start from the picker.
+  const step: Step = wanted === "concept" && !show ? "welcome" : wanted;
   const setStep = (next: Step) => router.push(next === "welcome" ? "/start" : `/start?step=${next}`, { scroll: false });
   // The digital scrapbook (badges) is an Interim thing: Interlude and Intersections learners skip it.
   const hasScrapbook = !s.exhibition || s.exhibition === "interim";
   // The step before this one, for when the browser won't go back (see backOr).
   const before: Record<Step, string> = {
     welcome: "/start",
-    who: "/start",
+    concept: "/start",
+    who: show ? "/start?step=concept" : "/start",
     scrapbook: "/start?step=who",
     child: "/start?step=who",
     interests:
@@ -93,7 +97,65 @@ export function Onboarding() {
 
   const setPersona = (id: PersonaId | null) => visitorStore.set((st) => ({ ...st, persona: id }));
   const setExhibition = (id: ExhibitionId | null) => visitorStore.set((st) => ({ ...st, exhibition: id }));
-  const show = s.exhibition ? EXHIBITION_BY_ID.get(s.exhibition) : undefined;
+
+  /**
+   * The ink drop: a ring where the card was tapped, then the show's colour spreads from there until
+   * it fills the screen, and the concept note opens on that colour. Keyboard taps start from the
+   * card's centre. The drop is big enough to reach the farthest corner.
+   */
+  const [drop, setDrop] = useState<{ x: number; y: number; r: number; bg: string } | null>(null);
+  const pickShow = (id: ExhibitionId, e: MouseEvent<HTMLButtonElement>) => {
+    // The show changes once the drop has covered the screen, so the page under it doesn't flick
+    // to the new colour early when switching from one show to another.
+    const open = () => {
+      setExhibition(id);
+      setStep("concept");
+    };
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return open();
+    const box = e.currentTarget.getBoundingClientRect();
+    const tapped = e.clientX || e.clientY;
+    const x = tapped ? e.clientX : box.left + box.width / 2;
+    const y = tapped ? e.clientY : box.top + box.height / 2;
+    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 8;
+    setDrop({ x, y, r, bg: EXHIBITION_BY_ID.get(id)!.bg });
+    setTimeout(open, 720);
+    setTimeout(() => setDrop(null), 1600);
+  };
+  // The drop is drawn on the picker only, so it goes the moment the concept note (in the same
+  // colour) replaces it; it is cleared a little later so coming back to the picker doesn't replay it.
+  /** The other two shows, one tap away once you're inside one: no need to go back to the picker. */
+  const switcher = show && (
+    <nav aria-label="Switch exhibition" className="flex flex-wrap items-center justify-end gap-2">
+      {EXHIBITIONS.filter((e) => e.id !== show.id).map((e) => (
+        <button
+          key={e.id}
+          type="button"
+          aria-label={`Switch to ${e.name}`}
+          onClick={(ev) => pickShow(e.id, ev)}
+          className="rounded-control px-3 pt-1.5 pb-1 font-display text-[20px] leading-none ring-1 ring-white/30 transition-transform duration-150 ease-out active:scale-[.96] md:text-[24px]"
+          style={{ background: e.bg, color: e.name_ink }}
+        >
+          {e.name}
+        </button>
+      ))}
+    </nav>
+  );
+  const ink = drop && (
+    <div aria-hidden>
+      <i className="ink-ring" style={{ left: drop.x, top: drop.y }} />
+      <i
+        className="ink-blob"
+        style={{
+          left: drop.x - drop.r,
+          top: drop.y - drop.r,
+          width: drop.r * 2,
+          height: drop.r * 2,
+          background: drop.bg,
+        }}
+      />
+    </div>
+  );
 
   /**
    * Builds the journey and opens the map, on the child's project if there is one. The gate is left as
@@ -123,6 +185,67 @@ export function Onboarding() {
   // journey screen and get a route through all of them.
   const routeAll = s.exhibition === "interlude";
   const toInterests = () => (routeAll ? void go({}, undefined, c.projects.length) : setStep("interests"));
+
+  if (step === "concept" && show && !busy)
+    return (
+      <div
+        ref={panel}
+        className="fixed inset-0 z-50 overflow-auto"
+        style={{ background: show.bg, color: show.ink }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`About ${show.name}`}
+      >
+        <div
+          key={show.id}
+          className="relative mx-auto flex min-h-full max-w-[720px] flex-col px-[max(5vw,20px)] py-[clamp(20px,4vw,48px)]"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <BackButton
+              onClick={back}
+              className="!border-current/40 !text-current hover:!border-white hover:!bg-white hover:!text-fixed-ink"
+            />
+            {switcher}
+          </div>
+          <h1
+            className="mt-6 font-display text-[clamp(64px,17vw,150px)] leading-[0.86]"
+            style={{ color: show.name_ink }}
+          >
+            {/* One word for screen readers; the falling letters are drawn separately. */}
+            <span className="sr-only">{show.name}</span>
+            <span aria-hidden>
+              {[...show.name].map((ch, i) => (
+                <span key={i} className="drop-l" style={{ "--i": i } as CSSProperties}>
+                  {ch}
+                </span>
+              ))}
+            </span>
+          </h1>
+          <p className="rise-in mt-3 font-condensed text-[20px] leading-tight font-semibold uppercase tracking-[0.06em]">
+            {show.theme}
+          </p>
+          <p className="rise-in mt-1 text-[15px] opacity-80" style={{ "--d": "0.05s" } as CSSProperties}>
+            {show.cohort}
+          </p>
+          <div className="rise-in mt-7 space-y-4 text-[17px] leading-[1.5]" style={{ "--d": "0.12s" } as CSSProperties}>
+            {show.concept.map((para, i) => (
+              <p key={i}>{para}</p>
+            ))}
+          </div>
+          <div className="mt-auto pt-10">
+            <button
+              type="button"
+              onClick={() => setStep("who")}
+              className={`${onBlueBtn} rise-in min-h-14 w-full max-w-[520px] border-transparent transition-transform duration-150 ease-out active:scale-[.97]`}
+              style={{ background: show.name_ink, color: show.bg, "--d": "0.2s" } as CSSProperties}
+            >
+              Continue
+            </button>
+          </div>
+        </div>
+        {ink}
+      </div>
+    );
 
   if ((step !== "welcome" && step !== "who") || busy)
     return (
@@ -247,6 +370,7 @@ export function Onboarding() {
         className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]"
       />
       <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-5 text-center px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
+        {step === "who" && switcher && <div className="-mb-2 w-full">{switcher}</div>}
         <div className="relative flex w-full items-center justify-center gap-3">
           {step === "who" ? (
             <BackButton
@@ -287,10 +411,7 @@ export function Onboarding() {
                     key={e.id}
                     type="button"
                     aria-label={`${e.name}: ${e.theme}`}
-                    onClick={() => {
-                      setExhibition(e.id);
-                      setStep("who");
-                    }}
+                    onClick={(ev) => pickShow(e.id, ev)}
                     className="relative flex min-h-[112px] flex-col items-center justify-center overflow-hidden rounded-card p-4 text-center transition-transform duration-150 ease-out active:scale-[.98] sm:p-5 lg:min-h-[180px]"
                     style={{ background: e.bg, color: e.ink }}
                   >
@@ -360,6 +481,7 @@ export function Onboarding() {
           </>
         )}
       </div>
+      {ink}
     </div>
   );
 }

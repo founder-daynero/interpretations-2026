@@ -39,7 +39,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${abolition.variable} ${anton.variable} ${acumin.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      // The splash script adds "splash-seen" here before React loads.
+      suppressHydrationWarning
+      className={`${abolition.variable} ${anton.variable} ${acumin.variable} h-full antialiased`}
+    >
       <body className="min-h-full">{children}</body>
     </html>
   );

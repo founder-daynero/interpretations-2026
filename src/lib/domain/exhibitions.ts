@@ -27,6 +27,13 @@ export interface Exhibition {
    */
   texture: string;
   texture_blend: "normal" | "screen";
+  /**
+   * The show's concept note, one string per paragraph, shown after the visitor picks the show and
+   * before Guest or Learner. Wording is the organisers'; only the paragraph breaks are ours.
+   */
+  concept: string[];
+  /** True while the note is stand-in copy waiting for the organisers' text. */
+  concept_placeholder?: boolean;
 }
 
 export const EXHIBITIONS: Exhibition[] = [
@@ -42,6 +49,11 @@ export const EXHIBITIONS: Exhibition[] = [
     ink: "#0F1238",
     texture: "/brand/textures/interim.webp",
     texture_blend: "normal",
+    concept: [
+      "Interim 2026 comes in a moment when around us, the ground is shifting in various ways. Economic uncertainty weighs over jobs and livelihoods, and a failing monsoon under a strengthening El Niño reminds us how fragile our relationship with land, water and weather has become. In 2026, we also celebrate 30 years of Srishti.",
+      "Interim 2026 invited artists and designers to respond to this moment through the lens of their own practice, with a focus on the tension in the title “Out of One’s Place”. We are interested in practices that resist homogeneity and make room for difference and diversity, that grow out of community and collective action, that look at how people adapt to uncertain times, and that treat identity and freedom of expression as things to be practiced with deep conviction.",
+      "We are interested in languages of memory: how we remember, what we choose to keep, and who gets to tell the story. The projects on offer this time hope to build dialogues between people, disciplines, generations, and ways of knowing.",
+    ],
   },
   {
     id: "intersections",
@@ -55,6 +67,12 @@ export const EXHIBITIONS: Exhibition[] = [
     ink: "#FFFFFF",
     texture: "/brand/textures/intersections.webp",
     texture_blend: "normal",
+    // Stand-in copy until the organisers send Intersections' note.
+    concept: [
+      "Intersections 2026 follows journeys across land and water: the routes people, materials and stories take, and what changes along the way.",
+      "Students from FSP, BVOC and PGDP show work made in the field and in the studio, at the points where their paths cross.",
+    ],
+    concept_placeholder: true,
   },
   {
     id: "interlude",
@@ -68,6 +86,11 @@ export const EXHIBITIONS: Exhibition[] = [
     ink: "#FFFFFF",
     texture: "/brand/textures/interlude.webp",
     texture_blend: "screen",
+    concept: [
+      "2026 focuses on the idea of “Liminality: the in-between”, both as a broader concept and in the specific domains offered. Liminality refers to a place, process, or thing that is at a threshold and undergoing a transformation. In this place (or state), things can be said to be in transition, ambiguous, and “in-between”. In-between past and future. In-between the known and the unknown. It is an interstitial state between the old and the new.",
+      "This threshold state is often perceived as a place of profound uncertainty and mystery. It can also be considered a state of open-endedness and creative power.",
+      "Three mentors are guiding students in three different subthemes on liminality: psychological liminality, artistic liminality, and liminality and void.",
+    ],
   },
 ];
 
