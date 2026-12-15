@@ -366,8 +366,8 @@ a {
 
 /*
  * The ink drop after a show is picked (transition lab #12): a ring at the tap, then a drop of the
- * show's colour spreads from it to fill the screen, and the concept note's name falls in letter by
- * letter.
+ * show's colour spreads from it to fill the screen and fades away, and the show's name falls in
+ * letter by letter where the logo was.
  */
 .ink-ring,
 .ink-blob {
@@ -384,7 +384,14 @@ a {
   animation: ink-ring 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .ink-blob {
-  animation: ink-blob 0.7s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation:
+    ink-blob 0.7s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both,
+    ink-fade 0.4s 0.95s ease-out forwards;
+}
+@keyframes ink-fade {
+  to {
+    opacity: 0;
+  }
 }
 @keyframes ink-ring {
   from {
@@ -403,7 +410,7 @@ a {
 }
 .drop-l {
   display: inline-block;
-  animation: drop-l 0.45s calc(0.05s + var(--i) * 0.045s) cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: drop-l 0.45s calc(0.3s + var(--i) * 0.045s) cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 @keyframes drop-l {
   from {

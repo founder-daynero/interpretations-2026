@@ -25,7 +25,7 @@ const onBlueBtn =
  */
 const panelColours = { "--blue": "#000000", "--on-blue": "#fbed21", "--muted": "#b3b3b3" } as CSSProperties;
 
-const STEPS = ["welcome", "concept", "who", "scrapbook", "child", "interests"] as const;
+const STEPS = ["welcome", "who", "scrapbook", "child", "interests"] as const;
 type Step = (typeof STEPS)[number];
 
 /** The two buttons on "Who's visiting?", and the persona each one sets. */
@@ -59,18 +59,21 @@ export function Onboarding() {
   // gesture both go to the previous step. Old links (who, pace, swipe) land on the nearest step.
   const asked = params.get("step");
   const show = s.exhibition ? EXHIBITION_BY_ID.get(s.exhibition) : undefined;
-  const wanted: Step =
-    asked === "swipe" || asked === "pace" ? "interests" : STEPS.includes(asked as Step) ? (asked as Step) : "welcome";
-  // The concept note belongs to a show: without one picked, start from the picker.
-  const step: Step = wanted === "concept" && !show ? "welcome" : wanted;
+  const step: Step =
+    asked === "swipe" || asked === "pace"
+      ? "interests"
+      : asked === "concept"
+        ? "who"
+        : STEPS.includes(asked as Step)
+          ? (asked as Step)
+          : "welcome";
   const setStep = (next: Step) => router.push(next === "welcome" ? "/start" : `/start?step=${next}`, { scroll: false });
   // The digital scrapbook (badges) is an Interim thing: Interlude and Intersections learners skip it.
   const hasScrapbook = !s.exhibition || s.exhibition === "interim";
   // The step before this one, for when the browser won't go back (see backOr).
   const before: Record<Step, string> = {
     welcome: "/start",
-    concept: "/start",
-    who: show ? "/start?step=concept" : "/start",
+    who: "/start",
     scrapbook: "/start?step=who",
     child: "/start?step=who",
     interests:
@@ -100,16 +103,20 @@ export function Onboarding() {
 
   /**
    * The ink drop: a ring where the card was tapped, then the show's colour spreads from there until
-   * it fills the screen, and the concept note opens on that colour. Keyboard taps start from the
-   * card's centre. The drop is big enough to reach the farthest corner.
+   * it fills the screen, and fades to open "Who's visiting?" with the show's name falling in where
+   * the Interpretations logo was. Keyboard taps start from the card's centre. The drop is big enough
+   * to reach the farthest corner.
    */
+  // The concept note opens at four lines; each show starts closed again.
+  const [noteOpen, setNoteOpen] = useState(false);
   const [drop, setDrop] = useState<{ x: number; y: number; r: number; bg: string } | null>(null);
   const pickShow = (id: ExhibitionId, e: MouseEvent<HTMLButtonElement>) => {
     // The show changes once the drop has covered the screen, so the page under it doesn't flick
     // to the new colour early when switching from one show to another.
     const open = () => {
+      setNoteOpen(false);
       setExhibition(id);
-      setStep("concept");
+      setStep("who");
     };
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) return open();
@@ -122,11 +129,9 @@ export function Onboarding() {
     setTimeout(open, 720);
     setTimeout(() => setDrop(null), 1600);
   };
-  // The drop is drawn on the picker only, so it goes the moment the concept note (in the same
-  // colour) replaces it; it is cleared a little later so coming back to the picker doesn't replay it.
   /** The other two shows, one tap away once you're inside one: no need to go back to the picker. */
   const switcher = show && (
-    <nav aria-label="Switch exhibition" className="flex flex-wrap items-center justify-end gap-2">
+    <nav aria-label="Switch exhibition" className="flex flex-wrap items-center justify-center gap-2">
       {EXHIBITIONS.filter((e) => e.id !== show.id).map((e) => (
         <button
           key={e.id}
@@ -185,67 +190,6 @@ export function Onboarding() {
   // journey screen and get a route through all of them.
   const routeAll = s.exhibition === "interlude";
   const toInterests = () => (routeAll ? void go({}, undefined, c.projects.length) : setStep("interests"));
-
-  if (step === "concept" && show && !busy)
-    return (
-      <div
-        ref={panel}
-        className="fixed inset-0 z-50 overflow-auto"
-        style={{ background: show.bg, color: show.ink }}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`About ${show.name}`}
-      >
-        <div
-          key={show.id}
-          className="relative mx-auto flex min-h-full max-w-[720px] flex-col px-[max(5vw,20px)] py-[clamp(20px,4vw,48px)]"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <BackButton
-              onClick={back}
-              className="!border-current/40 !text-current hover:!border-white hover:!bg-white hover:!text-fixed-ink"
-            />
-            {switcher}
-          </div>
-          <h1
-            className="mt-6 font-display text-[clamp(64px,17vw,150px)] leading-[0.86]"
-            style={{ color: show.name_ink }}
-          >
-            {/* One word for screen readers; the falling letters are drawn separately. */}
-            <span className="sr-only">{show.name}</span>
-            <span aria-hidden>
-              {[...show.name].map((ch, i) => (
-                <span key={i} className="drop-l" style={{ "--i": i } as CSSProperties}>
-                  {ch}
-                </span>
-              ))}
-            </span>
-          </h1>
-          <p className="rise-in mt-3 font-condensed text-[20px] leading-tight font-semibold uppercase tracking-[0.06em]">
-            {show.theme}
-          </p>
-          <p className="rise-in mt-1 text-[15px] opacity-80" style={{ "--d": "0.05s" } as CSSProperties}>
-            {show.cohort}
-          </p>
-          <div className="rise-in mt-7 space-y-4 text-[17px] leading-[1.5]" style={{ "--d": "0.12s" } as CSSProperties}>
-            {show.concept.map((para, i) => (
-              <p key={i}>{para}</p>
-            ))}
-          </div>
-          <div className="mt-auto pt-10">
-            <button
-              type="button"
-              onClick={() => setStep("who")}
-              className={`${onBlueBtn} rise-in min-h-14 w-full max-w-[520px] border-transparent transition-transform duration-150 ease-out active:scale-[.97]`}
-              style={{ background: show.name_ink, color: show.bg, "--d": "0.2s" } as CSSProperties}
-            >
-              Continue
-            </button>
-          </div>
-        </div>
-        {ink}
-      </div>
-    );
 
   if ((step !== "welcome" && step !== "who") || busy)
     return (
@@ -370,7 +314,7 @@ export function Onboarding() {
         className="brand-lines fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]"
       />
       <div className="relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-5 text-center px-[max(4vw,16px)] py-[clamp(20px,4vw,48px)]">
-        {step === "who" && switcher && <div className="-mb-2 w-full">{switcher}</div>}
+        {step === "who" && switcher && <div className="-mb-1 w-full">{switcher}</div>}
         <div className="relative flex w-full items-center justify-center gap-3">
           {step === "who" ? (
             <BackButton
@@ -388,7 +332,26 @@ export function Onboarding() {
           )}
           <SmiLogo className="w-[min(240px,60vw)]" />
         </div>
-        <Logo tone="dark" className="mt-2 w-[min(360px,74vw)]" priority />
+        {step === "who" && show ? (
+          // Inside a show, its name takes the logo's place, falling in letter by letter as the drop clears.
+          <p
+            key={show.id}
+            className="mt-2 rotate-[-1.5deg] px-[0.14em] pt-[0.1em] pb-[0.08em] font-display text-[clamp(56px,13vw,120px)] leading-none"
+            style={{ background: show.bg, color: show.name_ink }}
+          >
+            {/* One word for screen readers; the falling letters are drawn separately. */}
+            <span className="sr-only">{show.name}</span>
+            <span aria-hidden>
+              {[...show.name].map((ch, i) => (
+                <span key={i} className="drop-l" style={{ "--i": i } as CSSProperties}>
+                  {ch}
+                </span>
+              ))}
+            </span>
+          </p>
+        ) : (
+          <Logo tone="dark" className="mt-2 w-[min(360px,74vw)]" priority />
+        )}
         {/* Two lines on a phone, so the time never wraps onto a line of its own after a stray dot. */}
         <p className="eyebrow flex flex-col items-center text-yellow sm:flex-row sm:gap-[0.6em]">
           <span>SMI Projects Exhibition</span>
@@ -446,12 +409,24 @@ export function Onboarding() {
         ) : (
           <>
             {show && (
-              <p
-                className="self-center rotate-[-1deg] px-3 pt-1.5 pb-1 font-display text-[clamp(28px,4vw,40px)] leading-none"
-                style={{ background: show.bg, color: show.name_ink }}
-              >
-                {show.name}
-              </p>
+              // The concept note: four lines to start with; Read more opens it in its paragraphs.
+              <div key={show.id} className="w-full max-w-[60ch] text-[15px] leading-[1.55] text-white/90">
+                <p className="mb-2 font-condensed text-[15px] font-semibold tracking-[0.08em] text-yellow uppercase">
+                  {show.theme}
+                </p>
+                <div id="concept-note" className={noteOpen ? "space-y-3 text-left" : "line-clamp-3"}>
+                  {noteOpen ? show.concept.map((para, i) => <p key={i}>{para}</p>) : <p>{show.concept.join(" ")}</p>}
+                </div>
+                <button
+                  type="button"
+                  aria-expanded={noteOpen}
+                  aria-controls="concept-note"
+                  onClick={() => setNoteOpen((o) => !o)}
+                  className={`${textBtn} mt-1 text-yellow`}
+                >
+                  {noteOpen ? "Read less" : "Read more"}
+                </button>
+              </div>
             )}
             <h1 className="text-[clamp(40px,8vw,88px)]">
               Who&apos;s <span className="highlight">visiting?</span>

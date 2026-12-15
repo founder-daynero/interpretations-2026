@@ -5,7 +5,6 @@ import { GATES } from "../../src/lib/domain/seed";
 async function onboard(page: Page) {
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   await page.getByRole("button", { name: /^Interim/ }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Guest", exact: true }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map$/);
