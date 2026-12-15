@@ -586,6 +586,8 @@ export interface CampusSceneProps {
   onSelectStop?: (s: Stop) => void;
   /** Tapping the courtyard (or its label) opens street view there. */
   onSelectCourtyard?: () => void;
+  /** Stop drawing while something covers the map (street view): a phone can't run two 3D scenes at once. */
+  paused?: boolean;
   focus: Focus | null;
   selectedBuilding: string | null;
   onSelectBuilding: (id: string) => void;

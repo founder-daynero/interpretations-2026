@@ -16,7 +16,7 @@ META={
  'Rizq_3rdFloor_1':('rizq-3','RIZQ 3rd floor','RIZQ',3,None),
  'Rizq_3rdFloor_2_RasConnection':('rizq-3-ras','RIZQ 3rd floor, link to RAS','RIZQ',3,None),
  'Courtyard_RizqEntrance':('rizq-g','RIZQ ground floor, from the courtyard','RIZQ',0,None),
- 'RangRta_GroundFloor':('rang-g','RANG and RTA ground floor','RANG',0,None),
+ 'RangRta_GroundFloor':('rta-g','RTA ground floor','RTA',0,None),
  'Rang_1stFloorElevator':('rang-1-lift','RANG 1st floor, from the lift','RANG',1,None),
  'Rang_1stFloor':('rang-1','RANG 1st floor','RANG',1,None),
  'RangRta_Connector1stFloor':('rang-rta-1','RTA to RANG bridge, 1st floor','RTA',1,None),

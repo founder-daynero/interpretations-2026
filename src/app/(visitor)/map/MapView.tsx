@@ -319,6 +319,7 @@ function MapInner() {
         {mode === "3d" ? (
           <div className="absolute inset-0 isolate z-0" data-testid="map-3d">
             <CampusScene
+              paused={street !== null}
               catalog={c}
               stops={stops}
               legs={shownLegs}

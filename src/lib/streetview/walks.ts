@@ -164,9 +164,10 @@ export const DOORS: { a: DoorSide; b: DoorSide; label?: string; labelBack?: stri
     label: "Out to the walkway",
     labelBack: "Into the SMI reception",
   },
-  // RANG: the courtyard walk faces the RANG doorway under the bridge at 4:16; the RANG-RTA ground-floor clip
-  // starts in the canteen arcade with the courtyard garden and its lamp post on the left (0:00, at 0.08).
-  { a: { walk: "court-3", t: 60.05, at: 0.52 }, b: { walk: "rang-g", t: 0, at: 0.08 } },
+  // RTA: the courtyard walk faces the RTA doorway at 5:29 (Sidd's marked-up still); the ground-floor clip, which
+  // Sidd says is RTA's ground floor, starts in the canteen arcade with the courtyard garden and its lamp post on
+  // the left (0:00, at 0.08).
+  { a: { walk: "court-4", t: 33.7, at: 0.65 }, b: { walk: "rta-g", t: 0, at: 0.08 } },
   // RIZQ, from Sidd's marked-up still and the Rizq entrance clip: at 1:18 the courtyard walk passes the
   // path along RIZQ's terracotta wall; the clip walks that path (0:15) into the ground-floor passage.
   { a: { walk: "court-1", t: 78.5, at: 0.855 }, b: { walk: "rizq-g", t: 15.25, at: 0.65 } },
@@ -237,14 +238,15 @@ export const LIFT_DOORS: { a: DoorSide; b: DoorSide }[] = [
 
 /**
  * Entrances seen in the courtyard footage of buildings with no footage inside yet: a sign, not a
- * move. Timestamps are Sidd's (courtyard walk 2:35 RAAH, 5:29 RTA). RIZQ, ROOH and RANG have footage, so they're doors.
+ * move. Timestamps are Sidd's (courtyard walk 2:35 RAAH, 4:16 RANG). RIZQ, ROOH and RTA have ground-floor footage, so
+ * they're doors.
  */
 export const ENTRANCES: (DoorSide & { label: string })[] = [
   // The RIZQ passage opens onto the road at the Rizq gate, just past the lift (entrance clip 0:53).
   { walk: "rizq-g", t: 53, at: 0.12, label: "Rizq gate" },
   { walk: "court-2", t: 55.4, at: 0.25, label: "RAAH entrance" },
-  // 5:29, from Sidd's marked-up still: the open doorway right of the RTA board, where people sit on the step.
-  { walk: "court-4", t: 33.7, at: 0.65, label: "RTA entrance" },
+  // 4:16: the RANG doorway under the bridge.
+  { walk: "court-3", t: 60.05, at: 0.52, label: "RANG entrance" },
 ];
 
 /** The plan bearing of a point `at` across the 360° frame shown at `stop`. */
