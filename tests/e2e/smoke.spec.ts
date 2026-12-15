@@ -12,7 +12,7 @@ async function pickInterests(page: Page, question: string, names: string[]) {
 }
 
 test("a gate link reaches the map in four taps and builds a five-stop journey", async ({ page }) => {
-  await page.goto("/g/rizq");
+  await page.goto("/g/rooh");
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   // Tap 1: which exhibition. Tap 2: who. Tap 3: one or more disciplines. Tap 4: show the route.
   await page.getByRole("button", { name: /^Interim/ }).click();

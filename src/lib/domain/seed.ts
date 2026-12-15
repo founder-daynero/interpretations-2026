@@ -185,7 +185,8 @@ export const COURTYARD = { x: 0, z: 0, rx: 17.5, rz: 5.6 };
  */
 export const GATES: Gate[] = [
   {
-    // Main entry: the reception where ROOH and RAAH meet in Block C, through to the courtyard.
+    // The only entrance for the exhibitions: the reception where ROOH and RAAH meet in Block C,
+    // through to the courtyard. The other three gates stay on file but are closed to visitors.
     id: "rooh",
     name: "Rooh reception",
     path: [
@@ -204,7 +205,7 @@ export const GATES: Gate[] = [
       { x: 21.43, z: 3.43 },
     ],
     confirmed: true,
-    active: true,
+    active: false,
   },
   {
     // By the outer corner of RANG (Block A), round its end and in between RANG and RTA.
@@ -217,7 +218,7 @@ export const GATES: Gate[] = [
       { x: -17.14, z: -0.57 },
     ],
     confirmed: true,
-    active: true,
+    active: false,
   },
   {
     // Between RTA and RAQS, down the gap to the courtyard. Sidd asked us to name it.
@@ -230,7 +231,7 @@ export const GATES: Gate[] = [
       { x: -15, z: -2 },
     ],
     confirmed: true,
-    active: true,
+    active: false,
   },
 ];
 
@@ -408,7 +409,7 @@ const SPACES: Record<number, { building: string; floor: number; room: string }> 
   5: { building: "RAS", floor: 5, room: "504" },
   6: { building: "RAS", floor: 0, room: "003 and the outside wall" },
   7: { building: "RAS", floor: 4, room: "401, and four bamboo poles in the courtyard" },
-  8: { building: "ROOH", floor: 0, room: "Wall outside the clay studio" },
+  8: { building: "ROOH", floor: 0, room: "Wall outside the clay studio, or the ROOH–RANG bridge" },
   9: { building: "RAQS", floor: 4, room: "402" },
   10: { building: "RAQS", floor: 1, room: "1st floor landing, next to the EVS box" },
   12: { building: "RAQS", floor: 0, room: "Near 003" },
@@ -421,12 +422,14 @@ const SPACES: Record<number, { building: string; floor: number; room: string }> 
   19: { building: "RTA", floor: 0, room: "Central courtyard, several installations" },
   20: { building: "ROOH", floor: 0, room: "Garden outside the ROOH foyer, and between RAAH and RIZQ" },
   21: { building: "RTA", floor: 0, room: "003" },
+  // "Computationally Yours" (Ujjwal Agarwal) on the organisers' list: prints in 403, screenings in 402.
+  22: { building: "RAS", floor: 4, room: "403 (prints) and 402 (screenings)" },
   23: { building: "RAQS", floor: 0, room: "003 (performance), with pieces in 403" },
   24: { building: "RTA", floor: 0, room: "Four screens around the campus" },
   25: { building: "ROOH", floor: 0, room: "Clay studio" },
   26: { building: "RAS", floor: 0, room: "Wall opposite the paint studio" },
   27: { building: "RAS", floor: 1, room: "104" },
-  29: { building: "RAQS", floor: 0, room: "Space between RAS and RAQS" },
+  29: { building: "RAQS", floor: 0, room: "Outside 003, in the space between RAS and RAQS" },
   30: { building: "RAQS", floor: 1, room: "101" },
   31: { building: "RAQS", floor: 0, room: "Courtyard by the library" },
   32: { building: "RAQS", floor: 5, room: "506, screening room" },
