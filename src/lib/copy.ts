@@ -26,7 +26,20 @@ export const POSTCARD_COPY = {
       : `Thanks for coming to Interpretations. You collected ${badges} badge${badges === 1 ? "" : "s"} on your journey. Here's your sash.`,
   journeyHeading: "Your journey",
   sashLabel: "Your sash",
-  viewOnline: "See your postcard online",
+  viewOnline: "Open your postcard",
+  kicker: "A postcard for you",
+  cheer: (badges: number) => (badges === 0 ? "Thanks for coming!" : badges >= 10 ? "What a haul!" : "You did it!"),
+  preheader: (badges: number) =>
+    badges === 0
+      ? "Your journey through Interpretations, on a postcard."
+      : `Your ${badges} mascot${badges === 1 ? "" : "s"} are waiting for you on a postcard.`,
+  tapMascot: "Tap a mascot to say hi",
+  tapPostcard: "Tap the postcard to open it, flip it and play",
+  shareHeading: "Show it off",
+  shareIntro: "Send it to a friend, put it on your story, or keep it for yourself.",
+  shareWhatsapp: "Send it on WhatsApp",
+  shareStory: "Get the story-sized picture",
+  shareText: "My journey through Interpretations, the SMI Interim show. Look who I collected!",
   footer:
     "You're getting this because you signed in at the SMI Interim Exhibition, Interpretations 2026. It's a one-off: we won't email you again.",
 } as const;
