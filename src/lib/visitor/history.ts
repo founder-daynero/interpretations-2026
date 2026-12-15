@@ -62,6 +62,22 @@ export function parentOf(path: string): string | null {
 }
 
 /**
+ * router.back(), with a way out when the browser doesn't move. Some embedded previews (the artifact
+ * viewer inside the Claude apps, a few in-app browsers) swallow a frame's history.back(), which left
+ * the back arrow doing nothing. If the address hasn't changed shortly after, go to `fallback` instead.
+ */
+export function backOr(router: { back: () => void; replace: (href: string) => void }, fallback: string) {
+  const before = location.href;
+  router.back();
+  setTimeout(() => {
+    if (location.href === before) {
+      replacingScreen();
+      router.replace(fallback);
+    }
+  }, 350);
+}
+
+/**
  * Back for every screen: the previous screen if this tab has one, otherwise the parent screen.
  * `canGoBack` is false only where neither exists (the welcome, opened fresh).
  */
@@ -79,7 +95,8 @@ export function useBack(fallback?: string | null) {
   return {
     canGoBack: hasEarlier || parent !== null,
     back: () => {
-      if (hasEarlier) router.back();
+      const trail = read();
+      if (hasEarlier) backOr(router, trail.at(-2) ?? parent ?? "/");
       else if (parent) {
         replacingScreen();
         router.replace(parent);

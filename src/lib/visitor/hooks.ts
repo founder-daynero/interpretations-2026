@@ -4,6 +4,7 @@ import { buildingPoint, door, gatePoint, projectPosition, type Placed } from "@/
 import { clusterWeights, interestScore, JOURNEY_LENGTH, pickJourney } from "@/lib/domain/curation";
 import { planRoute, type Plan } from "@/lib/domain/routing";
 import { earnedSpecials, points } from "@/lib/domain/badges";
+import { projectsFor } from "@/lib/domain/exhibitions";
 import type { CampusEvent, Preferences } from "@/lib/domain/types";
 import { useCatalog, type ClientCatalog } from "./catalog-context";
 import { eventStartMinutes, eventsOnDay, planDay, useShowClock } from "./clock";
@@ -84,8 +85,10 @@ export function usePlan(): { plan: Plan; now: number; live: boolean; from: Here 
  * page of the welcome, or for anyone who taps a mascot anyway. Everyone else gets the plain guide.
  */
 export function badgesOn(s: VisitorState): boolean {
+  // The scrapbook is Interim's: Interlude and Intersections visitors never collect badges.
+  if (s.exhibition && s.exhibition !== "interim") return false;
   if (s.badges !== null) return s.badges;
-  return (s.persona !== null && PERSONAS[s.persona]?.group === "student") || s.collected.length > 0;
+  return (s.persona !== null && PERSONAS[s.persona]?.group === "learner") || s.collected.length > 0;
 }
 export function useBadgesOn(): boolean {
   return badgesOn(useVisitor());
@@ -130,7 +133,7 @@ export function useActions() {
       const seed = s.gate ?? "visitor";
       const first = opts.first ? c.byId.get(opts.first) : undefined;
       const count = opts.count ?? JOURNEY_LENGTH;
-      const picks = pickJourney(c.projects, prefs, {
+      const picks = pickJourney(projectsFor(c.projects, s.exhibition), prefs, {
         clusters: c.clusters,
         exposure,
         lambda: c.settings.fairnessLambda,

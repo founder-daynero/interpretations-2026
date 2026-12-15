@@ -11,11 +11,12 @@ async function pickInterests(page: Page, question: string, names: string[]) {
   await page.getByRole("button", { name: names.length ? "Show my route" : "Show me a mix" }).click();
 }
 
-test("a gate link reaches the map in three taps and builds a five-stop journey", async ({ page }) => {
+test("a gate link reaches the map in four taps and builds a five-stop journey", async ({ page }) => {
   await page.goto("/g/rizq");
-  await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
-  // Tap 1: who. Tap 2: one or more disciplines. Tap 3: show the route.
-  await page.getByRole("button", { name: "Parent", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
+  // Tap 1: which exhibition. Tap 2: who. Tap 3: one or more disciplines. Tap 4: show the route.
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Guest", exact: true }).click();
   await pickInterests(page, "What would you like to see?", ["Sound & Machine", "Climate & Ecology"]);
 
   await expect(page).toHaveURL(/\/map$/);
@@ -63,18 +64,20 @@ test("a gate link reaches the map in three taps and builds a five-stop journey",
 
 test("the picker says how many projects the chosen disciplines cover", async ({ page }) => {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
-  await expect(page.getByText("Nothing picked? You’ll get a mix across every strand.")).toBeVisible();
-  await page.getByRole("button", { name: /^Memory & Identity/ }).click();
+  await expect(page.getByText("Nothing picked? You’ll get a mix across every field.")).toBeVisible();
+  await page.getByRole("button", { name: /^Speculative Worlds/ }).click();
   await expect(page.getByText(/^\d+ of 35 projects match$/)).toBeVisible();
   await expect(page.getByTestId("show-route")).toHaveText("Show my route");
 });
 
-test("an industry professional goes through disciplines to the map", async ({ page }) => {
+test("a guest goes through disciplines to the map", async ({ page }) => {
   await page.goto("/g/rooh");
-  await page.getByRole("button", { name: "Industry professional", exact: true }).click();
-  await pickInterests(page, "Which fields are you scouting?", ["Performance & Participation", "Manipulated Image Art"]);
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await pickInterests(page, "What would you like to see?", ["Performance & Participation", "Manipulated Image Art"]);
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "My plan" }).click();
   await expect(page.getByTestId("next-stop")).toBeVisible();
@@ -82,15 +85,16 @@ test("an industry professional goes through disciplines to the map", async ({ pa
 
 test("a Srishti parent finds their child's project and is taken to it on the map", async ({ page }) => {
   await page.goto("/g/rooh");
-  await page.getByRole("button", { name: "Parent", exact: true }).click();
-  await page.getByRole("button", { name: /Is your child exhibiting/ }).click();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await page.getByRole("button", { name: /Know someone exhibiting/ }).click();
 
   await page.getByRole("searchbox", { name: "Child's full name" }).fill("aadhithan karthik");
   await page.getByRole("button", { name: "Find", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Aadhithan Karthik/ })).toBeVisible();
   await page.getByRole("button", { name: "Add to my route and continue" }).click();
 
-  // Then disciplines, like everyone else, with the child's project kept as the first stop.
+  // Then journeys, like everyone else, with the child's project kept as the first stop.
   await expect(page.getByText(/is your first stop/)).toBeVisible();
   await pickInterests(page, "What draws you in?", ["Speculative Worlds"]);
   await expect(page).toHaveURL(/\/map\?to=p32$/);
@@ -101,8 +105,9 @@ test("a Srishti parent finds their child's project and is taken to it on the map
 
 test("a misspelt child's name suggests close matches", async ({ page }) => {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Parent", exact: true }).click();
-  await page.getByRole("button", { name: /Is your child exhibiting/ }).click();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await page.getByRole("button", { name: /Know someone exhibiting/ }).click();
   await page.getByRole("searchbox", { name: "Child's full name" }).fill("Aadhitan Karthik");
   await page.getByRole("button", { name: "Find", exact: true }).click();
   await expect(page.getByText(/No exact match/)).toBeVisible();
@@ -113,9 +118,10 @@ test("a misspelt child's name suggests close matches", async ({ page }) => {
 test("back goes to the previous step, by button or by the phone's back gesture", async ({ page }) => {
   await page.goto("/start");
   const welcome = page.getByRole("dialog", { name: "Welcome" });
-  await page.getByRole("button", { name: "Parent", exact: true }).click();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Guest", exact: true }).click();
   await expect(page.getByRole("heading", { name: "What would you like to see?" })).toBeVisible();
-  await page.getByRole("button", { name: /Is your child exhibiting/ }).click();
+  await page.getByRole("button", { name: /Know someone exhibiting/ }).click();
   await expect(page.getByRole("searchbox", { name: "Child's full name" })).toBeVisible();
 
   await welcome.getByRole("button", { name: "Back" }).first().click();
@@ -137,7 +143,8 @@ test("screens below the main tabs have a back button", async ({ page }) => {
 
 test("disciplines can be picked with the keyboard", async ({ page }) => {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: /^Sound & Machine/ }).focus();
   await page.keyboard.press("Space");
@@ -149,7 +156,8 @@ test("disciplines can be picked with the keyboard", async ({ page }) => {
 
 test("attending an event adds it to the journey", async ({ page }) => {
   await page.goto("/g/rooh");
-  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map$/);
@@ -168,11 +176,9 @@ test("attending an event adds it to the journey", async ({ page }) => {
 
 test("project list and detail pages", async ({ page }) => {
   await page.goto("/projects");
+  await page.getByRole("tab", { name: "All projects" }).click();
   await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   const main = page.getByRole("main");
-  // It opens on the seven strands, each listing its projects by name.
-  await expect(page.getByTestId("cluster-strands").getByRole("heading", { level: 2 })).toHaveCount(7);
-  await main.getByRole("tab", { name: "All projects" }).click();
   const grid = page.getByTestId("project-grid");
   await expect(grid.getByRole("listitem")).toHaveCount(35);
   // Discipline chips narrow the grid; the search box also matches the words people search for.
@@ -191,6 +197,31 @@ test("project list and detail pages", async ({ page }) => {
   await main.getByRole("link", { name: "Poster and more" }).click();
   await expect(page).toHaveURL(/\/projects\/3$/);
   await expect(page.getByRole("link", { name: "Show on map" })).toBeVisible();
+});
+
+test("a project page carries its class brief, and the facilitator's name finds it", async ({ page }) => {
+  await page.goto("/projects/30");
+  // The wall title differs from the sign-up title, so the page says what to look for on the sign.
+  await expect(page.getByText("On the wall as")).toContainText("Residue");
+  const brief = page.getByRole("region", { name: "Class brief" });
+  await expect(brief.getByRole("heading", { name: "About the project" })).toBeVisible();
+  await expect(brief.getByRole("heading", { name: "Facilitated by" })).toBeVisible();
+  await expect(brief.getByText("Sruti Visweswaran", { exact: true })).toBeVisible();
+  await expect(brief.getByRole("list", { name: "Keywords" }).getByRole("listitem").first()).toBeVisible();
+  await brief.getByText("How it came together").click();
+  // Two facilitators on one project are both credited.
+  await page.goto("/projects/33");
+  await expect(page.getByRole("region", { name: "Class brief" })).toContainText("Savinaya M S");
+  await expect(page.getByRole("region", { name: "Class brief" })).toContainText("Veena Krishnakumar");
+  // A project with no brief yet just shows the way there.
+  await page.goto("/projects/11");
+  await expect(page.getByRole("link", { name: "Show on map" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Class brief" })).toHaveCount(0);
+  // Searching a facilitator's name finds their project.
+  await page.goto("/projects");
+  await page.getByRole("tab", { name: "All projects" }).click();
+  await page.getByRole("main").getByRole("searchbox").fill("Visweswaran");
+  await expect(page.getByTestId("project-grid").getByRole("listitem")).toHaveCount(1);
 });
 
 test("the postcard preview renders in demo mode", async ({ page, request }) => {
@@ -223,7 +254,8 @@ test("every screen has a back button, and start over returns to the welcome with
   page,
 }) => {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map/);
@@ -237,7 +269,7 @@ test("every screen has a back button, and start over returns to the welcome with
   // Start over opens the welcome; its back (or "Back to my plan") leaves the plan as it was.
   await banner.getByTestId("start-over").click();
   const welcome = page.getByRole("dialog", { name: "Welcome" });
-  await expect(welcome.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
+  await expect(welcome.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   await welcome.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL(/\/map/);
   await page.goto("/");
@@ -246,7 +278,8 @@ test("every screen has a back button, and start over returns to the welcome with
 
 test("opened fresh, back on the plan goes to the welcome instead of leaving the guide", async ({ page }) => {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Learner", exact: true }).click();
   await page.getByRole("button", { name: "No thanks, just the guide" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map/);
@@ -262,7 +295,8 @@ test("opened fresh, back on the plan goes to the welcome instead of leaving the 
 
 test("a student sees the scrapbook page, and saying yes adds the Scrapbook tab", async ({ page }) => {
   await page.goto("/start");
-  await page.getByRole("button", { name: "Student", exact: true }).click();
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Learner", exact: true }).click();
   await expect(page.getByTestId("scrapbook-intro")).toBeVisible();
   await page.getByRole("button", { name: "Start my scrapbook" }).click();
   await page.getByRole("button", { name: "Show me a mix" }).click();
@@ -285,9 +319,9 @@ test("sign-in is in the header on every screen", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
-test("all seven Interim clusters show on the picker", async ({ page }) => {
+test("all seven journeys show on the picker with their icons", async ({ page }) => {
   await page.goto("/start?step=interests");
-  await expect(page.getByRole("list", { name: "Clusters" }).getByRole("listitem")).toHaveCount(7);
+  await expect(page.getByRole("list", { name: "Journeys" }).getByRole("listitem")).toHaveCount(7);
 });
 
 test("with badges off, My plan still links to sign-in and the after-show postcard", async ({ page }) => {
@@ -298,4 +332,67 @@ test("with badges off, My plan still links to sign-in and the after-show postcar
   await page.getByTestId("postcard-link").getByRole("link").click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("the welcome asks which of the three exhibitions, then Guest or Learner", async ({ page }) => {
+  await page.goto("/start");
+  const shows = page.getByRole("group", { name: "I’m here for" });
+  await expect(shows.getByRole("button")).toHaveCount(3);
+  // No project counts on the cards.
+  await expect(shows).not.toContainText(/projects|soon/i);
+  await shows.getByRole("button", { name: /^Intersections/ }).click();
+  await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
+  await expect(page.getByText("Intersections", { exact: true })).toBeVisible();
+  const who = page.getByRole("group", { name: "I’m visiting as a" });
+  await expect(who.getByRole("button")).toHaveText(["Guest", "Learner"]);
+  // Back returns to the exhibitions.
+  await page.getByRole("dialog", { name: "Welcome" }).getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
+});
+
+test("Interlude visitors see only Interlude's projects", async ({ page }) => {
+  await page.goto("/start");
+  await page
+    .getByRole("group", { name: "I’m here for" })
+    .getByRole("button", { name: /^Interlude/ })
+    .click();
+  await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
+  await page.goto("/projects");
+  await page.getByRole("tab", { name: "All projects" }).click();
+  const grid = page.getByTestId("project-grid");
+  await expect(grid.getByRole("listitem")).toHaveCount(3);
+  await expect(grid).toContainText("Psychological Liminality");
+  await expect(grid).not.toContainText("Miniverse");
+});
+
+test("Interlude guests skip the journey screen and get a route through all three", async ({ page }) => {
+  await page.goto("/start");
+  await page
+    .getByRole("group", { name: "I’m here for" })
+    .getByRole("button", { name: /^Interlude/ })
+    .click();
+  await page.getByRole("group", { name: "I’m visiting as a" }).getByRole("button", { name: "Guest" }).click();
+  await expect(page.getByText(/Choose your/)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/(map)?$/);
+});
+
+test("Intersections learners skip the scrapbook and go straight to the journeys", async ({ page }) => {
+  await page.goto("/start");
+  await page
+    .getByRole("group", { name: "I’m here for" })
+    .getByRole("button", { name: /^Intersections/ })
+    .click();
+  await page.getByRole("group", { name: "I’m visiting as a" }).getByRole("button", { name: "Learner" }).click();
+  await expect(page).toHaveURL(/step=interests/);
+  await expect(page.getByText(/scrapbook/i)).toHaveCount(0);
+});
+
+test("Projects opens on the journeys, each listing its projects", async ({ page }) => {
+  await page.goto("/projects");
+  const strands = page.getByTestId("cluster-strands");
+  await expect(strands.getByRole("heading", { level: 2 })).toHaveCount(7);
+  const sound = strands.getByRole("region", { name: "Sound & Machine" });
+  await expect(sound).toContainText("Imagine, a Sound");
+  await sound.getByRole("link", { name: /Imagine, a Sound/ }).click();
+  await expect(page).toHaveURL(/\/projects\/30$/);
 });

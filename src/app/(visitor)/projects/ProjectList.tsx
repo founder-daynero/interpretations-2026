@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { inkOn } from "@/components/OnboardingParts";
 import { ClusterIcon } from "@/components/ClusterIcon";
-import { floorName } from "@/lib/domain/campus";
+import { floorName, roomPhrase } from "@/lib/domain/campus";
 import type { Cluster, ClusterId, Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useVisitor } from "@/lib/visitor/hooks";
@@ -61,12 +61,12 @@ export function ProjectList() {
     <div>
       <h1 className="text-[clamp(42px,7vw,68px)]">Projects</h1>
       <p className="mt-2 max-w-[52ch] text-muted">
-        Choose your journey: browse the seven Interim clusters, or filter and find. Tap a project to read about it.
+        Choose your journey: browse the projects by journey, or filter and find. Tap a project to read about it.
       </p>
       <div role="tablist" aria-label="View" className="mt-4 inline-flex rounded-full border border-line p-1">
         {(
           [
-            ["clusters", "By cluster"],
+            ["clusters", "By journey"],
             ["all", "All projects"],
           ] as const
         ).map(([id, label]) => (
@@ -97,7 +97,7 @@ export function ProjectList() {
               />
             </label>
             <ul
-              aria-label="Filter by cluster"
+              aria-label="Filter by journey"
               className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap"
             >
               {c.clusters
@@ -305,7 +305,7 @@ function ProjectTile({
             <dt className="text-muted">Where</dt>
             <dd>
               {c.buildingName(p.buildingId)}
-              {p.roomConfirmed ? `, room ${p.room}` : " (room to be confirmed)"}, {floorName(p.floor)}
+              {p.roomConfirmed ? `, ${roomPhrase(p.room)}` : " (room to be confirmed)"}, {floorName(p.floor)}
             </dd>
             <dt className="text-muted">Access</dt>
             <dd>{p.stepFree ? "Step-free" : b?.hasLift ? "Lift available" : "Stairs only"}</dd>
@@ -352,6 +352,9 @@ function filterProjects(projects: Project[], clusters: Cluster[], chosen: Set<Cl
         p.fullTitle,
         p.oneLiner,
         String(p.n),
+        // The wall title and the facilitators, so "Residue" or an artist's name finds the project too.
+        p.brief?.exhibitTitle ?? "",
+        ...(p.brief?.facilitators.map((f) => f.name) ?? []),
         ...p.clusters.flatMap((k) => [byId.get(k)?.name ?? "", byId.get(k)?.official ?? ""]),
       ]
         .join(" ")

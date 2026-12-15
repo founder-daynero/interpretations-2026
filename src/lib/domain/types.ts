@@ -4,20 +4,21 @@
  * where one unit is roughly one metre. `Settings.metresPerUnit` corrects this once a real
  * site measurement is known.
  */
+import type { ExhibitionId } from "./exhibitions";
 
 /**
- * The seven Interim clusters, the "Choose Your Journey" strands from the organisers (edited from the
- * sign-up book's eight). Each project carries one to four, tagged from the book's cluster pages. The
- * type keeps the name "cluster" so routing, fairness and the admin keep working unchanged.
+ * Interim's seven journeys ("Choose your journey"): the organisers' edit of the sign-up book's original
+ * clusters. Each project carries one to three. They replaced the 14 disciplines on 14 December 2026; the
+ * colour coding, icons and map work the same way on the new set.
  */
-export const CLUSTER_IDS = ["climate", "perf", "memory", "sound", "image", "place", "spec"] as const;
+export const CLUSTER_IDS = ["climate", "perf", "memory", "sound", "image", "place", "speculative"] as const;
 export type ClusterId = (typeof CLUSTER_IDS)[number];
 
 export interface Cluster {
   id: ClusterId;
-  /** The cluster as shown on the interest picker and filters. */
+  /** The journey as shown on the interest picker and filters. */
   name: string;
-  /** The sign-up book's full name and other words people search for. Matched by the map's find box. */
+  /** Other words people search for, such as "HCI, UX, tangible interfaces". Matched by the map's find box. */
   official: string;
   blurb: string;
   color: string;
@@ -78,6 +79,24 @@ export interface Project {
   posterUrl?: string | null;
   /** Where the room's door is in the 360° footage, pinned from the team dashboard. Null until pinned. */
   roomPin?: RoomPin | null;
+  /** Which of the three shows it is in; missing means Interim, like the first 35. */
+  exhibition?: ExhibitionId | null;
+  /** The class brief its artists and facilitators wrote. Null until the content sheet has one. */
+  brief?: ProjectBrief | null;
+}
+
+/** A class brief from the content sheet, as the artists and facilitators wrote it. */
+export interface ProjectBrief {
+  facilitators: { name: string; practice: string; bio: string }[];
+  /** The title on the wall, which can differ from the sign-up title (Residue for Imagine, a Sound). */
+  exhibitTitle: string;
+  /** The poster abstract, about 150 words. Can be empty. */
+  abstract: string;
+  keywords: string[];
+  /** Practice, mediums and modes, about 50 words. */
+  medium: string;
+  /** How it came together, up to 200 words. */
+  reflection: string;
 }
 
 /** A room's door, pinned by standing at it in street view. */

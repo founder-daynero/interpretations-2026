@@ -6,16 +6,16 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { ClusterIcon } from "./ClusterIcon";
 
 /**
- * The seven Interim clusters ("Choose Your Journey"), each with its icon, how many projects carry it and
- * every one of their names, so a visitor can design a journey from the strands before tapping. A live
- * line under the cards says how many projects the picks cover. Picking nothing is allowed: the route is
- * then a mix.
+ * The journeys on show, as chips a visitor can scan in a few seconds: the journey, how many
+ * projects carry it, and two of their names, so "Critical Place-making" means something concrete before
+ * it is tapped. A live line under the chips says how many projects the picks cover. Picking nothing is
+ * allowed: the route is then a mix.
  */
 export function InterestPicker({
   initial,
   onDone,
   title = "What do you want to see?",
-  intro = "Pick one or more strands. We’ll route you through their projects.",
+  intro = "Pick the fields you care about. We’ll route you through the projects that use them.",
   cta = "Show my route",
   mixCta = "Show me a mix",
   before,
@@ -27,7 +27,7 @@ export function InterestPicker({
   cta?: string;
   /** The button's words when nothing is picked. */
   mixCta?: string;
-  /** Shown above the clusters, such as how long the visitor has. */
+  /** Shown above the disciplines, such as how long the visitor has. */
   before?: ReactNode;
 }) {
   const c = useCatalog();
@@ -61,14 +61,16 @@ export function InterestPicker({
     <div className="flex flex-col">
       {before}
       <Label title={title} hint={intro} />
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Clusters">
+      <ul className="flex flex-wrap justify-center gap-2" aria-label="Journeys">
         {c.clusters
           .filter((t) => members.has(t.id))
           .map((t) => {
             const on = picked.has(t.id);
             const names = members.get(t.id) ?? [];
             return (
-              <li key={t.id} className="min-w-0">
+              // Every card is the same size: full width on a phone, half on wider screens. An odd last card
+              // sits centred in its row.
+              <li key={t.id} className="w-full min-w-0 sm:w-[calc(50%-4px)]">
                 <button
                   type="button"
                   aria-pressed={on}
@@ -77,18 +79,15 @@ export function InterestPicker({
                   // Picked, the card fills with the cluster's colour: the same colour its projects carry on
                   // the project list and the map.
                   style={on ? { background: t.color, color: inkOn(t.color) } : undefined}
-                  className={`flex h-full min-h-11 w-full flex-col items-start rounded-card border px-3.5 py-2 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
+                  className={`grid h-[68px] w-full grid-cols-[28px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-card border px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
                     on ? "border-fixed-ink" : "border-line bg-bg text-ink hover:border-ink"
                   }`}
                 >
-                  <span className="flex items-center gap-2">
-                    <ClusterIcon id={t.id} className={`size-7 ${on ? "ring-1 ring-current" : ""}`} />
-                    <span className="text-[16px] leading-tight font-semibold">{t.name}</span>
-                    <span className={`text-[12px] ${on ? "opacity-75" : "text-muted"}`}>{names.length}</span>
-                  </span>
-                  {/* Every project in the strand, so the journey can be planned from here. */}
-                  <span className={`mt-1 block pl-9 text-[12px] leading-[1.45] ${on ? "opacity-80" : "text-muted"}`}>
-                    {names.join(" · ")}
+                  <ClusterIcon id={t.id} className={`row-span-2 size-7 ${on ? "ring-1 ring-current" : ""}`} />
+                  <span className="text-[16px] leading-tight font-semibold">{t.name}</span>
+                  <span className={`truncate text-[12px] ${on ? "opacity-80" : "text-muted"}`}>
+                    <span className="tabular-nums">{names.length}</span> · {names.slice(0, 2).join(", ")}
+                    {names.length > 2 ? "…" : ""}
                   </span>
                 </button>
               </li>
@@ -99,7 +98,7 @@ export function InterestPicker({
         status={
           picked.size
             ? `${covered} of ${c.projects.length} projects match`
-            : "Nothing picked? You’ll get a mix across every strand."
+            : "Nothing picked? You’ll get a mix across every field."
         }
       >
         <button

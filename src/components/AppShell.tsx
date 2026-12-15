@@ -74,7 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <Logo className="w-[112px]" priority />
           <span className="eyebrow hidden whitespace-nowrap text-muted sm:inline lg:hidden xl:inline">
-            Interim · 18–19 Dec
+            SMI Projects Exhibition · 18–19 Dec
           </span>
         </Link>
         <nav
@@ -169,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {fullBleed ? (
         <main>{children}</main>
       ) : (
-        <main className="mx-auto max-w-[1440px] px-[max(3vw,16px)] pt-5 pb-6 md:pb-10">{children}</main>
+        <main className="mx-auto max-w-[1440px] px-[max(3vw,16px)] pt-5 pb-6 lg:pb-10">{children}</main>
       )}
       {!fullBleed && (
         <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-[max(3vw,16px)] pb-28 lg:pb-10">

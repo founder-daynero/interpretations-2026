@@ -198,23 +198,17 @@ export const CLUSTER_ICONS: Record<string, ReactNode> = {
 
 /** Who's visiting icons, on a 24 × 24 grid. */
 export const GROUP_ICONS: Record<string, ReactNode> = {
-  parent: (
+  guest: (
     <>
       <circle cx="8" cy="7" r="3" />
       <circle cx="17" cy="9" r="2.3" />
       <path d="M3 20v-3a5 5 0 0 1 10 0v3M13.5 20v-2.5a3.5 3.5 0 0 1 7 0V20" />
     </>
   ),
-  student: (
+  learner: (
     <>
       <path d="m2 9 10-5 10 5-10 5z" />
       <path d="M6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6" />
-    </>
-  ),
-  industry: (
-    <>
-      <rect x="3" y="7" width="18" height="13" rx="2" />
-      <path d="M9 7V4h6v3M3 13h18" />
     </>
   ),
 };
