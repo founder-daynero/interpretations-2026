@@ -39,9 +39,9 @@ async function loadFromDb(): Promise<LoadedCatalog> {
   const err = [clusters, buildings, gates, projects, events, zones, settings].find((r) => r.error)?.error;
   if (err) throw new Error(`catalog load failed: ${err.message}`);
 
-  // A database that hasn't run the 14-disciplines migration still holds the first draft's 8 clusters, and
-  // only two of their ids exist in the app, so nearly every project would lose its disciplines. Until the
-  // migration runs, take the disciplines from the seed (projects by number, events by title).
+  // A database that hasn't run the latest cluster migration still holds older clusters (the first draft's 8
+  // or the 14 disciplines), and few of their ids exist in the app, so most projects would lose their
+  // clusters. Until the migration runs, take the clusters from the seed (projects by number, events by title).
   const rowIds = new Set((clusters.data as ClusterRow[]).map((c) => c.id));
   const oldDisciplines = !CLUSTER_IDS.every((id) => rowIds.has(id));
   const seedProjectClusters = new Map(SEED_CATALOG.projects.map((p) => [p.n, p.clusters]));

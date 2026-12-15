@@ -133,7 +133,7 @@ export function Onboarding() {
         ) : (
           <Frame label="What to see" step={1} steps={2} onBack={back}>
             <div className="mb-8">
-              <Title lead="Find your" word="kind of work." />
+              <Title lead="Choose your" word="journey." />
             </div>
             {child && (
               <p className="mb-6 rounded-card border border-line bg-panel px-4 py-3 text-sm">
@@ -186,7 +186,7 @@ export function Onboarding() {
   return (
     <div
       ref={panel}
-      className="fixed inset-0 z-50 overflow-auto bg-fixed-ink text-white"
+      className="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto bg-fixed-ink text-white"
       style={panelColours}
       role="dialog"
       aria-modal="true"
@@ -209,7 +209,7 @@ export function Onboarding() {
         <Logo tone="dark" className="mt-2 w-[min(360px,74vw)]" priority />
         {/* Two lines on a phone, so the time never wraps onto a line of its own after a stray dot. */}
         <p className="eyebrow flex flex-col text-yellow sm:flex-row sm:gap-[0.6em]">
-          <span>SMI Projects Exhibition</span>
+          <span>Interim · SMI Projects Exhibition</span>
           <span>
             <span className="hidden sm:inline">· </span>18–19 December · 10 AM – 4 PM
           </span>
@@ -218,8 +218,8 @@ export function Onboarding() {
           Who&apos;s <span className="highlight">visiting?</span>
         </h1>
         <p className="max-w-[44ch] text-[18px]">
-          {c.projects.length} projects across the campus. Tell us who you are and what you want to see, and we&apos;ll
-          map a route.
+          Interim is one of the exhibitions of Interpretations 2026: {c.projects.length} projects across the campus.
+          Tell us who you are and what you want to see, and we&apos;ll map a route.
         </p>
         <div
           className="grid max-w-[760px] grid-cols-1 gap-2 sm:grid-cols-3"

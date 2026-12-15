@@ -46,7 +46,8 @@
   --tabbar-h: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
-@media (min-width: 48rem) {
+/* The tabs move into the top bar only where there is room for them beside the logo and buttons. */
+@media (min-width: 64rem) {
   :root {
     --header-h: 64px;
     --tabbar-h: 0px;

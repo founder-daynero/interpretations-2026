@@ -26,8 +26,8 @@ const acumin = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Interpretations 2026", template: "%s · Interpretations 2026" },
-  description: "Your guide to the SMI Interim exhibition, 18 and 19 December 2026.",
+  title: { default: "Interim · Interpretations 2026", template: "%s · Interim · Interpretations 2026" },
+  description: "Your guide to Interim, part of the Interpretations 2026 exhibition at SMI, 18 and 19 December 2026.",
   applicationName: "Interpretations 2026",
 };
 
