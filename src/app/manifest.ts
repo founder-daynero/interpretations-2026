@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next";
 /** Lets visitors add the guide to their Home Screen, which iPhones need before they allow push reminders. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Interpretations 2026",
-    short_name: "Interpretations",
-    description: "Your guide to the SMI Interim exhibition, 18 and 19 December 2026.",
+    name: "Interim · Interpretations 2026",
+    short_name: "Interim",
+    description: "Your guide to Interim, part of Interpretations 2026 at SMI, 18 and 19 December 2026.",
     start_url: "/",
     display: "standalone",
     background_color: "#000000",

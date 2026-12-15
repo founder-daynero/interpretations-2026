@@ -73,12 +73,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           aria-label="Interpretations 2026, home"
         >
           <Logo className="w-[112px]" priority />
-          <span className="eyebrow hidden text-muted sm:inline">SMI Interim · 18–19 Dec</span>
+          <span className="eyebrow hidden whitespace-nowrap text-muted sm:inline lg:hidden xl:inline">
+            Interim · 18–19 Dec
+          </span>
         </Link>
         <nav
           aria-label="Sections"
           style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
-          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 isolate z-30 grid w-[560px] max-w-[calc(100%-16px)] -translate-x-1/2 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] md:static md:flex md:w-auto md:max-w-none md:translate-x-0 md:gap-1 md:border-line md:bg-transparent md:p-0 md:text-ink md:shadow-none"
+          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] left-1/2 isolate z-30 grid w-[560px] max-w-[calc(100%-16px)] -translate-x-1/2 rounded-full border border-[#333] bg-[#171717] p-[5px] text-[#aaa] shadow-[0_8px_30px_#0002] lg:static lg:flex lg:w-auto lg:max-w-none lg:translate-x-0 lg:gap-1 lg:border-line lg:bg-transparent lg:p-0 lg:text-ink lg:shadow-none"
         >
           {/* TRIZ 29 (fluidity): one yellow pill flows between tabs instead of jumping, so the eye follows
               where you went. Phones only: on wider screens the tabs differ in width and sit in the header. */}
@@ -86,7 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span
               aria-hidden
               data-testid="tab-pill"
-              className="pointer-events-none absolute top-[5px] bottom-[5px] left-[5px] rounded-full bg-yellow transition-transform duration-300 ease-[cubic-bezier(.3,1.4,.5,1)] md:hidden"
+              className="pointer-events-none absolute top-[5px] bottom-[5px] left-[5px] rounded-full bg-yellow transition-transform duration-300 ease-[cubic-bezier(.3,1.4,.5,1)] lg:hidden"
               style={{ width: `calc((100% - 10px) / ${tabs.length})`, transform: `translateX(${active * 100}%)` }}
             />
           )}
@@ -97,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-semibold whitespace-nowrap no-underline transition-colors duration-300 md:min-h-11 md:flex-row md:gap-2 md:px-4 md:text-[14px] ${on ? "text-fixed-ink md:bg-yellow" : ""}`}
+                className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-semibold whitespace-nowrap no-underline transition-colors duration-300 lg:min-h-11 lg:flex-row lg:gap-2 lg:px-4 lg:text-[14px] ${on ? "text-fixed-ink lg:bg-yellow" : ""}`}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -170,7 +172,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="mx-auto max-w-[1440px] px-[max(3vw,16px)] pt-5 pb-6 md:pb-10">{children}</main>
       )}
       {!fullBleed && (
-        <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-[max(3vw,16px)] pb-28 md:pb-10">
+        <footer className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-2 px-[max(3vw,16px)] pb-28 lg:pb-10">
           <SmiLogo className="w-[220px]" />
         </footer>
       )}

@@ -6,16 +6,16 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { ClusterIcon } from "./ClusterIcon";
 
 /**
- * The disciplines on show, as chips a visitor can scan in a few seconds: the discipline, how many
- * projects carry it, and two of their names, so "Creative technology" means something concrete before
- * it is tapped. A live line under the chips says how many projects the picks cover. Picking nothing is
- * allowed: the route is then a mix.
+ * The seven Interim clusters ("Choose Your Journey"), each with its icon, how many projects carry it and
+ * every one of their names, so a visitor can design a journey from the strands before tapping. A live
+ * line under the cards says how many projects the picks cover. Picking nothing is allowed: the route is
+ * then a mix.
  */
 export function InterestPicker({
   initial,
   onDone,
   title = "What do you want to see?",
-  intro = "Pick the fields you care about. We’ll route you through the projects that use them.",
+  intro = "Pick one or more strands. We’ll route you through their projects.",
   cta = "Show my route",
   mixCta = "Show me a mix",
   before,
@@ -27,7 +27,7 @@ export function InterestPicker({
   cta?: string;
   /** The button's words when nothing is picked. */
   mixCta?: string;
-  /** Shown above the disciplines, such as how long the visitor has. */
+  /** Shown above the clusters, such as how long the visitor has. */
   before?: ReactNode;
 }) {
   const c = useCatalog();
@@ -61,7 +61,7 @@ export function InterestPicker({
     <div className="flex flex-col">
       {before}
       <Label title={title} hint={intro} />
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Disciplines">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Clusters">
         {c.clusters
           .filter((t) => members.has(t.id))
           .map((t) => {
@@ -86,9 +86,9 @@ export function InterestPicker({
                     <span className="text-[16px] leading-tight font-semibold">{t.name}</span>
                     <span className={`text-[12px] ${on ? "opacity-75" : "text-muted"}`}>{names.length}</span>
                   </span>
-                  <span className={`line-clamp-1 pl-9 text-[12px] ${on ? "opacity-80" : "text-muted"}`}>
-                    {names.slice(0, 2).join(", ")}
-                    {names.length > 2 ? "…" : ""}
+                  {/* Every project in the strand, so the journey can be planned from here. */}
+                  <span className={`mt-1 block pl-9 text-[12px] leading-[1.45] ${on ? "opacity-80" : "text-muted"}`}>
+                    {names.join(" · ")}
                   </span>
                 </button>
               </li>
@@ -99,7 +99,7 @@ export function InterestPicker({
         status={
           picked.size
             ? `${covered} of ${c.projects.length} projects match`
-            : "Nothing picked? You’ll get a mix across every field."
+            : "Nothing picked? You’ll get a mix across every strand."
         }
       >
         <button

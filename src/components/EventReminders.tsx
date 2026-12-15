@@ -37,7 +37,7 @@ export function EventReminders() {
   if (!toast) return null;
   return (
     <div
-      className="fixed right-4 bottom-[76px] z-[70] w-[min(380px,calc(100%-32px))] rounded-card bg-ink p-4 text-[15px] text-bg md:bottom-4"
+      className="fixed right-4 bottom-[76px] z-[70] w-[min(380px,calc(100%-32px))] rounded-card bg-ink p-4 text-[15px] text-bg lg:bottom-4"
       role="status"
     >
       {toast}

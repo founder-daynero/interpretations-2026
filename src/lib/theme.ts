@@ -28,26 +28,17 @@ export const ACCENTS = {
 } as const;
 
 /**
- * One colour per discipline cluster, the same on the project tiles, the filters and the map pins. Only
- * brand colours: each hue from the Interpretations, Interim and Intersections guides is used solid
- * for one cluster and as a 45% tint (mixed with white) for a related one, plus black, grey and white.
- * Black and white swatches always get an outline so they show on both themes.
+ * One colour per Interim cluster, the same on the project tiles, the filters and the map pins. Only
+ * brand colours: hues from the Interpretations, Interim and Intersections guides, solid or as a 45% tint.
  */
 export const CLUSTER_COLOURS = {
-  interaction: BRAND.yellow,
-  code: "#fdf79b",
+  climate: ACCENTS.teal,
+  perf: BRAND.yellow,
+  memory: ACCENTS.pink,
   sound: ACCENTS.cyan,
-  perf: "#a7e3e9",
-  graphic: ACCENTS.pink,
-  print: "#f3a1c7",
-  fab: ACCENTS.teal,
-  material: "#9eccc0",
-  ai: ACCENTS.navy,
-  research: "#9394a5",
-  space: ACCENTS.gold,
-  archive: BRAND.white,
-  film: BRAND.black,
-  writing: "#8c8c8c",
+  image: ACCENTS.gold,
+  place: "#f3a1c7",
+  spec: ACCENTS.navy,
 } as const;
 
 /** The brand colour for a cluster id; yellow for anything unknown. */

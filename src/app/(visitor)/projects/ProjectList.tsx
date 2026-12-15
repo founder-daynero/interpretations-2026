@@ -20,6 +20,8 @@ export function ProjectList() {
   const s = useVisitor();
   const [open, setOpen] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  // Opens on the strands; "All projects" is the filterable grid.
+  const [view, setView] = useState<"clusters" | "all">("clusters");
   const [chosen, setChosen] = useState<Set<ClusterId>>(
     () =>
       new Set(
@@ -59,84 +61,155 @@ export function ProjectList() {
     <div>
       <h1 className="text-[clamp(42px,7vw,68px)]">Projects</h1>
       <p className="mt-2 max-w-[52ch] text-muted">
-        Filter by the skills and fields you&apos;re looking for. Tap a project to read about it.
+        Choose your journey: browse the seven Interim clusters, or filter and find. Tap a project to read about it.
       </p>
-      <div className="sticky top-[var(--header-h)] z-10 -mx-4 mt-4 border-b border-line bg-bg/95 px-4 pt-2 pb-3 backdrop-blur sm:mx-0 sm:px-0">
-        <label className="flex min-h-11 items-center gap-2 rounded-control border border-line px-3 focus-within:border-ink">
-          <span className="sr-only">Find a project or a skill</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find a project or a skill, e.g. HCI, 3D printing"
-            className="min-w-0 flex-1 bg-transparent text-[16px] outline-none"
-          />
-        </label>
-        <ul
-          aria-label="Filter by discipline"
-          className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap"
-        >
-          {c.clusters
-            .filter((k) => counts.get(k.id))
-            .map((k) => {
-              const on = chosen.has(k.id);
-              return (
-                <li key={k.id} className="flex-none">
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    title={k.official}
-                    onClick={() => toggle(k.id)}
-                    style={on ? { background: k.color, color: inkOn(k.color) } : undefined}
-                    className={`flex min-h-10 items-center gap-1.5 rounded-control border px-2.5 text-[14px] font-semibold whitespace-nowrap transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.96] ${
-                      on ? "border-fixed-ink" : "border-line text-ink hover:border-ink"
-                    }`}
-                  >
-                    <ClusterIcon id={k.id} className={`size-6 ${on ? "ring-1 ring-current" : ""}`} />
-                    {k.name}
-                    <span className={on ? "opacity-75" : "text-muted"}>{counts.get(k.id)}</span>
-                  </button>
-                </li>
-              );
-            })}
-        </ul>
-        <p className="mt-1.5 flex items-center gap-3 text-[13px] text-muted" aria-live="polite">
-          <span>
-            {shown.length} of {c.projects.length} projects
-          </span>
-          {filtering && (
-            <button
-              type="button"
-              className="min-h-8 underline underline-offset-2"
-              onClick={() => {
-                setChosen(new Set());
-                setQuery("");
-              }}
-            >
-              Clear filters
-            </button>
-          )}
-        </p>
+      <div role="tablist" aria-label="View" className="mt-4 inline-flex rounded-full border border-line p-1">
+        {(
+          [
+            ["clusters", "By cluster"],
+            ["all", "All projects"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={view === id}
+            onClick={() => setView(id)}
+            className={`min-h-10 rounded-full px-4 text-[14px] font-semibold ${view === id ? "bg-yellow text-fixed-ink" : "text-ink"}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-
-      {shown.length === 0 ? (
-        <p className="mt-8 text-muted">No project matches that yet. Try another word, or clear the filters.</p>
+      {view === "clusters" ? (
+        <ClusterStrands picks={s.picks} />
       ) : (
-        <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4" data-testid="project-grid">
-          {shown.map(({ project: p, home }, i) => (
-            <ProjectTile
-              key={p.id}
-              project={p}
-              home={home}
-              index={i}
-              chosen={chosen}
-              open={open === p.id}
-              onToggle={() => setOpen((o) => (o === p.id ? null : p.id))}
-              status={s.picks.includes(p.id) ? "In your plan" : undefined}
-            />
-          ))}
-        </ul>
+        <>
+          <div className="sticky top-[var(--header-h)] z-10 -mx-4 mt-4 border-b border-line bg-bg/95 px-4 pt-2 pb-3 backdrop-blur sm:mx-0 sm:px-0">
+            <label className="flex min-h-11 items-center gap-2 rounded-control border border-line px-3 focus-within:border-ink">
+              <span className="sr-only">Find a project</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Find a project, e.g. sound, theatre, El Niño"
+                className="min-w-0 flex-1 bg-transparent text-[16px] outline-none"
+              />
+            </label>
+            <ul
+              aria-label="Filter by cluster"
+              className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap"
+            >
+              {c.clusters
+                .filter((k) => counts.get(k.id))
+                .map((k) => {
+                  const on = chosen.has(k.id);
+                  return (
+                    <li key={k.id} className="flex-none">
+                      <button
+                        type="button"
+                        aria-pressed={on}
+                        title={k.official}
+                        onClick={() => toggle(k.id)}
+                        style={on ? { background: k.color, color: inkOn(k.color) } : undefined}
+                        className={`flex min-h-10 items-center gap-1.5 rounded-control border px-2.5 text-[14px] font-semibold whitespace-nowrap transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.96] ${
+                          on ? "border-fixed-ink" : "border-line text-ink hover:border-ink"
+                        }`}
+                      >
+                        <ClusterIcon id={k.id} className={`size-6 ${on ? "ring-1 ring-current" : ""}`} />
+                        {k.name}
+                        <span className={on ? "opacity-75" : "text-muted"}>{counts.get(k.id)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+            <p className="mt-1.5 flex items-center gap-3 text-[13px] text-muted" aria-live="polite">
+              <span>
+                {shown.length} of {c.projects.length} projects
+              </span>
+              {filtering && (
+                <button
+                  type="button"
+                  className="min-h-8 underline underline-offset-2"
+                  onClick={() => {
+                    setChosen(new Set());
+                    setQuery("");
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </p>
+          </div>
+
+          {shown.length === 0 ? (
+            <p className="mt-8 text-muted">No project matches that yet. Try another word, or clear the filters.</p>
+          ) : (
+            <ul className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4" data-testid="project-grid">
+              {shown.map(({ project: p, home }, i) => (
+                <ProjectTile
+                  key={p.id}
+                  project={p}
+                  home={home}
+                  index={i}
+                  chosen={chosen}
+                  open={open === p.id}
+                  onToggle={() => setOpen((o) => (o === p.id ? null : p.id))}
+                  status={s.picks.includes(p.id) ? "In your plan" : undefined}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
+    </div>
+  );
+}
+
+/**
+ * The seven strands, each with every project in it by name, so a visitor can plan a journey strand by
+ * strand. A project in several strands is listed under each.
+ */
+function ClusterStrands({ picks }: { picks: string[] }) {
+  const c = useCatalog();
+  return (
+    <div className="mt-5 grid gap-3 md:grid-cols-2" data-testid="cluster-strands">
+      {c.clusters.map((k) => {
+        const projects = c.projects.filter((p) => p.clusters.includes(k.id));
+        if (!projects.length) return null;
+        return (
+          <section key={k.id} aria-labelledby={`strand-${k.id}`} className="rounded-card border border-line p-4">
+            <div className="flex items-start gap-3">
+              <ClusterIcon id={k.id} className="size-9" />
+              <div className="min-w-0 flex-1">
+                <h2 id={`strand-${k.id}`} className="font-condensed text-[22px] leading-tight font-semibold uppercase">
+                  {k.name}
+                </h2>
+                <p className="mt-0.5 text-[14px] leading-snug text-muted">
+                  {k.blurb} {projects.length} projects.
+                </p>
+              </div>
+            </div>
+            <ol className="mt-3 grid gap-1">
+              {projects.map((p) => (
+                <li key={p.id}>
+                  <Link
+                    href={`/projects/${p.n}`}
+                    className="flex min-h-9 items-baseline gap-2 text-[15px] leading-snug text-ink no-underline hover:underline"
+                  >
+                    <span className="w-6 flex-none text-right font-display text-[15px] text-muted">{p.n}</span>
+                    <span className="min-w-0 flex-1">{p.title}</span>
+                    {picks.includes(p.id) && (
+                      <span className="flex-none text-[12px] font-semibold text-muted">In your plan</span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })}
     </div>
   );
 }
