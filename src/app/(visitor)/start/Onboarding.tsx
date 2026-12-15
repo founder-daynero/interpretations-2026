@@ -98,13 +98,15 @@ export function Onboarding() {
    * it is: set by a gate's QR code, or unset so the map asks "Where are you?" in one tap instead of
    * quietly starting the route from a gate the visitor may not have used.
    */
-  const go = async (p: Preferences, first?: string) => {
+  const go = async (p: Preferences, first?: string, stops?: number) => {
     setBusy(true);
     await buildJourney(p, {
-      count: CURATED_FLOW
-        ? // As many stops as fit: each is a visit plus a short walk, so 30 min is two and 120 is seven.
-          Math.max(2, Math.round(minutes / (c.settings.visitMinutes + 2)))
-        : 5,
+      count: stops
+        ? stops
+        : CURATED_FLOW
+          ? // As many stops as fit: each is a visit plus a short walk, so 30 min is two and 120 is seven.
+            Math.max(2, Math.round(minutes / (c.settings.visitMinutes + 2)))
+          : 5,
       first,
     });
     // The curated test flow opens on My plan, which says the stops were picked for you and leads to the map.
@@ -114,6 +116,11 @@ export function Onboarding() {
     }
     router.push(first ? `/map?to=${first}` : "/map");
   };
+
+  // Interlude has three classes, so there is nothing to choose between: its visitors skip the
+  // journey screen and get a route through all of them.
+  const routeAll = s.exhibition === "interlude";
+  const toInterests = () => (routeAll ? void go({}, undefined, c.projects.length) : setStep("interests"));
 
   if ((step !== "welcome" && step !== "who") || busy)
     return (
@@ -133,7 +140,7 @@ export function Onboarding() {
             onBack={back}
             onChoose={(on) => {
               visitorStore.set((st) => ({ ...st, badges: on }));
-              setStep("interests");
+              toInterests();
             }}
           />
         ) : step === "child" ? (
@@ -338,7 +345,8 @@ export function Onboarding() {
                   onClick={() => {
                     setPersona(g.persona);
                     // Learners first see what the digital scrapbook is, and choose whether to collect.
-                    setStep(g.id === "learner" ? "scrapbook" : "interests");
+                    if (g.id === "learner") setStep("scrapbook");
+                    else toInterests();
                   }}
                 >
                   {g.label}

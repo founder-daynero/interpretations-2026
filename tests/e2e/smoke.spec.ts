@@ -346,3 +346,28 @@ test("the welcome asks which of the three exhibitions, then Guest or Learner", a
   await page.getByRole("dialog", { name: "Welcome" }).getByRole("button", { name: "Back" }).click();
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
 });
+
+test("Interlude visitors see only Interlude's projects", async ({ page }) => {
+  await page.goto("/start");
+  await page
+    .getByRole("group", { name: "I’m here for" })
+    .getByRole("button", { name: /^Interlude/ })
+    .click();
+  await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
+  await page.goto("/projects");
+  const grid = page.getByTestId("project-grid");
+  await expect(grid.getByRole("listitem")).toHaveCount(3);
+  await expect(grid).toContainText("Psychological Liminality");
+  await expect(grid).not.toContainText("Miniverse");
+});
+
+test("Interlude guests skip the journey screen and get a route through all three", async ({ page }) => {
+  await page.goto("/start");
+  await page
+    .getByRole("group", { name: "I’m here for" })
+    .getByRole("button", { name: /^Interlude/ })
+    .click();
+  await page.getByRole("group", { name: "I’m visiting as a" }).getByRole("button", { name: "Guest" }).click();
+  await expect(page.getByText(/Choose your/)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/(map)?$/);
+});

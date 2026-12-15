@@ -8,6 +8,7 @@
  *   the offline fallback used by previews and tests.
  */
 import { BRIEFS } from "./briefs.ts";
+import { INTERLUDE } from "./interlude.ts";
 import type { Building, CampusEvent, Catalog, Cluster, ClusterId, Gate, MediaZone, Project, Settings } from "./types";
 import { clusterColour } from "../theme.ts";
 
@@ -456,7 +457,18 @@ export const PROJECTS: Project[] = (() => {
       brief: BRIEFS[n] ?? null,
     };
   });
-})();
+})().concat(
+  // Interlude's classes: no rooms allocated yet, so visitors see the building only.
+  INTERLUDE.map((p) => ({
+    ...p,
+    id: `p${p.n}`,
+    room: "",
+    floor: 0,
+    roomConfirmed: false,
+    stepFree: true,
+    exhibition: "interlude" as const,
+  })),
+);
 
 const buildingOf = (n: number) => PROJECTS[n - 1].buildingId;
 
