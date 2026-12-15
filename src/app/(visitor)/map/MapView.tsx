@@ -48,9 +48,8 @@ export function MapView() {
 function MapInner() {
   const c = useCatalog();
   const s = useVisitor();
-  // The visitor's exhibition: its buildings get a soft halo in the show's colour.
+  // The visitor's exhibition: their route line is drawn in the show's colour.
   const show = s.exhibition ? EXHIBITION_BY_ID.get(s.exhibition) : undefined;
-  const strand = useMemo(() => (show ? { buildings: show.buildings, color: show.bg } : undefined), [show]);
   const router = useRouter();
   const params = useSearchParams();
   const { plan, from } = usePlan();
@@ -306,9 +305,11 @@ function MapInner() {
         : [],
     [directions, showSteps, stepsOpen, stepIndex, c],
   );
-  // Each leg takes the colour of the cluster it walks you to, the same colour as that stop's pin and tile.
-  const stopColours = stops.map((st) => st.color);
-  const guideColour = (guide && stops.find((st) => st.kind === "project" && st.id === guide.id)?.color) ?? BRAND.yellow;
+  // With a show picked, the whole route is drawn in that show's colour (Interlude purple, Interim
+  // pink). Without one, each leg takes the colour of the cluster it walks you to, like its pin.
+  const stopColours = stops.map((st) => show?.bg ?? st.color);
+  const guideColour =
+    show?.bg ?? (guide && stops.find((st) => st.kind === "project" && st.id === guide.id)?.color) ?? BRAND.yellow;
   const shownColours = directions ? [guideColour, ...(guidingNext ? stopColours.slice(1) : stopColours)] : stopColours;
 
   return (
@@ -336,7 +337,6 @@ function MapInner() {
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
               paused={!!street}
               activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
-              strand={strand}
             />
           </div>
         ) : mode === "loading" ? (

@@ -85,6 +85,8 @@ export function usePlan(): { plan: Plan; now: number; live: boolean; from: Here 
  * page of the welcome, or for anyone who taps a mascot anyway. Everyone else gets the plain guide.
  */
 export function badgesOn(s: VisitorState): boolean {
+  // The scrapbook is Interim's: Interlude and Intersections visitors never collect badges.
+  if (s.exhibition && s.exhibition !== "interim") return false;
   if (s.badges !== null) return s.badges;
   return (s.persona !== null && PERSONAS[s.persona]?.group === "learner") || s.collected.length > 0;
 }

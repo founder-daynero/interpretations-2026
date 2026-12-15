@@ -61,6 +61,8 @@ export function Onboarding() {
   const step: Step =
     asked === "swipe" || asked === "pace" ? "interests" : STEPS.includes(asked as Step) ? (asked as Step) : "welcome";
   const setStep = (next: Step) => router.push(next === "welcome" ? "/start" : `/start?step=${next}`, { scroll: false });
+  // The digital scrapbook (badges) is an Interim thing: Interlude and Intersections learners skip it.
+  const hasScrapbook = !s.exhibition || s.exhibition === "interim";
   // The step before this one, for when the browser won't go back (see backOr).
   const before: Record<Step, string> = {
     welcome: "/start",
@@ -68,7 +70,7 @@ export function Onboarding() {
     scrapbook: "/start?step=who",
     child: "/start?step=who",
     interests:
-      s.persona === "srishti-student"
+      s.persona === "srishti-student" && hasScrapbook
         ? "/start?step=scrapbook"
         : s.persona === "srishti-parent"
           ? "/start?step=child"
@@ -344,8 +346,9 @@ export function Onboarding() {
                   className={`${onBlueBtn} min-h-14 border-yellow bg-yellow whitespace-nowrap text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]`}
                   onClick={() => {
                     setPersona(g.persona);
-                    // Learners first see what the digital scrapbook is, and choose whether to collect.
-                    if (g.id === "learner") setStep("scrapbook");
+                    // Interim learners first see what the digital scrapbook is, and choose whether to
+                    // collect. The other shows have no scrapbook (see badgesOn).
+                    if (g.id === "learner" && hasScrapbook) setStep("scrapbook");
                     else toInterests();
                   }}
                 >
