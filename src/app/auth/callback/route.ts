@@ -1,11 +1,13 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_NEXT_COOKIE } from "@/lib/env";
+import { publicOrigin } from "@/lib/origin";
 import { supabaseServer } from "@/lib/supabase/server";
 
 /** Return point for Google sign-in, magic links and email-change confirmations. */
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const origin = publicOrigin(request.headers) ?? request.nextUrl.origin;
   // A link that lost its ?next= (sent to the Site URL instead) falls back to where sign-in started.
   const nextParam = searchParams.get("next") ?? request.cookies.get(AUTH_NEXT_COOKIE)?.value ?? "/account";
   const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/account";

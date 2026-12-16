@@ -5,6 +5,7 @@ import { Flash, Section } from "@/components/admin/bits";
 import { requireAdmin } from "@/lib/admin/auth";
 import { getCatalog } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/env";
+import { publicOrigin } from "@/lib/origin";
 import { mascotSrc } from "@/lib/mascot";
 import { supabaseServer } from "@/lib/supabase/server";
 import { addTag, rotateTag, setTagActive } from "../../actions";
@@ -57,7 +58,8 @@ export default async function TagsAdmin({ searchParams }: PageProps<"/admin/tags
   await requireAdmin();
   const c = await getCatalog();
   const h = await headers();
-  const site = SITE_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  // The address staff are on (the live domain) wins, so printed codes never point at an old host.
+  const site = publicOrigin(h) ?? SITE_URL;
   const db = await supabaseServer();
   const tags: TagRow[] = db
     ? (((await db.from("badge_tags").select("id, project_n, token, label, active").order("project_n"))
