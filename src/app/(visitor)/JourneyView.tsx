@@ -595,7 +595,7 @@ function NextCard({
             className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-control border-2 border-fixed-ink bg-[#e52e82] px-3 text-[16px] font-bold text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]"
             onClick={() => {
               setHere(buildingId);
-              // Students collecting badges get a reminder to find this class's mascot tag.
+              // Visitors collecting badges get a reminder to find this class's mascot tag.
               if (badges && !s.collected.includes(project.id)) onRemind(project.id);
             }}
           >

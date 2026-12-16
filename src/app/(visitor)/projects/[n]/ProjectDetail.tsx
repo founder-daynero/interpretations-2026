@@ -29,7 +29,7 @@ export function ProjectDetail({ id }: { id: string }) {
           {p.n}
         </span>
         <span className="text-sm font-semibold text-muted">Project {p.n}</span>
-        {/* Students collecting for the scrapbook see the mascot to look for at the back of the room. */}
+        {/* Visitors collecting for the scrapbook see the mascot to look for at the back of the room. */}
         {badges && (
           <span className="ml-auto flex items-center gap-2 text-sm text-muted" data-testid="project-mascot">
             {got ? "In your scrapbook" : "Find this mascot"}

@@ -72,11 +72,31 @@ test("saying you're at a stop reminds a student to collect its badge, with a sca
   await expect(page.getByRole("button", { name: "Scan a badge QR code" })).toBeVisible();
 });
 
-test("guests without badges get no reminder and no scanner", async ({ page }) => {
+test("guests collect badges too: the reminder, the scanner and the Scrapbook tab", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Skip, just show me the map" }).click();
   await page.getByRole("link", { name: "My plan", exact: true }).click();
-  await page.getByTestId("next-stop").getByRole("button", { name: "I'm at this stop" }).click();
+  await expect(
+    page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Scrapbook" }),
+  ).toBeVisible();
+  const card = page.getByTestId("next-stop");
+  await card.getByRole("button", { name: /I'm at this stop|Collect the badge/ }).click();
+  await expect(page.getByTestId("badge-reminder")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("journey-here").getByRole("button", { name: "Scan badge" })).toBeVisible();
+});
+
+test("Interlude visitors have no badges to collect", async ({ page }) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: /^Interlude/ }).click();
+  await page.getByRole("button", { name: "Guest", exact: true }).click();
+  await page.getByRole("button", { name: "Skip, no email needed" }).click();
+  await expect(page).toHaveURL(/\/map/);
+  await page.getByRole("link", { name: "My plan", exact: true }).click();
+  await page
+    .getByTestId("next-stop")
+    .getByRole("button", { name: /I'm at this stop/ })
+    .click();
   await expect(page.getByTestId("badge-reminder")).toHaveCount(0);
   await expect(page.getByTestId("qr-scan-button")).toHaveCount(0);
 });

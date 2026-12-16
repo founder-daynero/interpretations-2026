@@ -9,7 +9,6 @@ import type { CampusEvent, Preferences } from "@/lib/domain/types";
 import { useCatalog, type ClientCatalog } from "./catalog-context";
 import { eventStartMinutes, eventsOnDay, planDay, useShowClock } from "./clock";
 import { visitorStore, type VisitorState } from "./state";
-import { PERSONAS } from "./personas";
 import { track } from "@/lib/analytics";
 import { fetchExposure, logGateScan, saveJourney, setAttendance } from "./sync";
 
@@ -90,14 +89,15 @@ export function usePlan(): { plan: Plan; now: number; live: boolean; from: Here 
 }
 
 /**
- * The digital scrapbook (mascot badges) is for students: on when a student says yes on the scrapbook
- * page of the welcome, or for anyone who taps a mascot anyway. Everyone else gets the plain guide.
+ * The digital scrapbook (mascot badges) is on for every Interim visitor, guests and students alike:
+ * the "Collect the badge" button, the reminder, the QR scanner and the Scrapbook tab. A student who
+ * says "No thanks" on the scrapbook page of the welcome keeps the plain guide. Interlude and
+ * Intersections have no mascot tags, so their visitors never collect badges.
  */
 export function badgesOn(s: VisitorState): boolean {
-  // The scrapbook is Interim's: Interlude and Intersections visitors never collect badges.
   if (s.exhibition && s.exhibition !== "interim") return false;
   if (s.badges !== null) return s.badges;
-  return (s.persona !== null && PERSONAS[s.persona]?.group === "learner") || s.collected.length > 0;
+  return true;
 }
 export function useBadgesOn(): boolean {
   return badgesOn(useVisitor());
