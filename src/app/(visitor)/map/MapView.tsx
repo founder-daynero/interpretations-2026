@@ -628,7 +628,8 @@ function MapInner() {
                 I&apos;m in this building
               </Button>
             )}
-            {plans.length > 0 && planFloor !== undefined && (
+            {/* The plan sits in the 2D view only; in 3D it would cover the campus. */}
+            {mode === "2d" && plans.length > 0 && planFloor !== undefined && (
               <div className="mt-3">
                 <p className="text-sm font-semibold">Floor plan</p>
                 <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Floor plan">

@@ -94,14 +94,21 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
 });
 
-test("a building's card shows its floor plan with the projects on it", async ({ page }) => {
+test("in 2D, a building's card shows its floor plan with the projects on it", async ({ page }) => {
   await page.goto("/map");
   await settled(page);
   await expect(async () => {
     await page.getByTestId("find-box").fill("RAQS");
     await page.getByRole("option", { name: "RAQS", exact: true }).click();
-    await expect(page.getByTestId("floor-plan")).toBeVisible({ timeout: 1000 });
+    await expect(page.getByRole("button", { name: "I'm in this building" })).toBeVisible({ timeout: 1000 });
   }).toPass();
+  // The 3D campus keeps the card short; the plan waits for the 2D view.
+  const views = page.getByRole("group", { name: "Map view" });
+  if (await views.isVisible()) {
+    await expect(page.getByTestId("floor-plan")).toBeHidden();
+    await views.getByRole("button", { name: "2D", exact: true }).click();
+  }
+  await expect(page.getByTestId("floor-plan")).toBeVisible();
   await page.getByRole("button", { name: "Floor 4 plan" }).click();
   const plan = page.getByTestId("floor-plan");
   await expect(plan).toHaveAttribute("aria-label", /Imagining Rituals/);
