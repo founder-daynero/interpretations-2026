@@ -6,6 +6,7 @@
  * Distances are converted with `metresPerUnit` so a single real measurement fixes every time.
  */
 import { currentPin, type Building, type Catalog, type Gate, type Point, type Project, type Settings } from "./types";
+import { PLAN_SPOTS } from "./spots";
 
 export interface Placed extends Point {
   buildingId: string | null;
@@ -38,15 +39,32 @@ export function door(b: Building): Point {
   return { x: b.x + best.n.x * best.half, z: b.z + best.n.z * best.half };
 }
 
+/** Keep a point inside a building's outline, a margin in from its walls. */
+function inside(b: Building, q: Point, margin = 1): Point {
+  const { ux, uz } = axes(b);
+  const dx = q.x - b.x;
+  const dz = q.z - b.z;
+  const clamp = (v: number, half: number) => Math.max(-half + margin, Math.min(half - margin, v));
+  const lx = clamp(dx * ux.x + dz * ux.z, b.w / 2);
+  const lz = clamp(dx * uz.x + dz * uz.z, b.d / 2);
+  return { x: b.x + ux.x * lx + uz.x * lz, z: b.z + ux.z * lx + uz.z * lz };
+}
+
 /**
  * Position of a project inside its building: its pinned door when a team has pinned it in street
- * view, otherwise laid out on a grid with the building's other projects so map pins don't overlap.
+ * view, then its spot from the organisers' floor plans, otherwise laid out on a grid with the
+ * building's other projects so map pins don't overlap.
  */
 export function projectPosition(p: Project, catalog: Pick<Catalog, "projects" | "buildings">): Placed {
   const pin = currentPin(p);
   if (pin) return { x: pin.x, z: pin.z, buildingId: p.buildingId, floor: p.floor };
   const b = catalog.buildings.find((x) => x.id === p.buildingId);
   if (!b) return { x: 0, z: 0, buildingId: null, floor: p.floor };
+  const spot = !p.exhibition || p.exhibition === "interim" ? PLAN_SPOTS[p.n] : undefined;
+  if (spot && spot.building === p.buildingId && spot.floor === p.floor) {
+    const q = inside(b, spot);
+    return { x: q.x, z: q.z, buildingId: b.id, floor: p.floor };
+  }
   const same = catalog.projects.filter((q) => q.buildingId === p.buildingId).sort((a, c) => a.n - c.n);
   const i = Math.max(
     0,
@@ -112,6 +130,16 @@ export function floorFromRoom(room: string): number | null {
  */
 export function roomPhrase(room: string): string {
   return /^\d{3}\b/.test(room) ? `room ${room}` : room.charAt(0).toLowerCase() + room.slice(1);
+}
+
+/**
+ * The room as a short label for a card: "Room 402" for a numbered room, otherwise the spot up to its
+ * first comma ("Terrace", "Courtyard", "Wall outside the clay studio").
+ */
+export function roomLabel(room: string): string {
+  const m = /^(\d{3})\b/.exec(room.trim());
+  if (m) return `Room ${m[1]}`;
+  return room.split(",")[0].trim();
 }
 
 export function floorName(floor: number): string {
