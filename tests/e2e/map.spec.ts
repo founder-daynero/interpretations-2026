@@ -105,7 +105,7 @@ test("the 2D map opens each block into its rooms on the floor you pick", async (
   // RAQS and RAS have sheets for the 4th floor, the rest don't.
   const raqs = page.getByTestId("rooms-RAQS");
   await expect(raqs).toHaveAttribute("aria-label", /403 Faculty room/);
-  await expect(raqs.locator("[data-lit]")).toHaveCount(2);
+  await expect(raqs.locator("[data-lit]")).toHaveCount(1);
   await expect(page.getByTestId("rooms-RTA")).toHaveCount(0);
   // Every block has its ground floor.
   await floors.getByRole("button", { name: "Ground floor" }).click();

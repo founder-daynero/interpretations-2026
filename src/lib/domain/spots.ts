@@ -25,26 +25,26 @@ export const PLAN_SPOTS: Record<number, PlanSpot> = {
   31: { building: "RAQS", floor: 0, x: -0.3, z: -11.2 },
   35: { building: "RAQS", floor: 0, x: 1.6, z: -16.9 },
   // RAQS, upper floors
-  10: { building: "RAQS", floor: 1, x: -2.7, z: -12.6 },
+  10: { building: "RAQS", floor: 1, x: -3.5, z: -16.2 },
   30: { building: "RAQS", floor: 1, x: 0.7, z: -16.1 },
-  5: { building: "RAQS", floor: 4, x: -12.7, z: -12.9 },
+  5: { building: "RAS", floor: 5, x: 8.3, z: -11.9 },
   9: { building: "RAQS", floor: 4, x: -3.5, z: -10.6 },
   32: { building: "RAQS", floor: 5, x: -9.6, z: -19.1 },
   // RAS, ground floor
-  6: { building: "RAS", floor: 0, x: 19.3, z: -7.7 },
+  6: { building: "RAS", floor: 0, x: 7.9, z: -14.6 },
   15: { building: "RAS", floor: 0, x: 13.7, z: -1.8 },
   26: { building: "RAS", floor: 0, x: 17.4, z: -1.2 },
   29: { building: "RAS", floor: 0, x: 5.7, z: -9.2 },
   // RAS, upper floors
   27: { building: "RAS", floor: 1, x: 6.8, z: -7.8 },
   7: { building: "RAS", floor: 4, x: 17.4, z: -10.9 },
-  17: { building: "RAS", floor: 4, x: 6.3, z: -9.0 },
+  17: { building: "RAQS", floor: 4, x: -6.5, z: -17.6 },
   22: { building: "RAS", floor: 4, x: 13.7, z: -5.4 },
-  13: { building: "RAS", floor: 5, x: 8.3, z: -11.9 },
+  13: { building: "RAQS", floor: 5, x: -2.3, z: -15.6 },
   18: { building: "RAS", floor: 5, x: 16.8, z: -7.5 },
   // RTA
-  16: { building: "RTA", floor: 0, x: -23.5, z: -17.8 },
-  21: { building: "RTA", floor: 0, x: -31.2, z: -24.0 },
+  16: { building: "RTA", floor: 0, x: -31.2, z: -24.0 },
+  21: { building: "RTA", floor: 0, x: -23.5, z: -17.8 },
   // ROOH
   4: { building: "ROOH", floor: 0, x: -10.9, z: 7.9 },
   8: { building: "ROOH", floor: 0, x: -18.3, z: 13.5 },

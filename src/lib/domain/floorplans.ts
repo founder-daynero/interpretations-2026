@@ -39,7 +39,7 @@ export const FLOOR_PLANS: Record<string, FloorPlanData> = {
       { kind: "r", box: [445, 425, 610, 550], label: "", number: "101" },
     ],
     pins: [
-      [10, 340, 400],
+      [10, 462, 385],
       [30, 528, 488],
     ],
   },
@@ -73,8 +73,8 @@ export const FLOOR_PLANS: Record<string, FloorPlanData> = {
       { kind: "r", box: [515, 425, 645, 555], label: "", number: "" },
     ],
     pins: [
-      [5, 362, 150],
       [9, 362, 470],
+      [17, 492, 300],
     ],
   },
   "RAS-4": {
@@ -92,7 +92,6 @@ export const FLOOR_PLANS: Record<string, FloorPlanData> = {
       { kind: "r", box: [515, 955, 655, 1085], label: "Learning space", number: "401" },
     ],
     pins: [
-      [17, 385, 690],
       [22, 342, 905],
       [7, 585, 1010],
     ],
@@ -114,6 +113,7 @@ export const FLOOR_PLANS: Record<string, FloorPlanData> = {
     pins: [
       [33, 310, 300],
       [32, 500, 170],
+      [13, 442, 400],
     ],
   },
   "RAS-5": {
@@ -130,7 +130,7 @@ export const FLOOR_PLANS: Record<string, FloorPlanData> = {
       { kind: "r", box: [460, 880, 585, 995], label: "", number: "501" },
     ],
     pins: [
-      [13, 462, 640],
+      [5, 462, 640],
       [18, 470, 940],
     ],
     alsoInUse: [6, 7],

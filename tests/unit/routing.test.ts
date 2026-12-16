@@ -13,7 +13,7 @@ const start = (e: CampusEvent) => parseHHMM(e.startsAt.slice(11, 16));
 describe("campus", () => {
   it("scales walking time with metresPerUnit", () => {
     const a = projectPosition(cat.projects[0], cat);
-    const b = projectPosition(cat.projects[20], cat);
+    const b = projectPosition(cat.projects[15], cat); // RTA 002, across the courtyard from RAQS 003
     const t1 = walkMinutes(a, b, cat.buildings, cat.settings);
     const t2 = walkMinutes(a, b, cat.buildings, { ...cat.settings, metresPerUnit: 3 });
     expect(t2).toBeGreaterThan(t1);
