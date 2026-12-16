@@ -512,7 +512,10 @@ test("a visitor can mark a stop as done without a badge, and undo it", async ({ 
   const first = await card.locator("h3").innerText();
   // Where it is, in plain sight on the card.
   await expect(card.getByTestId("stop-location")).toContainText(/RAS|RAQS|RANG|RIZQ|ROOH|RAAH|RTA/);
+  await expect(card.getByTestId("mark-done")).toHaveText("Mark as done");
   await card.getByTestId("mark-done").click();
+  // The button confirms the tap before the next stop slides in.
+  await expect(card.getByTestId("mark-done")).toHaveText("✓Done, I’ve seen it");
   await expect(page.getByText("1 of 7 seen")).toBeVisible();
   await expect(page.getByTestId("next-stop").locator("h3")).not.toHaveText(first);
   // The next stop is in the building they just left.
