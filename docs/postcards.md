@@ -3,44 +3,32 @@
 ## The visitor flow
 
 1. **Welcome**: pick the gate, then "Pick your interests".
-2. **Sign in**: Google (and Apple, when set up), email, or "Continue as a guest". A note hints that
-   signing in brings a surprise after the show. The wording lives in `src/lib/copy.ts`.
-   - **Email** only saves where the postcard goes. There is no inbox step, so nobody gets stuck at the
-     gate. Badges stay on the phone, as for guests. The Account page can still send a sign-in link to
-     move badges to another phone.
-   - **Google or Apple** links the account to the visitor's session (badges carry over) and uses the
-     account's email for the postcard.
+2. **Sign in** (optional): Google (and Apple, when set up), an email link, or "Skip, no email needed".
+   Signing in only keeps the plan (and the scrapbook) on any phone. The wording lives in `src/lib/copy.ts`.
 3. **Pick interests** on one page, then the journey.
-
-Visitors can change or cancel the postcard address on the Account page.
 
 ## The postcard
 
-An image with the journey's stops and a sash of every badge collected, plus the same journey as text.
-It is also online at `/postcard/<token>` with a download button. To preview the design without a
-database, run the app without Supabase keys and open `/postcard/000000000000000000000000`.
+Every visitor has a postcard of their journey on the site: the stops, and a sash of every mascot badge
+they collected. It opens from an envelope, flips over, its mascots say hi, and it shares as a picture
+on WhatsApp or as a story-sized image. Nothing is emailed; visitors share it themselves.
 
-Postcards go out automatically at **8 PM IST on 18, 19 and 20 December** (the cron in `vercel.json`),
-and organisers can send queued ones at any time from **Admin → Reports → Journey postcards**.
+Where visitors find it:
 
-Safeguards:
+- **My plan**: "See my postcard" at the end of the journey, and "Open my postcard" on the "You saw every
+  stop" card.
+- **Scrapbook**: "See my postcard" once they have a badge.
+- **Account page**: "Your postcard".
 
-- Only visitors who collected at least one badge get a postcard. That needs a tap on a tag at the show, so the form
-  can't be used to send mail to random addresses.
-- Each address gets one postcard.
-- The address is only used for the postcard. The consent line says so.
+The button asks the database for the visitor's postcard token (`my_postcard()`, made on first use) and
+opens `/postcard/<token>`. The page and its image (`/postcard/<token>/card`) are built on the server, so
+the host needs `SUPABASE_SERVICE_ROLE_KEY`. To preview the design without a database, run the app without
+Supabase keys and open `/postcard/000000000000000000000000`.
 
-## Setup
+**Admin → Reports → Journey postcards** shows how many visitors have opened theirs.
 
-1. **Email service: Resend.** Sign up at resend.com, then go to Domains → Add domain and add the DNS records it
-   shows at your domain registrar. Create an API key under API Keys. The free plan sends 100 emails a day,
-   and Pro ($20 a month) sends 50,000 a month.
-2. **Vercel → Settings → Environment Variables** (Production), then redeploy:
-   - `RESEND_API_KEY`: the key from step 1
-   - `POSTCARD_FROM`: e.g. `Interpretations 2026 <postcards@yourdomain>` (on the verified domain)
-   - `SUPABASE_SERVICE_ROLE_KEY`: Supabase → Project Settings → API Keys → `service_role` (secret)
-   - `CRON_SECRET`: any long random string
-3. **Database**: migration `20261128000004_postcards.sql` adds the `postcards` table. It applies on
-   merge if the Supabase GitHub integration deploys migrations; otherwise run it in the SQL editor.
+## Database
 
-The admin Reports page shows what is still missing.
+`20261128000004_postcards.sql` made the `postcards` table. `20261216000002_postcards_on_site.sql` drops the
+email address and send status from it, removes `set_postcard()` and adds `my_postcard()`. Run it in the
+Supabase SQL editor if migrations aren't applied automatically.

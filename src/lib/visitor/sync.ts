@@ -89,8 +89,5 @@ export async function recordShare(projectN: number, channel: string): Promise<vo
   await db.from("visitors").update({ shared: true }).eq("id", uid);
 }
 
-/**
- * Saves where the journey postcard goes. With no email, uses the signed-in account's email (Google);
- * with "" removes it. Resolves to the saved address, or null (also in demo mode or offline).
- */
-export const setPostcard = (email?: string) => rpc<string | null>("set_postcard", { p_email: email ?? null });
+/** The secret token of this visitor's journey postcard page, made on first use. Null in demo mode or offline. */
+export const myPostcard = () => rpc<string>("my_postcard", {});

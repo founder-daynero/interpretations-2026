@@ -19,13 +19,13 @@ export const showDate = (iso: string) =>
 /** Loads a postcard by its secret token. Null if the token is unknown or the server key isn't set. */
 export async function loadPostcard(token: string): Promise<PostcardData | null> {
   if (!TOKEN.test(token)) return null;
-  // The sample postcard (made-up journey) is served live too, so organisers can preview and test-send it.
+  // The sample postcard (made-up journey) is served live too, so organisers can preview it.
   if (token === DEMO_TOKEN) return demoPostcard();
   const db = supabaseAdmin();
   if (!db) return null;
   const { data: card } = await db
     .from("postcards")
-    .select("visitor_id, email, token, consented_at")
+    .select("visitor_id, token, created_at")
     .eq("token", token)
     .maybeSingle();
   if (!card) return null;
@@ -34,9 +34,8 @@ export async function loadPostcard(token: string): Promise<PostcardData | null> 
 
 export async function buildPostcard(card: {
   visitor_id: string;
-  email: string;
   token: string;
-  consented_at: string;
+  created_at: string;
 }): Promise<PostcardData | null> {
   const db = supabaseAdmin();
   if (!db) return null;
@@ -69,12 +68,12 @@ export async function buildPostcard(card: {
     return [{ n, title: p.title, image }];
   });
   const firstScan = (scans.data ?? [])[0] as { scanned_at: string } | undefined;
-  const when = firstScan?.scanned_at ?? journey.data?.created_at ?? visitor.data?.created_at ?? card.consented_at;
+  const when = firstScan?.scanned_at ?? journey.data?.created_at ?? visitor.data?.created_at ?? card.created_at;
   const gate = c.gates.find((g) => g.id === visitor.data?.entry_gate)?.name ?? null;
-  return { token: card.token, email: card.email, date: showDate(when), gate, stops, badges };
+  return { token: card.token, date: showDate(when), gate, stops, badges };
 }
 
-/** /postcard/000000000000000000000000 shows a sample postcard with a made-up journey, for previews and test sends. */
+/** /postcard/000000000000000000000000 shows a sample postcard with a made-up journey, for previews. */
 export const DEMO_TOKEN = "0".repeat(24);
 
 export async function demoPostcard(): Promise<PostcardData> {
@@ -83,7 +82,6 @@ export async function demoPostcard(): Promise<PostcardData> {
   const building = (id: string) => c.buildings.find((b) => b.id === id)?.name ?? "";
   return {
     token: DEMO_TOKEN,
-    email: "visitor@example.com",
     date: "18 December 2026",
     gate: c.gates[0]?.name ?? null,
     stops: picks.map((p, i) => ({ n: p.n, title: p.title, building: building(p.buildingId), collected: i < 5 })),

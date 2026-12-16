@@ -49,7 +49,7 @@ export function PostcardExperience({
     };
   }, [card, story]);
 
-  // A mascot in the email links here as #badge-<n>: open the envelope and say hi from that one.
+  // A link to #badge-<n> opens the envelope and says hi from that mascot.
   useEffect(() => {
     const n = Number(/^#badge-(\d+)$/.exec(location.hash)?.[1]);
     if (!n || !badges.some((b) => b.n === n)) return;

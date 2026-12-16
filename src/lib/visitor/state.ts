@@ -27,10 +27,6 @@ export interface VisitorState {
   notes: string[];
   shared: boolean;
   onboarded: boolean;
-  /** Where the journey postcard goes after the show, or null for guests. */
-  postcardEmail: string | null;
-  /** True once the visitor said not to send the postcard, so signing in later doesn't queue it again. */
-  postcardDeclined: boolean;
   /** True once the visitor chose email, Google or guest on the welcome screen. */
   signinDone: boolean;
   /**
@@ -62,8 +58,6 @@ export const EMPTY_STATE: VisitorState = {
   notes: [],
   shared: false,
   onboarded: false,
-  postcardEmail: null,
-  postcardDeclined: false,
   signinDone: false,
   here: null,
   persona: null,

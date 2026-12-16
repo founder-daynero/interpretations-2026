@@ -6,6 +6,7 @@ import { SpecialBadgeArt } from "@/components/SpecialBadgeArt";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useProgress, useVisitor } from "@/lib/visitor/hooks";
 import { SHEEN } from "@/lib/theme";
+import { PostcardButton } from "@/components/PostcardButton";
 import { useAccount } from "@/lib/visitor/account";
 
 export function ScrapbookView() {
@@ -25,6 +26,14 @@ export function ScrapbookView() {
           {signedIn ? "Saved to your account" : <Link href="/account">Sign in to keep them</Link>}
         </p>
       </div>
+      {collected > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-3" data-testid="scrapbook-postcard">
+          <PostcardButton>See my postcard</PostcardButton>
+          <span className="text-sm text-muted">
+            Your mascots on a postcard, to send to friends or put on your story.
+          </span>
+        </div>
+      )}
       <div className="mt-4 mb-7 grid gap-3.5 md:grid-cols-3">
         {SPECIAL_BADGES.map((b) => {
           const got = specials.includes(b.id);

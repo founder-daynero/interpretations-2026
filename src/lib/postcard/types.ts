@@ -13,7 +13,6 @@ export interface PostcardBadge {
 }
 export interface PostcardData {
   token: string;
-  email: string;
   /** Date of the visit, e.g. "18 December 2026". */
   date: string;
   gate: string | null;

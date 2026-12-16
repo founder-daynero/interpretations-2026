@@ -12,7 +12,7 @@ const W = 1200;
 const H = 1500;
 
 /**
- * The postcard as a PNG (used in the email and for saving or sharing): a header, the badge sash
+ * The postcard as a PNG (for saving or sharing, and as the link preview): a header, the badge sash
  * across the middle, and the journey's stops. Layout uses only what the image renderer supports
  * (flexbox, inline styles).
  */

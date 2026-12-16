@@ -1,6 +1,4 @@
 import { Field, Flash, Input, Save, Section } from "@/components/admin/bits";
-import { sendPostcardsNow, sendTestPostcard } from "@/app/admin/actions";
-import { senderMissing } from "@/lib/postcard/send";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin/auth";
 import { loadReports } from "@/lib/admin/reports";
@@ -16,8 +14,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
   const to = valid(sp.to, "2026-12-19");
   const r = await loadReports(from, to);
   const qs = `from=${from}&to=${to}`;
-  const cards = await postcardCounts();
-  const missing = senderMissing();
+  const cards = await postcardCount();
   return (
     <div>
       <Flash msg={sp.msg} />
@@ -87,29 +84,12 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
       </Section>
       <Section
         title="Journey postcards"
-        intro="Visitors who signed in with email or Google get a postcard of their journey and badges. They go out automatically at 8 PM on each show day and the evening after; visitors without a badge yet stay queued."
+        intro="Visitors open their postcard on the site at the end of their journey, or from the scrapbook, and share it themselves. Nothing is emailed."
       >
         <p className="text-sm">
-          {cards.queued} queued · {cards.sent} sent · {cards.failed} failed (retried on the next run)
-        </p>
-        {missing.length > 0 ? (
-          <p className="mt-2 text-sm text-danger">Not set up yet. Missing on Vercel: {missing.join(", ")}.</p>
-        ) : (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <form action={sendPostcardsNow}>
-              <input type="hidden" name="back" value={`/admin/reports?${qs}`} />
-              <Save>Send queued postcards now</Save>
-            </form>
-            <form action={sendTestPostcard}>
-              <input type="hidden" name="back" value={`/admin/reports?${qs}`} />
-              <Save>Email me a test postcard</Save>
-            </form>
-          </div>
-        )}
-        <p className="mt-2 text-sm">
-          The test postcard uses a made-up journey and goes only to your own address.{" "}
+          {cards} postcard{cards === 1 ? "" : "s"} opened so far.{" "}
           <a href="/postcard/000000000000000000000000" target="_blank" rel="noopener">
-            See the sample postcard page
+            See the sample postcard
           </a>
           .
         </p>
@@ -118,15 +98,10 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
   );
 }
 
-async function postcardCounts() {
+/** How many visitors have opened their postcard (each gets a row the first time). */
+async function postcardCount() {
   const db = await supabaseServer();
-  const count = async (q: (b: ReturnType<NonNullable<typeof db>["from"]>) => PromiseLike<{ count: number | null }>) =>
-    db ? ((await q(db.from("postcards"))).count ?? 0) : 0;
-  const head = { count: "exact", head: true } as const;
-  const [queued, sent, failed] = await Promise.all([
-    count((t) => t.select("*", head).is("sent_at", null)),
-    count((t) => t.select("*", head).not("sent_at", "is", null).is("send_error", null)),
-    count((t) => t.select("*", head).is("sent_at", null).not("send_error", "is", null)),
-  ]);
-  return { queued, sent, failed };
+  if (!db) return 0;
+  const { count } = await db.from("postcards").select("*", { count: "exact", head: true });
+  return count ?? 0;
 }

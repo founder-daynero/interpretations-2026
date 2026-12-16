@@ -7,9 +7,8 @@ import { OAuthButtons } from "@/components/OAuthButtons";
 import { rememberReturn } from "@/lib/env";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useBadgesOn, useVisitor } from "@/lib/visitor/hooks";
-import { ensureSession, setPostcard } from "@/lib/visitor/sync";
-import { visitorStore } from "@/lib/visitor/state";
-import { SIGNIN_COPY } from "@/lib/copy";
+import { ensureSession } from "@/lib/visitor/sync";
+import { PostcardButton } from "@/components/PostcardButton";
 
 /**
  * Optional sign-in. Every visitor already has an anonymous account; linking Google or Apple, or confirming an
@@ -20,7 +19,7 @@ export function AccountView() {
   const db = supabaseBrowser();
   const s = useVisitor();
   const badges = useBadgesOn();
-  // With badges off this page is only about keeping your plan and getting the postcard.
+  // With badges off this page is only about keeping your plan and opening the postcard.
   const heading = badges ? "Save your scrapbook" : "Sign in";
   const params = useSearchParams();
   const [user, setUser] = useState<User | null>(null);
@@ -75,7 +74,7 @@ export function AccountView() {
           <p className="mt-2">
             {badges
               ? `You have ${s.collected.length} badge${s.collected.length === 1 ? "" : "s"}, saved on this phone without an account. Sign in to keep them if you switch phones or clear your browser.`
-              : "Sign in with Google or an email link to keep your plan on any phone, and get a postcard of your journey after the show."}{" "}
+              : "Sign in with Google or an email link to keep your plan on any phone."}{" "}
             We only store your email or sign-in id, nothing else.
           </p>
           <Card className="mt-5 grid gap-4">
@@ -109,7 +108,7 @@ export function AccountView() {
           </Button>
         </Card>
       )}
-      <PostcardCard accountEmail={anonymous ? null : (user?.email ?? null)} />
+      <PostcardCard />
       {msg && (
         <p className="mt-3 text-sm" role="status">
           {msg}
@@ -119,58 +118,13 @@ export function AccountView() {
   );
 }
 
-/** Where the after-show postcard goes, with a way to change or cancel it. */
-function PostcardCard({ accountEmail }: { accountEmail: string | null }) {
-  const s = useVisitor();
-  const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
-  const save = async (value: string | undefined) => {
-    setBusy(true);
-    const saved = await setPostcard(value);
-    visitorStore.set((st) => ({
-      ...st,
-      postcardEmail: value === "" ? null : (saved ?? value ?? st.postcardEmail),
-      postcardDeclined: value === "",
-    }));
-    setBusy(false);
-  };
+/** The visitor's journey postcard, to open and share any time. Nothing is emailed. */
+function PostcardCard() {
   return (
     <Card className="mt-5 grid gap-3">
       <h2 className="text-3xl">Your postcard</h2>
-      {s.postcardEmail ? (
-        <>
-          <p>{SIGNIN_COPY.savedAs(s.postcardEmail)}</p>
-          <Button variant="ghost" disabled={busy} onClick={() => save("")}>
-            Don&apos;t send it
-          </Button>
-        </>
-      ) : accountEmail ? (
-        <Button disabled={busy} onClick={() => save(undefined)}>
-          Send it to {accountEmail}
-        </Button>
-      ) : (
-        <form
-          className="grid gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save(email.trim().toLowerCase());
-          }}
-        >
-          <label className="grid gap-1 font-medium">
-            Get a postcard of your journey by email after the show
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="min-h-11 rounded-control border border-line bg-bg px-3"
-            />
-          </label>
-          <Button disabled={busy}>Send me my postcard</Button>
-        </form>
-      )}
-      <p className="text-sm text-muted">{SIGNIN_COPY.fineprint}</p>
+      <p>Your journey and mascots on a postcard. Open it, flip it, and send it to friends or put it on your story.</p>
+      <PostcardButton>See my postcard</PostcardButton>
     </Card>
   );
 }

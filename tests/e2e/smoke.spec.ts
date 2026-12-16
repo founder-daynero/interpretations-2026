@@ -257,9 +257,8 @@ test("the postcard preview renders in demo mode", async ({ page, request }) => {
   expect(img.headers()["content-type"]).toBe("image/png");
   const story = await request.get(`/postcard/${token}/card?format=story`);
   expect(story.headers()["content-type"]).toBe("image/png");
-  const email = await (await request.get(`/postcard/${token}/email`)).text();
-  expect(email).toContain("wa.me");
-  expect(email).toContain("#badge-");
+  // The email version is gone: postcards are only on the site.
+  expect((await request.get(`/postcard/${token}/email`)).status()).toBe(404);
   expect((await request.get(`/postcard/${"1".repeat(24)}/card`)).status()).toBe(404);
 });
 
@@ -357,12 +356,19 @@ test("all seven journeys show on the picker with their icons", async ({ page }) 
   await expect(page.getByRole("list", { name: "Journeys" }).getByRole("listitem")).toHaveCount(7);
 });
 
-test("with badges off, My plan still links to sign-in and the after-show postcard", async ({ page }) => {
+test("with badges off, My plan opens the postcard on the site and still links to sign-in", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Skip, just show me the map" }).click();
   await expect(page).toHaveURL(/\/map$/);
   await page.getByRole("link", { name: "My plan", exact: true }).click();
-  await page.getByTestId("postcard-link").getByRole("link").click();
+  const end = page.getByTestId("postcard-link");
+  await expect(end).not.toContainText(/email/i);
+  await end.getByRole("button", { name: "See my postcard" }).click();
+  // Demo mode has no database, so it opens the sample postcard.
+  await expect(page).toHaveURL(/\/postcard\/0{24}$/);
+  await expect(page.getByTestId("envelope")).toBeVisible();
+  await page.goBack();
+  await page.getByTestId("postcard-link").getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
