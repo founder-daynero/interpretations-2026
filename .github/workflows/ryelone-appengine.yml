@@ -1,0 +1,20 @@
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy to Ryel ONE AppEngine
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger AppEngine Deployment
+        env:
+          WEBHOOK_URL: ${{ secrets.RYELONE_APPENGINE_WEBHOOK }}
+        run: |
+          curl --fail --silent --show-error \
+            --request POST \
+            "$WEBHOOK_URL"
