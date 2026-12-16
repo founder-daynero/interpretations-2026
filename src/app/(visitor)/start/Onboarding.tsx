@@ -317,7 +317,7 @@ export function Onboarding() {
     </div>
   );
 
-  // Inside a show, the whole screen takes its colour: the drop's colour stays, the lines stay behind it,
+  // Inside a show, the whole screen takes its colour: the drop's colour stays, its poster texture fills the background,
   // and the small type switches to the show's own name and text colours.
   const tint = step === "who" ? show : undefined;
   return (
@@ -329,14 +329,26 @@ export function Onboarding() {
       aria-modal="true"
       aria-label="Welcome"
     >
-      <div
-        aria-hidden
-        className={`brand-lines lines-drift fixed rotate-[-8deg] text-yellow opacity-30 ${
-          // Inside a show the lines run behind the whole screen; on the picker they sit top right.
-          tint ? "-inset-[12%]" : "top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] md:right-[-10%]"
-        }`}
-        style={tint ? { color: tint.name_ink } : undefined}
-      />
+      {tint ? (
+        // Inside a show, its own poster texture fills the screen, as on its card in the picker, drifting slowly.
+        <>
+          <div
+            aria-hidden
+            className="lines-drift pointer-events-none fixed -inset-[6%] bg-cover bg-center"
+            style={{ backgroundImage: `url(${tint.texture})`, mixBlendMode: tint.texture_blend }}
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none fixed inset-0"
+            style={{ background: `radial-gradient(ellipse 70% 60% at center, ${tint.bg}b3 30%, ${tint.bg}00 100%)` }}
+          />
+        </>
+      ) : (
+        <div
+          aria-hidden
+          className="brand-lines lines-drift fixed top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]"
+        />
+      )}
       <div
         className={`relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-5 text-center px-[max(4vw,16px)] pt-[clamp(20px,4vw,48px)] ${step === "who" ? "pb-28" : "pb-[clamp(20px,4vw,48px)]"}`}
       >
