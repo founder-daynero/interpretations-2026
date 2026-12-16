@@ -1,9 +1,9 @@
 import "server-only";
 import { getCatalog } from "@/lib/catalog";
-import { mascotSrc, mascotSvg } from "@/lib/mascot";
-import type { Cluster, Project } from "@/lib/domain/types";
+import { BTS_PROJECT_ID } from "@/lib/domain/badges";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import type { PostcardData } from "./types";
+import { composePostcard } from "./compose";
 
 const TOKEN = /^[0-9a-f]{24}$/;
 
@@ -19,88 +19,73 @@ export const showDate = (iso: string) =>
 /** Loads a postcard by its secret token. Null if the token is unknown or the server key isn't set. */
 export async function loadPostcard(token: string): Promise<PostcardData | null> {
   if (!TOKEN.test(token)) return null;
-  // The sample postcard (made-up journey) is served live too, so organisers can preview it.
+  // The sample postcard (made-up visit) is served live too, so organisers can preview it.
   if (token === DEMO_TOKEN) return demoPostcard();
   const db = supabaseAdmin();
   if (!db) return null;
   const { data: card } = await db
     .from("postcards")
-    .select("visitor_id, token, created_at")
+    .select("visitor_id, token, created_at, seen, exhibition, interests, name")
     .eq("token", token)
     .maybeSingle();
   if (!card) return null;
   return buildPostcard(card);
 }
 
-export async function buildPostcard(card: {
+interface PostcardRow {
   visitor_id: string;
   token: string;
   created_at: string;
-}): Promise<PostcardData | null> {
+  seen: string[] | null;
+  exhibition: string | null;
+  interests: string[] | null;
+  name: string | null;
+}
+
+/**
+ * Only what the visitor saw goes on the postcard: the projects they marked as done (sent from the phone
+ * when they open it) and every badge they collected from a mascot QR code or an NFC tag.
+ */
+export async function buildPostcard(card: PostcardRow): Promise<PostcardData | null> {
   const db = supabaseAdmin();
   if (!db) return null;
-  const [c, journey, scans, visitor] = await Promise.all([
+  const [c, scans, visitor] = await Promise.all([
     getCatalog(),
-    db
-      .from("journeys")
-      .select("picks, created_at")
-      .eq("visitor_id", card.visitor_id)
-      .order("active", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
     db.from("badge_scans").select("project_n, scanned_at").eq("visitor_id", card.visitor_id).order("scanned_at"),
     db.from("visitors").select("entry_gate, created_at").eq("id", card.visitor_id).maybeSingle(),
   ]);
+  const rows = (scans.data ?? []) as { project_n: number; scanned_at: string }[];
   const byN = new Map(c.projects.map((p) => [p.n, p]));
-  const byId = new Map(c.projects.map((p) => [p.id, p]));
-  const building = (id: string) => c.buildings.find((b) => b.id === id)?.name ?? "";
-  const collected = new Set((scans.data ?? []).map((r: { project_n: number }) => r.project_n));
-  const picks: string[] = journey.data?.picks ?? [];
-  const stops = picks.flatMap((id) => {
-    const p = byId.get(id);
-    return p ? [{ n: p.n, title: p.title, building: building(p.buildingId), collected: collected.has(p.n) }] : [];
-  });
-  const badges = [...collected].flatMap((n) => {
-    const p = byN.get(n);
-    if (!p) return [];
-    const image = postcardMascot(p, c.clusters);
-    return [{ n, title: p.title, image }];
-  });
-  const firstScan = (scans.data ?? [])[0] as { scanned_at: string } | undefined;
-  const when = firstScan?.scanned_at ?? journey.data?.created_at ?? visitor.data?.created_at ?? card.created_at;
+  const tapped = rows.flatMap((r) => byN.get(r.project_n)?.id ?? []);
+  const firstScan = rows[0]?.scanned_at;
+  const when = firstScan ?? visitor.data?.created_at ?? card.created_at;
   const gate = c.gates.find((g) => g.id === visitor.data?.entry_gate)?.name ?? null;
-  return { token: card.token, date: showDate(when), gate, stops, badges };
+  return composePostcard(c, {
+    token: card.token,
+    seen: [...(card.seen ?? []), ...tapped],
+    collected: new Set(tapped),
+    exhibition: card.exhibition,
+    interests: card.interests ?? [],
+    name: card.name,
+    date: showDate(when),
+    gate,
+  });
 }
 
-/** /postcard/000000000000000000000000 shows a sample postcard with a made-up journey, for previews. */
+/** /postcard/000000000000000000000000 shows a sample postcard with a made-up visit, for previews. */
 export const DEMO_TOKEN = "0".repeat(24);
 
 export async function demoPostcard(): Promise<PostcardData> {
   const c = await getCatalog();
-  const picks = c.projects.filter((_, i) => i % 5 === 0).slice(0, 7);
-  const building = (id: string) => c.buildings.find((b) => b.id === id)?.name ?? "";
-  return {
+  const picks = c.projects.filter((p, i) => i % 5 === 0 && p.id !== BTS_PROJECT_ID).slice(0, 7);
+  return composePostcard(c, {
     token: DEMO_TOKEN,
+    seen: picks.map((p) => p.id),
+    collected: new Set(picks.slice(0, 4).map((p) => p.id)),
+    exhibition: "interim",
+    interests: c.clusters.slice(0, 2).map((k) => k.id),
+    name: "Asha",
     date: "18 December 2026",
     gate: c.gates[0]?.name ?? null,
-    stops: picks.map((p, i) => ({ n: p.n, title: p.title, building: building(p.buildingId), collected: i < 5 })),
-    badges: picks.slice(0, 5).map((p) => ({
-      n: p.n,
-      title: p.title,
-      image: postcardMascot(p, c.clusters),
-    })),
-  };
-}
-
-/**
- * The mascot for the postcard image. Drawn mascots use their PNG copy in public/mascots/card (the image
- * renderer can't read WebP); the card route makes the site-relative path absolute. Projects without a
- * drawn mascot get the generated placeholder.
- */
-function postcardMascot(p: Project, clusters: Cluster[]): string {
-  if (p.mascotUrl) return p.mascotUrl;
-  const drawn = mascotSrc(p);
-  if (drawn) return `/mascots/card/${p.n}.png`;
-  return `data:image/svg+xml;base64,${Buffer.from(mascotSvg(p, clusters, 120)).toString("base64")}`;
+  });
 }

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 import { POSTCARD_COPY as T } from "@/lib/copy";
 import { loadPostcard } from "@/lib/postcard/data";
@@ -9,37 +11,46 @@ import { LOGO_ON_DARK, SMI_LOGO } from "@/lib/postcard/brand-images";
 export const dynamic = "force-dynamic";
 
 const W = 1200;
+
+/** A blank circle, for a mascot whose picture can't be read, so one missing file never breaks the card. */
+const BLANK = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>').toString("base64")}`;
+
+/** A site-relative picture as a data: URL, read from the public folder on disk. */
+async function inline(src: string): Promise<string> {
+  if (!src.startsWith("/")) return src;
+  const file = path.join(process.cwd(), "public", src);
+  try {
+    return `data:image/png;base64,${(await readFile(file)).toString("base64")}`;
+  } catch {
+    return BLANK;
+  }
+}
 const H = 1500;
 
 /**
- * The postcard as a PNG (for saving or sharing, and as the link preview): a header, the badge sash
- * across the middle, and the journey's stops. Layout uses only what the image renderer supports
+ * The postcard as a PNG (for saving or sharing, and as the link preview): a header with the visitor's
+ * name and show, a sash of the mascots of every project they saw, and the list of where they went. Layout uses only what the image renderer supports
  * (flexbox, inline styles).
  */
 export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/card">) {
   const { token } = await ctx.params;
   const [d, fonts] = await Promise.all([loadPostcard(token), postcardFonts()]);
   if (!d) return new Response("Not found", { status: 404 });
-  // Drawn mascots are site files (/mascots/card/<n>.png). Fetched here and inlined, because the image
-  // renderer refuses to fetch from the site's own address.
+  // Drawn mascots are site files (/mascots/card/<n>.png), inlined here: the image renderer can't fetch
+  // from the site's own address, and on the college server that address isn't reachable from inside.
   const images = new Map(
-    await Promise.all(
-      d.badges.map(async (b): Promise<[number, string]> => {
-        if (!b.image.startsWith("/")) return [b.n, b.image];
-        const r = await fetch(new URL(b.image, req.url)).catch(() => null);
-        if (!r?.ok) return [b.n, ""];
-        return [b.n, `data:image/png;base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`];
-      }),
-    ),
+    await Promise.all(d.badges.slice(0, 27).map(async (b): Promise<[number, string]> => [b.n, await inline(b.image)])),
   );
 
   if (new URL(req.url).searchParams.get("format") === "story")
-    return storyImage(d, (n, fallback) => images.get(n) || fallback, fonts);
+    return storyImage(d, (n) => images.get(n) || BLANK, fonts);
 
-  const perRow = Math.min(Math.max(d.badges.length, 1), 9);
+  // Up to three rows of mascots fit on the sash.
+  const sash = d.badges.slice(0, 27);
+  const perRow = Math.min(Math.max(sash.length, 1), 9);
   const size = Math.min(150, Math.floor(1300 / perRow) - 24);
-  const rows: (typeof d.badges)[] = [];
-  for (let i = 0; i < d.badges.length; i += perRow) rows.push(d.badges.slice(i, i + perRow));
+  const rows: (typeof sash)[] = [];
+  for (let i = 0; i < sash.length; i += perRow) rows.push(sash.slice(i, i + perRow));
 
   return new ImageResponse(
     (
@@ -64,9 +75,14 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
           style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "48px 72px 0" }}
         >
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 30, letterSpacing: 6, color: BRAND.yellow, fontWeight: 700 }}>GREETINGS FROM</div>
+            <div style={{ fontSize: 30, letterSpacing: 6, color: BRAND.yellow, fontWeight: 700 }}>
+              {d.name ? `${d.name.toUpperCase()}'S POSTCARD FROM` : "GREETINGS FROM"}
+            </div>
             <div style={{ fontSize: 26, marginTop: 14, opacity: 0.85, maxWidth: 560 }}>
-              {`SMI Interim Exhibition · ${d.date}${d.gate ? ` · in through the ${d.gate}` : ""}`}
+              {`SMI ${d.exhibition ?? "Interpretations"} · ${d.date}`}
+            </div>
+            <div style={{ fontSize: 26, marginTop: 10, opacity: 0.85, maxWidth: 560 }}>
+              {`${d.stops.length} project${d.stops.length === 1 ? "" : "s"} · ${d.buildings} building${d.buildings === 1 ? "" : "s"}${d.topJourney ? ` · mostly ${d.topJourney}` : ""}`}
             </div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -80,7 +96,7 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
             alignItems: "center",
             justifyContent: "center",
             gap: 18,
-            marginTop: 40,
+            marginTop: 72,
             marginLeft: -100,
             width: W + 200,
             padding: "34px 0",
@@ -89,10 +105,10 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
           }}
         >
           <div style={{ fontSize: 26, fontWeight: 700, color: BRAND.ink, letterSpacing: 4 }}>
-            {`${T.sashLabel.toUpperCase()} · ${d.badges.length} BADGE${d.badges.length === 1 ? "" : "S"}`}
+            {`${T.sashLabel.toUpperCase()} · ${d.badges.length} MASCOT${d.badges.length === 1 ? "" : "S"}${d.collected ? ` · ${d.collected} MET IN PERSON` : ""}`}
           </div>
           {rows.length === 0 ? (
-            <div style={{ fontSize: 30, color: BRAND.ink }}>Room for badges next time</div>
+            <div style={{ fontSize: 30, color: BRAND.ink }}>Still blank: see a project to fill it</div>
           ) : (
             rows.map((row, i) => (
               <div key={i} style={{ display: "flex", gap: 24 }}>
@@ -112,7 +128,7 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={images.get(b.n) || b.image} width={size - 16} height={size - 16} alt="" />
+                    <img src={images.get(b.n) || BLANK} width={size - 16} height={size - 16} alt="" />
                   </div>
                 ))}
               </div>
@@ -122,7 +138,7 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
 
         <div style={{ display: "flex", flexDirection: "column", padding: "90px 72px 0", gap: 14 }}>
           <div style={{ fontSize: 56, fontFamily: "Anton", textTransform: "uppercase" }}>{T.journeyHeading}</div>
-          {d.stops.slice(0, 9).map((s, i) => (
+          {d.stops.slice(0, 6).map((s, i) => (
             <div key={s.n} style={{ display: "flex", alignItems: "center", gap: 20, fontSize: 30 }}>
               <div
                 style={{
@@ -142,18 +158,18 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <div style={{ fontWeight: 700, textTransform: "uppercase" }}>{s.title}</div>
                 <div style={{ fontSize: 22, opacity: 0.8 }}>
-                  {`${s.building}${s.collected ? " · badge collected" : ""}`}
+                  {`${s.building}${s.collected ? " · met the mascot" : ""}`}
                 </div>
               </div>
             </div>
           ))}
         </div>
         <div style={{ position: "absolute", left: 72, bottom: 56, fontSize: 24, opacity: 0.75 }}>
-          Thanks for coming. See you at the next one.
+          {`${d.stops.length > 6 ? `And ${d.stops.length - 6} more. ` : ""}Thanks for coming. See you at the next one.`}
         </div>
       </div>
     ),
-    { width: W, height: H, fonts, headers: { "Cache-Control": "public, max-age=3600" } },
+    { width: W, height: H, fonts, headers: { "Cache-Control": "public, max-age=60" } },
   );
 }
 
@@ -230,7 +246,7 @@ function storyImage(
             textAlign: "center",
           }}
         >
-          {count === 0 ? "I was there!" : `I collected ${count} mascot${count === 1 ? "" : "s"}!`}
+          {count === 0 ? "I was there!" : `I saw ${count} project${count === 1 ? "" : "s"}!`}
         </div>
         <div
           style={{
@@ -278,11 +294,13 @@ function storyImage(
             borderRadius: 30,
           }}
         >
-          <div style={{ fontSize: 34, fontWeight: 700 }}>{`SMI Interim Exhibition · ${d.date}`}</div>
+          <div style={{ fontSize: 34, fontWeight: 700 }}>
+            {`${d.name ? `${d.name} at ` : ""}SMI ${d.exhibition ?? "Interpretations"} · ${d.date}`}
+          </div>
           <div style={{ fontSize: 28, marginTop: 6, color: BRAND.yellow }}>#SMIInterpretations</div>
         </div>
       </div>
     ),
-    { width: SW, height: SH, fonts, headers: { "Cache-Control": "public, max-age=3600" } },
+    { width: SW, height: SH, fonts, headers: { "Cache-Control": "public, max-age=60" } },
   );
 }

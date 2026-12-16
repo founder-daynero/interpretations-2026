@@ -89,5 +89,9 @@ export async function recordShare(projectN: number, channel: string): Promise<vo
   await db.from("visitors").update({ shared: true }).eq("id", uid);
 }
 
-/** The secret token of this visitor's journey postcard page, made on first use. Null in demo mode or offline. */
-export const myPostcard = () => rpc<string>("my_postcard", {});
+/**
+ * Saves what goes on the visitor's postcard (the projects they saw, the show they came for and the journeys
+ * they love) and resolves to the secret token of their postcard page. Null in demo mode or offline.
+ */
+export const myPostcard = (seen: string[], exhibition: string | null, interests: string[]) =>
+  rpc<string>("my_postcard", { p_seen: seen, p_exhibition: exhibition, p_interests: interests });

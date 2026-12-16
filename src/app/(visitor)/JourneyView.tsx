@@ -6,6 +6,7 @@ import { floorName, roomPhrase } from "@/lib/domain/campus";
 import { ButtonLink, Swatch } from "@/components/ui";
 import { ClusterIcon } from "@/components/ClusterIcon";
 import { PostcardButton } from "@/components/PostcardButton";
+import { postcardSeen } from "@/lib/visitor/postcard";
 import { BRAND, clusterColour, inkOn } from "@/lib/theme";
 import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
@@ -624,10 +625,13 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
  * door to sign-in, so the plan keeps the artifact's look.
  */
 function PostcardLink() {
+  const seen = postcardSeen(useVisitor()).length;
   return (
     <div className="mt-1 grid gap-2 border-t border-line pt-3 text-[14px] leading-5" data-testid="postcard-link">
       <p>
-        Your journey, on a postcard to keep and send to friends.{" "}
+        {seen === 0
+          ? "Your postcard fills up as you go: mark a stop done, or scan or tap its mascot."
+          : `Your postcard has ${seen} project${seen === 1 ? "" : "s"} on it so far, to keep and send to friends.`}{" "}
         <Link href="/account" className="font-semibold">
           Sign in
         </Link>{" "}

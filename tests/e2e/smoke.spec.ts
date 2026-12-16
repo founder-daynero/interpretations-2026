@@ -253,7 +253,9 @@ test("a project page carries its class brief, and the facilitator's name finds i
 test("the postcard preview renders in demo mode", async ({ page, request }) => {
   const token = "0".repeat(24);
   await page.goto(`/postcard/${token}`);
-  await expect(page.getByRole("heading", { name: "You did it!" })).toBeVisible();
+  // The sample visit: Asha saw seven projects at Interim and met four of the mascots.
+  await expect(page.getByRole("heading", { name: "You got around, Asha!" })).toBeVisible();
+  await expect(page.getByText(/You saw 7 projects across \d+ buildings? at Interim and met 4 mascots/)).toBeVisible();
   // It arrives in an envelope; a tap opens it and the card flips over to the note on the back.
   await page.getByTestId("envelope").click();
   await expect(page.getByTestId("flip-card")).toBeVisible();
@@ -261,7 +263,8 @@ test("the postcard preview renders in demo mode", async ({ page, request }) => {
   await expect(page.getByTestId("flip-card")).toHaveAttribute("aria-pressed", "true");
   // Each mascot says which project it is from.
   await page.getByTestId("mascot").first().click();
-  await expect(page.getByText(/Hi! I.m from Project/)).toBeVisible();
+  // The first mascot is one the sample visitor met in person.
+  await expect(page.getByText(/We met! I.m from Project/)).toBeVisible();
   const img = await request.get(`/postcard/${token}/card`);
   expect(img.headers()["content-type"]).toBe("image/png");
   const story = await request.get(`/postcard/${token}/card?format=story`);
