@@ -7,10 +7,15 @@
  * white floors above, as on the 3D model), so the plan reads as buildings rather than flat boxes. Picking
  * a floor lights that band in yellow on every block and fades the stops on other floors; each stop carries
  * its floor in a small badge. Drag to move, pinch or scroll to zoom, or use the buttons.
+ *
+ * Where the organisers' sheets cover the picked floor (every ground floor; RAQS and RAS on 1, 4 and 5), the
+ * block opens up into its rooms: white rooms with ink walls, grey cores, lawn cut outs, and yellow where a
+ * project is on. Only this plan does that; the 3D campus stays as it is.
  */
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { COURTYARD, LANDMARKS } from "@/lib/domain/seed";
 import { projectPosition } from "@/lib/domain/campus";
+import { type FloorLayout, floorLayout } from "@/lib/domain/floorplans";
 import type { Point } from "@/lib/domain/types";
 import { inkOn } from "@/lib/theme";
 import { useCatalog } from "@/lib/visitor/catalog-context";
@@ -49,6 +54,20 @@ export interface Box {
 }
 
 const pts = (p: Point[]) => p.map((q) => `${q.x},${q.z}`).join(" ");
+const isInterim = (p: { exhibition?: string | null }) => !p.exhibition || p.exhibition === "interim";
+type Block = { id: string; x: number; z: number; w: number; d: number; rotation: number };
+/** A point in a block's own units to the campus, and back. */
+const toWorld = (b: Block, lx: number, lz: number) => ({
+  x: b.x + lx * Math.cos(b.rotation) + lz * Math.sin(b.rotation),
+  z: b.z - lx * Math.sin(b.rotation) + lz * Math.cos(b.rotation),
+});
+const toLocal = (b: Block, x: number, z: number) => ({
+  x: (x - b.x) * Math.cos(b.rotation) - (z - b.z) * Math.sin(b.rotation),
+  z: (x - b.x) * Math.sin(b.rotation) + (z - b.z) * Math.cos(b.rotation),
+});
+const inPart = (q: { x: number; z: number }, box: [number, number, number, number]) =>
+  q.x >= box[0] && q.x <= box[2] && q.z >= box[1] && q.z <= box[3];
+const fits = (text: string, size: number, room: number) => text.length * size * 0.56 <= room - size * 0.8;
 
 export function CampusMap2D({
   showAll = true,
@@ -108,6 +127,29 @@ export function CampusMap2D({
     return { x, z, w: Math.max(...xs) + pad - x, h: Math.max(...zs) + pad - z };
   }, [c.buildings, c.gates]);
   const pinned = new Set(stops.map((x) => x.id));
+
+  // The picked floor's rooms, block by block, with the ones where a project is on lit, and where each of
+  // those projects sits in its room.
+  const rooms = useMemo(() => {
+    const out = new Map<string, { layout: FloorLayout; lit: Set<number> }>();
+    const at = new Map<string, Point>();
+    if (floor === null) return { out, at };
+    for (const b of c.buildings) {
+      const layout = floorLayout(b, floor);
+      if (!layout) continue;
+      const lit = new Set(layout.alsoInUse);
+      for (const p of c.projects) {
+        if (p.buildingId !== b.id || p.floor !== floor || !isInterim(p)) continue;
+        const pin = layout.pins.get(p.n);
+        const q = pin ?? toLocal(b, projectPosition(p, c).x, projectPosition(p, c).z);
+        const i = layout.parts.findIndex((part) => part.kind !== "c" && part.kind !== "v" && inPart(q, part.box));
+        if (i >= 0) lit.add(i);
+        if (pin) at.set(p.id, toWorld(b, pin.x, pin.z));
+      }
+      out.set(b.id, { layout, lit });
+    }
+    return { out, at };
+  }, [c, floor]);
 
   // The visible part of the plan. Starts at the whole campus.
   const [view, setView] = useState<Box>(full);
@@ -334,17 +376,31 @@ export function CampusMap2D({
             </g>
             <g transform={`translate(${b.x} ${b.z}) ${at}`}>
               {rect("#ffffff", b.building ? "var(--here)" : "#c9b9b0", b.building ? 0.6 : 0.3)}
+              {rooms.out.has(b.id) && <Rooms block={b} floor={floor ?? 0} {...rooms.out.get(b.id)!} />}
+              {rooms.out.has(b.id) && rect("none", "var(--here)", 0.6)}
               <text
                 y={b.building ? -b.d / 2 + 3.2 : 0.6}
                 textAnchor="middle"
                 fontSize={b.building ? 3 : 1.6}
                 fill={b.building ? "#000000" : "var(--muted)"}
+                stroke={rooms.out.has(b.id) ? "#ffffff" : undefined}
+                strokeWidth={0.7}
+                paintOrder="stroke"
                 style={b.building ? { fontFamily: "var(--font-heading), sans-serif" } : undefined}
               >
                 {b.name}
               </text>
-              {b.building && floor !== null && (
-                <text y={-b.d / 2 + 5.6} textAnchor="middle" fontSize={1.7} fontWeight={700} fill="var(--muted)">
+              {b.building && floor !== null && !rooms.out.has(b.id) && (
+                <text
+                  y={-b.d / 2 + 5.6}
+                  textAnchor="middle"
+                  fontSize={1.7}
+                  fontWeight={700}
+                  fill="var(--muted)"
+                  stroke={rooms.out.has(b.id) ? "#ffffff" : undefined}
+                  strokeWidth={0.6}
+                  paintOrder="stroke"
+                >
                   {floor === 0 ? "Ground floor" : `Floor ${floor}`}
                 </text>
               )}
@@ -356,7 +412,7 @@ export function CampusMap2D({
         c.projects
           .filter((p) => !pinned.has(p.id))
           .map((p) => {
-            const q = projectPosition(p, c);
+            const q = rooms.at.get(p.id) ?? projectPosition(p, c);
             const got = s.collected.includes(p.id);
             return (
               <circle
@@ -565,5 +621,84 @@ export function CampusMap2D({
         )}
       </div>
     </div>
+  );
+}
+
+/** One floor's rooms inside a block, in the block's own units; anything past the block's outline is trimmed. */
+function Rooms({ block, floor, layout, lit }: { block: Block; floor: number; layout: FloorLayout; lit: Set<number> }) {
+  const clip = `rooms-clip-${block.id}`;
+  const [ox0, oz0, ox1, oz1] = layout.outline;
+  const names = layout.parts
+    .filter((part) => part.kind === "r" || part.kind === "t")
+    .map((part) => [part.number, part.label].filter(Boolean).join(" "))
+    .filter(Boolean);
+  return (
+    <g
+      data-testid={`rooms-${block.id}`}
+      aria-label={`${block.id}, ${floor === 0 ? "ground floor" : `floor ${floor}`} rooms: ${names.join(", ")}`}
+    >
+      <clipPath id={clip}>
+        <rect x={-block.w / 2} y={-block.d / 2} width={block.w} height={block.d} />
+      </clipPath>
+      <g clipPath={`url(#${clip})`}>
+        <rect x={ox0} y={oz0} width={ox1 - ox0} height={oz1 - oz0} fill="#f7f7f2" />
+        {layout.parts.map((part, i) => {
+          const [x0, z0, x1, z1] = part.box;
+          const w = x1 - x0;
+          const h = z1 - z0;
+          const on = lit.has(i);
+          const fill =
+            part.kind === "c"
+              ? "#d4d9cc"
+              : part.kind === "v"
+                ? "var(--lawn)"
+                : on
+                  ? "#fbed21"
+                  : part.kind === "t"
+                    ? "#f7f7f2"
+                    : "#ffffff";
+          const showNumber = part.number && w >= 2 && h >= 1.6;
+          const labelSize = part.kind === "c" ? 0.62 : 0.68;
+          const showLabel = part.label && h >= 1.4 && fits(part.label, labelSize, w);
+          return (
+            <g key={i} data-lit={on || undefined}>
+              <rect
+                x={x0}
+                y={z0}
+                width={w}
+                height={h}
+                fill={fill}
+                stroke={part.kind === "v" ? "#a9bd8c" : "#111111"}
+                strokeWidth={part.kind === "t" || part.kind === "v" ? 0.1 : 0.16}
+                strokeDasharray={part.kind === "t" || part.kind === "v" ? "0.35 0.3" : undefined}
+              />
+              {showNumber && (
+                <text
+                  x={x0 + 0.3}
+                  y={z0 + 1.25}
+                  fontSize={1.15}
+                  fill="#111111"
+                  style={{ fontFamily: "var(--font-heading), sans-serif" }}
+                >
+                  {part.number}
+                </text>
+              )}
+              {showLabel && (
+                <text
+                  x={part.kind === "c" ? x0 + w / 2 : x0 + 0.3}
+                  y={part.kind === "c" ? z0 + h / 2 + 0.22 : z0 + (showNumber ? 2.05 : 0.95)}
+                  textAnchor={part.kind === "c" ? "middle" : "start"}
+                  fontSize={labelSize}
+                  fontWeight={600}
+                  fill={part.kind === "c" ? "#5d5d57" : "#111111"}
+                >
+                  {part.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </g>
+    </g>
   );
 }

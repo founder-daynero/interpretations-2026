@@ -94,26 +94,25 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
 });
 
-test("in 2D, a building's card shows its floor plan with the projects on it", async ({ page }) => {
-  await page.goto("/map");
+test("the 2D map opens each block into its rooms on the floor you pick", async ({ page }) => {
+  await page.goto("/map?to=p10");
   await settled(page);
-  await expect(async () => {
-    await page.getByTestId("find-box").fill("RAQS");
-    await page.getByRole("option", { name: "RAQS", exact: true }).click();
-    await expect(page.getByRole("button", { name: "I'm in this building" })).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  // The 3D campus keeps the card short; the plan waits for the 2D view.
   const views = page.getByRole("group", { name: "Map view" });
-  if (await views.isVisible()) {
-    await expect(page.getByTestId("floor-plan")).toBeHidden();
-    await views.getByRole("button", { name: "2D", exact: true }).click();
+  if (await views.isVisible()) await views.getByRole("button", { name: "2D", exact: true }).click();
+  await expect(page.getByRole("img", { name: /Campus plan/ })).toBeVisible();
+  const floors = page.getByRole("group", { name: "Floor" });
+  await floors.getByRole("button", { name: "Floor 4" }).click();
+  // RAQS and RAS have sheets for the 4th floor, the rest don't.
+  const raqs = page.getByTestId("rooms-RAQS");
+  await expect(raqs).toHaveAttribute("aria-label", /403 Faculty room/);
+  await expect(raqs.locator("[data-lit]")).toHaveCount(2);
+  await expect(page.getByTestId("rooms-RTA")).toHaveCount(0);
+  // Every block has its ground floor.
+  await floors.getByRole("button", { name: "Ground floor" }).click();
+  for (const id of ["RTA", "RAQS", "RAS", "RANG", "ROOH", "RAAH", "RIZQ"]) {
+    await expect(page.getByTestId(`rooms-${id}`)).toBeAttached();
   }
-  await expect(page.getByTestId("floor-plan")).toBeVisible();
-  await page.getByRole("button", { name: "Floor 4 plan" }).click();
-  const plan = page.getByTestId("floor-plan");
-  await expect(plan).toHaveAttribute("aria-label", /Imagining Rituals/);
-  await expect(plan).toHaveAttribute("aria-label", /Lonely Hearts/);
-  await expect(page.getByRole("button", { name: "Floor 4 plan" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("rooms-RTA")).toHaveAttribute("aria-label", /003 Community kitchen/);
 });
 
 test("the map shows where you are, following your last badge", async ({ page }) => {
