@@ -94,6 +94,21 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
 });
 
+test("a building's card shows its floor plan with the projects on it", async ({ page }) => {
+  await page.goto("/map");
+  await settled(page);
+  await expect(async () => {
+    await page.getByTestId("find-box").fill("RAQS");
+    await page.getByRole("option", { name: "RAQS", exact: true }).click();
+    await expect(page.getByTestId("floor-plan")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.getByRole("button", { name: "Floor 4 plan" }).click();
+  const plan = page.getByTestId("floor-plan");
+  await expect(plan).toHaveAttribute("aria-label", /Imagining Rituals/);
+  await expect(plan).toHaveAttribute("aria-label", /Lonely Hearts/);
+  await expect(page.getByRole("button", { name: "Floor 4 plan" })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("the map shows where you are, following your last badge", async ({ page }) => {
   await page.goto("/map");
   // Nothing scanned or picked yet: everyone comes in at the Rooh reception, so the route starts there.

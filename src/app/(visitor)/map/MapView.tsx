@@ -7,6 +7,8 @@ import dynamic from "next/dynamic";
 import { LazyCampusScene as CampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
 import type { Focus } from "@/components/map3d/CampusScene";
 import { Button } from "@/components/ui";
+import { FloorPlan } from "@/components/FloorPlan";
+import { planFloors } from "@/lib/domain/floorplans";
 import { floorName, projectPosition, walkMinutes } from "@/lib/domain/campus";
 import { currentPin } from "@/lib/domain/types";
 import { RouteSteps, type StepView } from "@/components/RouteSteps";
@@ -97,6 +99,8 @@ function MapInner() {
   }, [target, b, c]);
   const [focusChoice, setFocus] = useState<Focus | null>(null);
   const [buildingChoice, setBuilding] = useState<string | null | undefined>(undefined);
+  // The floor shown on the building card's plan (RAQS and RAS only); undefined follows the map's floor.
+  const [planChoice, setPlanFloor] = useState<number | undefined>(undefined);
   const focus = focusChoice ?? initial.focus;
   const building = buildingChoice === undefined ? initial.building : buildingChoice;
 
@@ -106,6 +110,7 @@ function MapInner() {
   const selected = building ? c.buildings.find((b) => b.id === building) : undefined;
   const inside = selected ? c.projects.filter((p) => p.buildingId === selected.id) : [];
   const selectedFloors = selected ? floorsWithWalks(walks, selected.id) : [];
+  const plans = selected ? planFloors(selected.id) : [];
   const next = stops[0];
   // Guide to the project you asked for, else your next stop.
   const guideId = guideTo === undefined ? (target?.id ?? (next?.kind === "project" ? next.id : null)) : guideTo;
@@ -200,6 +205,12 @@ function MapInner() {
       : (mode === "3d" || mode === "2d") && firstLeg && firstLeg.buildingId !== OUTDOORS
         ? firstLeg.floor
         : null;
+  const planFloor =
+    planChoice !== undefined && plans.includes(planChoice)
+      ? planChoice
+      : floor !== null && plans.includes(floor)
+        ? floor
+        : plans[0];
   const [step, setStep] = useState({ key: "", i: 0 });
   // The step cards are open: draw the step being read bold and fade the rest of the route.
   // The steps are always in view beside the destination, so the step being read is always drawn bold.
@@ -590,7 +601,7 @@ function MapInner() {
           </ul>
         )}
         {selected && (
-          <div className="absolute bottom-3 left-3 z-10 w-[min(360px,calc(100%-24px))] rounded-card border border-line bg-bg p-4 shadow-[0_8px_30px_#0002]">
+          <div className="absolute bottom-3 left-3 z-10 max-h-[calc(100%-24px)] w-[min(360px,calc(100%-24px))] overflow-y-auto rounded-card border border-line bg-bg p-4 shadow-[0_8px_30px_#0002]">
             <button
               className="absolute top-1.5 right-1.5 size-10 text-2xl text-muted"
               aria-label="Close"
@@ -616,6 +627,27 @@ function MapInner() {
               >
                 I&apos;m in this building
               </Button>
+            )}
+            {plans.length > 0 && planFloor !== undefined && (
+              <div className="mt-3">
+                <p className="text-sm font-semibold">Floor plan</p>
+                <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Floor plan">
+                  {plans.map((f) => (
+                    <button
+                      key={f}
+                      aria-pressed={f === planFloor}
+                      aria-label={`Floor ${f} plan`}
+                      onClick={() => setPlanFloor(f)}
+                      className={`grid size-10 place-items-center rounded-full border-2 text-sm font-semibold ${f === planFloor ? "border-fixed-ink bg-fixed-ink text-yellow" : "border-line"}`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-2 overflow-hidden rounded-control">
+                  <FloorPlan buildingId={selected.id} floor={planFloor} projects={c.projects} picks={s.picks} />
+                </div>
+              </div>
             )}
             {selected.upperFloors > 0 && (
               <div className="mt-3">
