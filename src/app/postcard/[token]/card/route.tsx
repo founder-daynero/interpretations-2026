@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 import { POSTCARD_COPY as T } from "@/lib/copy";
 import { loadPostcard } from "@/lib/postcard/data";
@@ -9,6 +11,20 @@ import { LOGO_ON_DARK, SMI_LOGO } from "@/lib/postcard/brand-images";
 export const dynamic = "force-dynamic";
 
 const W = 1200;
+
+/** A blank circle, for a mascot whose picture can't be read, so one missing file never breaks the card. */
+const BLANK = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>').toString("base64")}`;
+
+/** A site-relative picture as a data: URL, read from the public folder on disk. */
+async function inline(src: string): Promise<string> {
+  if (!src.startsWith("/")) return src;
+  const file = path.join(process.cwd(), "public", src);
+  try {
+    return `data:image/png;base64,${(await readFile(file)).toString("base64")}`;
+  } catch {
+    return BLANK;
+  }
+}
 const H = 1500;
 
 /**
@@ -20,21 +36,14 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
   const { token } = await ctx.params;
   const [d, fonts] = await Promise.all([loadPostcard(token), postcardFonts()]);
   if (!d) return new Response("Not found", { status: 404 });
-  // Drawn mascots are site files (/mascots/card/<n>.png). Fetched here and inlined, because the image
-  // renderer refuses to fetch from the site's own address.
+  // Drawn mascots are site files (/mascots/card/<n>.png), inlined here: the image renderer can't fetch
+  // from the site's own address, and on the college server that address isn't reachable from inside.
   const images = new Map(
-    await Promise.all(
-      d.badges.slice(0, 27).map(async (b): Promise<[number, string]> => {
-        if (!b.image.startsWith("/")) return [b.n, b.image];
-        const r = await fetch(new URL(b.image, req.url)).catch(() => null);
-        if (!r?.ok) return [b.n, ""];
-        return [b.n, `data:image/png;base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`];
-      }),
-    ),
+    await Promise.all(d.badges.slice(0, 27).map(async (b): Promise<[number, string]> => [b.n, await inline(b.image)])),
   );
 
   if (new URL(req.url).searchParams.get("format") === "story")
-    return storyImage(d, (n, fallback) => images.get(n) || fallback, fonts);
+    return storyImage(d, (n) => images.get(n) || BLANK, fonts);
 
   // Up to three rows of mascots fit on the sash.
   const sash = d.badges.slice(0, 27);
@@ -119,7 +128,7 @@ export async function GET(req: Request, ctx: RouteContext<"/postcard/[token]/car
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={images.get(b.n) || b.image} width={size - 16} height={size - 16} alt="" />
+                    <img src={images.get(b.n) || BLANK} width={size - 16} height={size - 16} alt="" />
                   </div>
                 ))}
               </div>
