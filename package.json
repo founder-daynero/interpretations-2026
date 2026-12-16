@@ -13,6 +13,7 @@
     "e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "demo:build": "node scripts/build-demo.mjs",
     "db:seed-sql": "node --no-warnings scripts/generate-seed-sql.mts",
     "test:db": "tests/db/run.sh"
   },

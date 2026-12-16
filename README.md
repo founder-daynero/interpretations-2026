@@ -70,3 +70,11 @@ tests/e2e/        Playwright
 Work lands through small pull requests. CI runs format, lint, types, unit tests and Playwright on
 every PR, and the team reviews it. Never commit secrets: `.env*` files are ignored except
 `.env.example`.
+
+## Static demo
+
+`pnpm demo:build` writes the visitor guide to `demo-dist/` as plain files that any static host can serve, for a
+link you can share before the show. It's built from the current branch, so it always matches the app. It runs
+on the seed catalog with no database, starts a fresh visit on every load, and leaves out the parts that need a
+server: the admin, sign-in callbacks, badge taps and postcards. Set `DEMO_BASE_PATH=/some/folder` when it will
+be served from a subfolder. To try it locally: `npx serve demo-dist`.
