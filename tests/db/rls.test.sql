@@ -103,8 +103,10 @@ end $$;
 -- Postcards
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-select pg_temp.check(public.my_postcard() ~ '^[0-9a-f]{24}$', 'visitor gets a postcard token');
-select pg_temp.check(public.my_postcard() = (select token from public.postcards), 'same token every time');
+select pg_temp.check(public.my_postcard(array['p1', 'p4'], 'interim', array['climate']) ~ '^[0-9a-f]{24}$', 'visitor gets a postcard token');
+select pg_temp.check(public.my_postcard(array['p1', 'p4', 'p9'], 'nowhere') = (select token from public.postcards), 'same token every time');
+select pg_temp.check((select seen from public.postcards) = array['p1', 'p4', 'p9'], 'postcard keeps what the visitor saw');
+select pg_temp.check((select exhibition from public.postcards) is null, 'unknown show is not saved');
 do $$ begin
   update public.postcards set token = 'x';
   raise exception 'FAIL: visitor changed own postcard token';
@@ -114,7 +116,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.check((select count(*) from public.postcards) = 0, 'visitor cannot read other postcards');
 reset role;
 set role anon;
-select pg_temp.check(not has_function_privilege('public.my_postcard()', 'execute'), 'anon cannot make postcards');
+select pg_temp.check(not has_function_privilege('public.my_postcard(text[], text, text[])', 'execute'), 'anon cannot make postcards');
 reset role;
 set role authenticated;
 

@@ -4,7 +4,7 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import { POSTCARD_COPY as T } from "@/lib/copy";
 import { ACCENTS, BRAND } from "@/lib/theme";
 import { copyText, downloadBlob, fetchBlob, shareNative } from "@/lib/share";
-import type { PostcardBadge, PostcardStop } from "@/lib/postcard/types";
+import type { PostcardData } from "@/lib/postcard/types";
 
 const CARD_FILE = "interpretations-2026-postcard.png";
 const STORY_FILE = "interpretations-2026-story.png";
@@ -14,19 +14,12 @@ const STORY_FILE = "interpretations-2026-story.png";
  * the card flips over to a handwritten note of the journey, each mascot on the sash wiggles and says which
  * project it is from, and the share bar sends the postcard, or a story-sized picture, anywhere.
  */
-export function PostcardExperience({
-  token,
-  date,
-  badges,
-  stops,
-}: {
-  token: string;
-  date: string;
-  badges: PostcardBadge[];
-  stops: PostcardStop[];
-}) {
-  const card = `/postcard/${token}/card`;
-  const story = `${card}?format=story`;
+export function PostcardExperience({ postcard }: { postcard: PostcardData }) {
+  const { token, badges, stops } = postcard;
+  // The postcard grows as the visitor sees more, so the picture's address changes with it (no stale copies).
+  const card = `/postcard/${token}/card?v=${stops.length}-${postcard.collected}`;
+  const shareText = T.shareText(stops.length, postcard.exhibition);
+  const story = `${card}&format=story`;
   const [stage, setStage] = useState<"closed" | "opening" | "open">("closed");
   const open = stage === "open";
   const [flipped, setFlipped] = useState(false);
@@ -83,7 +76,7 @@ export function PostcardExperience({
   const sharePostcard = async () => {
     const r = await shareNative({
       file: files.card,
-      text: T.shareText,
+      text: shareText,
       url: link(),
       title: "My Interpretations postcard",
     });
@@ -96,7 +89,7 @@ export function PostcardExperience({
   const shareStory = async () => {
     const r = await shareNative({
       file: files.story,
-      text: T.shareText,
+      text: shareText,
       url: link(),
       title: "My Interpretations story",
     });
@@ -106,8 +99,9 @@ export function PostcardExperience({
       say("Story picture saved. Add it to your story from your photos.");
     }
   };
-  const whatsapp = `https://wa.me/?text=${encodeURIComponent(T.shareText)}%20`;
+  const whatsapp = `https://wa.me/?text=${encodeURIComponent(shareText)}%20`;
   const picked_ = badges.find((b) => b.n === picked);
+  const met = useMemo(() => new Set(stops.filter((st) => st.collected).map((st) => st.n)), [stops]);
 
   return (
     <div className="grid gap-8">
@@ -151,10 +145,10 @@ export function PostcardExperience({
                 src={card}
                 width={1200}
                 height={1500}
-                alt={`Postcard with ${badges.length} badges and ${stops.length} stops`}
+                alt={`Postcard of ${stops.length} projects seen, with their mascots`}
                 className="pc-face absolute inset-0 h-full w-full rounded-[22px] border-[3px] border-black object-cover shadow-[8px_8px_0_#000]"
               />
-              <NoteBack date={date} stops={stops} badges={badges} />
+              <NoteBack postcard={postcard} />
             </div>
           </button>
           <p className="text-center text-[15px] font-semibold">
@@ -171,13 +165,15 @@ export function PostcardExperience({
           className="rounded-[28px] border-[3px] border-black bg-[#fff9d6] p-5 text-black"
         >
           <h2 className="text-center font-display text-[32px] leading-none uppercase">Say hi to your crew</h2>
-          <p className="mt-1 text-center text-[15px]">Tap a mascot.</p>
+          <p className="mt-1 text-center text-[15px]">
+            One for every project you saw. A pink star means you met them in person. Tap a mascot.
+          </p>
           <ul className="mt-5 flex flex-wrap justify-center gap-4">
             {badges.map((b, i) => (
               <li key={b.n} id={`badge-${b.n}`} className="relative">
                 <button
                   onClick={() => hello(b.n)}
-                  aria-label={`Project ${b.n}: ${b.title}`}
+                  aria-label={`Project ${b.n}: ${b.title}${met.has(b.n) ? ", badge collected" : ""}`}
                   aria-pressed={picked === b.n}
                   className="block rounded-full"
                   data-testid="mascot"
@@ -192,6 +188,15 @@ export function PostcardExperience({
                   >
                     <img src={b.image} alt="" width={64} height={64} className="size-16 object-contain" />
                   </span>
+                  {met.has(b.n) && (
+                    <span
+                      aria-hidden
+                      className="absolute -top-1 -right-1 grid size-7 place-items-center rounded-full border-2 border-black text-[14px] text-white"
+                      style={{ background: ACCENTS.pink }}
+                    >
+                      ★
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
@@ -202,7 +207,7 @@ export function PostcardExperience({
                 key={picked_.n}
                 className="pc-pop-in rounded-2xl border-2 border-black bg-white px-4 py-2 text-center text-[15px] leading-tight font-semibold shadow-[3px_3px_0_#000]"
               >
-                Hi! I&apos;m from Project {picked_.n}
+                {met.has(picked_.n) ? "We met! " : "Hi! "}I&apos;m from Project {picked_.n}
                 <br />
                 <span className="font-normal">{picked_.title}</span>
               </span>
@@ -295,20 +300,23 @@ function Envelope() {
   );
 }
 
-/** The back of the postcard: a note with the journey, a mascot stamp and a postmark. */
-function NoteBack({ date, stops, badges }: { date: string; stops: PostcardStop[]; badges: PostcardBadge[] }) {
-  const stamp = badges[0];
+/** The back of the postcard: a handwritten note of the visit, a mascot stamp and a postmark. */
+function NoteBack({ postcard: d }: { postcard: PostcardData }) {
+  const { stops, badges } = d;
+  const stamp = badges.find((b) => stops.some((s) => s.n === b.n && s.collected)) ?? badges[0];
+  const show = d.exhibition ? `the SMI ${d.exhibition} show` : "Interpretations";
+  const hoped = d.topJourney !== null && d.interests.includes(d.topJourney);
   return (
     <div className="pc-face pc-back absolute inset-0 flex flex-col overflow-hidden rounded-[22px] border-[3px] border-black bg-[#fffdf2] p-6 text-left text-black shadow-[8px_8px_0_#000]">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-condensed text-[13px] font-semibold tracking-[0.12em] uppercase">Greetings from</p>
-          <p className="font-display text-[30px] leading-none uppercase">Interpretations</p>
+          <p className="font-display text-[30px] leading-none uppercase">{d.exhibition ?? "Interpretations"}</p>
           <span
             className="mt-2 inline-block rounded-full border-2 px-2 py-0.5 text-center text-[10px] font-bold tracking-wide uppercase"
             style={{ borderColor: ACCENTS.pink, color: ACCENTS.pink, rotate: "-6deg" } as CSSProperties}
           >
-            {date}
+            {d.date}
           </span>
         </div>
         <div className="relative flex-none">
@@ -322,9 +330,10 @@ function NoteBack({ date, stops, badges }: { date: string; stops: PostcardStop[]
         </div>
       </div>
       <p className="mt-3 text-[15px] leading-snug">
-        Dear future me, today I wandered through the SMI Interim show
-        {badges.length ? ` and made ${badges.length} new friend${badges.length === 1 ? "" : "s"}` : ""}. Here&apos;s
-        where I went:
+        Dear future me, today I wandered through {show} and saw {stops.length} project
+        {stops.length === 1 ? "" : "s"}
+        {d.collected ? `, met ${d.collected} of their mascots in person` : ""}
+        {d.topJourney ? `, mostly ${d.topJourney}${hoped ? ", just like I hoped" : ""}` : ""}. Here&apos;s where I went:
       </p>
       <ol className="mt-2 grid min-h-0 flex-1 content-start gap-1 overflow-hidden text-[14px] leading-tight">
         {stops.slice(0, 6).map((s, i) => (
@@ -333,14 +342,16 @@ function NoteBack({ date, stops, badges }: { date: string; stops: PostcardStop[]
               className="grid size-6 flex-none place-items-center rounded-full border-2 border-black text-[12px] font-bold"
               style={{ background: s.collected ? ACCENTS.pink : "#fff", color: s.collected ? "#fff" : "#000" }}
             >
-              {s.collected ? "✓" : i + 1}
+              {s.collected ? "★" : i + 1}
             </span>
             <span className="truncate">{s.title}</span>
           </li>
         ))}
       </ol>
       {stops.length > 6 && <p className="mt-1 text-[13px]">and {stops.length - 6} more</p>}
-      <p className="mt-2 font-display text-[20px] leading-none uppercase">See you at the next one ♥</p>
+      <p className="mt-2 font-display text-[20px] leading-none uppercase">
+        {d.name ? `Love, ${d.name} ♥` : "See you at the next one ♥"}
+      </p>
     </div>
   );
 }
