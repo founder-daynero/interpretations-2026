@@ -403,38 +403,39 @@ const RAW: [number, string, string, string][] = [
 
 /**
  * Where each Interim project is shown, from the organisers' "Interim project / exhibition spaces" sheet
- * (14 December 2026): building, floor and the room or spot as they wrote it. Projects missing from the
- * sheet keep a sample room until the organisers place them. RASA is the RAS block.
+ * (14 December 2026), corrected from the floor plans the organisers sent on 16 December (ground, 1st,
+ * 4th and 5th floors): building, floor and the room or spot. Where the two disagree, the plans win.
+ * Projects missing from both keep a sample room until the organisers place them. RASA is the RAS block.
  */
 const SPACES: Record<number, { building: string; floor: number; room: string }> = {
   1: { building: "RAQS", floor: 0, room: "003" },
   2: { building: "RAQS", floor: 0, room: "003" },
-  3: { building: "RTA", floor: 0, room: "Site-specific installations around the campus" },
+  3: { building: "RAAH", floor: 0, room: "Courtyard, on the lawn beside RAAH" },
   4: { building: "ROOH", floor: 0, room: "Mezzanine and staircase behind the clay studio" },
-  5: { building: "RAS", floor: 5, room: "504" },
-  6: { building: "RAS", floor: 0, room: "003 and the outside wall" },
+  5: { building: "RAQS", floor: 4, room: "403, faculty room" },
+  6: { building: "RAS", floor: 0, room: "001, printing, publishing and book making" },
   7: { building: "RAS", floor: 4, room: "401, and four bamboo poles in the courtyard" },
   8: { building: "ROOH", floor: 0, room: "Wall outside the clay studio, or the ROOH–RANG bridge" },
   9: { building: "RAQS", floor: 4, room: "402" },
-  10: { building: "RAQS", floor: 1, room: "1st floor landing, next to the EVS box" },
+  10: { building: "RAQS", floor: 1, room: "102, the cafe" },
   12: { building: "RAQS", floor: 0, room: "Near 003" },
-  13: { building: "RAQS", floor: 5, room: "504" },
+  13: { building: "RAS", floor: 5, room: "504" },
   14: { building: "RAAH", floor: 0, room: "001" },
   15: { building: "RAS", floor: 0, room: "Dark room, and outside the ROOH clay studio" },
-  16: { building: "RTA", floor: 0, room: "002" },
-  17: { building: "RAQS", floor: 4, room: "4th floor wall" },
+  16: { building: "RTA", floor: 0, room: "003, community kitchen" },
+  17: { building: "RAS", floor: 4, room: "Terrace" },
   18: { building: "RAS", floor: 5, room: "501 to 503" },
-  19: { building: "RTA", floor: 0, room: "Central courtyard, several installations" },
+  19: { building: "RAAH", floor: 0, room: "Courtyard, beside RAAH" },
   20: { building: "ROOH", floor: 0, room: "Garden outside the ROOH foyer, and between RAAH and RIZQ" },
-  21: { building: "RTA", floor: 0, room: "003" },
+  21: { building: "RTA", floor: 0, room: "002" },
   // "Computationally Yours" (Ujjwal Agarwal) on the organisers' list: prints in 403, screenings in 402.
   22: { building: "RAS", floor: 4, room: "403 (prints) and 402 (screenings)" },
   23: { building: "RAQS", floor: 0, room: "003 (performance), with pieces in 403" },
-  24: { building: "RTA", floor: 0, room: "Four screens around the campus" },
-  25: { building: "ROOH", floor: 0, room: "Clay studio" },
+  24: { building: "RAAH", floor: 0, room: "Exhibition and congregation space" },
+  25: { building: "ROOH", floor: 0, room: "003, clay and plaster workshop" },
   26: { building: "RAS", floor: 0, room: "Wall opposite the paint studio" },
   27: { building: "RAS", floor: 1, room: "104" },
-  29: { building: "RAQS", floor: 0, room: "Outside 003, in the space between RAS and RAQS" },
+  29: { building: "RAS", floor: 0, room: "Reception and exhibition space, where RAQS meets RAS" },
   30: { building: "RAQS", floor: 1, room: "101" },
   31: { building: "RAQS", floor: 0, room: "Courtyard by the library" },
   32: { building: "RAQS", floor: 5, room: "506, screening room" },

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { inkOn } from "@/components/OnboardingParts";
 import { ClusterIcon } from "@/components/ClusterIcon";
-import { floorName, roomPhrase } from "@/lib/domain/campus";
+import { floorName, roomLabel, roomPhrase } from "@/lib/domain/campus";
 import type { Cluster, ClusterId, Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useVisitor } from "@/lib/visitor/hooks";
@@ -262,6 +262,16 @@ function ProjectTile({
             <b className="block font-condensed text-[18px] leading-tight font-bold">{p.title}</b>
             <span className="mt-0.5 block text-[13px] text-muted">
               {c.buildingName(p.buildingId)}
+              {p.roomConfirmed && p.room ? (
+                <>
+                  {` · ${floorName(p.floor)} · `}
+                  <span
+                    className={`bg-yellow px-1 font-semibold text-fixed-ink [box-decoration-break:clone] ${roomLabel(p.room).length < 16 ? "whitespace-nowrap" : ""}`}
+                  >
+                    {roomLabel(p.room)}
+                  </span>
+                </>
+              ) : null}
               {status ? ` · ${status}` : ""}
             </span>
             <span className="mt-1.5 flex flex-wrap gap-1">

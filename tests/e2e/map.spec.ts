@@ -94,6 +94,27 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
 });
 
+test("the 2D map opens each block into its rooms on the floor you pick", async ({ page }) => {
+  await page.goto("/map?to=p10");
+  await settled(page);
+  const views = page.getByRole("group", { name: "Map view" });
+  if (await views.isVisible()) await views.getByRole("button", { name: "2D", exact: true }).click();
+  await expect(page.getByRole("img", { name: /Campus plan/ })).toBeVisible();
+  const floors = page.getByRole("group", { name: "Floor" });
+  await floors.getByRole("button", { name: "Floor 4" }).click();
+  // RAQS and RAS have sheets for the 4th floor, the rest don't.
+  const raqs = page.getByTestId("rooms-RAQS");
+  await expect(raqs).toHaveAttribute("aria-label", /403 Faculty room/);
+  await expect(raqs.locator("[data-lit]")).toHaveCount(2);
+  await expect(page.getByTestId("rooms-RTA")).toHaveCount(0);
+  // Every block has its ground floor.
+  await floors.getByRole("button", { name: "Ground floor" }).click();
+  for (const id of ["RTA", "RAQS", "RAS", "RANG", "ROOH", "RAAH", "RIZQ"]) {
+    await expect(page.getByTestId(`rooms-${id}`)).toBeAttached();
+  }
+  await expect(page.getByTestId("rooms-RTA")).toHaveAttribute("aria-label", /003 Community kitchen/);
+});
+
 test("the map shows where you are, following your last badge", async ({ page }) => {
   await page.goto("/map");
   // Nothing scanned or picked yet: everyone comes in at the Rooh reception, so the route starts there.

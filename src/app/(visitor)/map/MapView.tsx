@@ -199,7 +199,10 @@ function MapInner() {
       ? floorChoice
       : (mode === "3d" || mode === "2d") && firstLeg && firstLeg.buildingId !== OUTDOORS
         ? firstLeg.floor
-        : null;
+        : // On the flat plan the walk across the courtyard shows the ground floor's rooms.
+          mode === "2d" && firstLeg
+          ? 0
+          : null;
   const [step, setStep] = useState({ key: "", i: 0 });
   // The step cards are open: draw the step being read bold and fade the rest of the route.
   // The steps are always in view beside the destination, so the step being read is always drawn bold.
@@ -225,6 +228,9 @@ function MapInner() {
       // The cards cover the lower part of the plan: leave room below the stretch.
       const h = Math.max(...zs) + pad - z;
       setBox2d({ x, z, w: Math.max(...xs) + pad - x, h: h * 1.6, key: Date.now() });
+      // Open the step's floor, so the rooms along the way are drawn; outdoors that's the ground floor.
+      if (leg) setFloor(leg.buildingId === OUTDOORS ? 0 : leg.kind === "lift" ? (leg.toFloor ?? leg.floor) : leg.floor);
+      return;
     } else if (mode !== "3d") return;
     else if (seg && seg.length > 1) {
       const xs = seg.map((p) => p.x);

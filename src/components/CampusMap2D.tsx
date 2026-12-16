@@ -3,14 +3,19 @@
  * The campus as a plan you can read at a glance: the 2D view beside the 3D campus, and the fallback when
  * WebGL is off. It works with keyboard and screen readers.
  *
- * Depth without 3D: every block is drawn as a stack of floor bands under its roof (brick ground floor,
- * white floors above, as on the 3D model), so the plan reads as buildings rather than flat boxes. Picking
- * a floor lights that band in yellow on every block and fades the stops on other floors; each stop carries
- * its floor in a small badge. Drag to move, pinch or scroll to zoom, or use the buttons.
+ * A flat plan drawn from the organisers' floor sheets, not from the 3D model: each block has its real
+ * outline, and picking a floor opens every block with a sheet for it into its rooms (every ground floor;
+ * RAQS and RAS on 1, 4 and 5). White rooms with ink walls, grey stairs, lifts and toilets, lawn where it's
+ * open to the sky, and yellow where a project is on. Projects sit in their rooms; stops on other floors
+ * fade, and each carries its floor in a small badge. Drag to move, pinch or scroll to zoom, or use the
+ * buttons. The 3D campus keeps its own simpler blocks.
  */
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { COURTYARD, LANDMARKS } from "@/lib/domain/seed";
+import { COURTYARD } from "@/lib/domain/seed";
 import { projectPosition } from "@/lib/domain/campus";
+import { type Corner, type FlatFloor, flatFloor, GROUND_FLOORS, insidePolygon, toFlat } from "@/lib/domain/floorplans";
+import { PLAN_SPOTS } from "@/lib/domain/spots";
+import { currentPin } from "@/lib/domain/types";
 import type { Point } from "@/lib/domain/types";
 import { inkOn } from "@/lib/theme";
 import { useCatalog } from "@/lib/visitor/catalog-context";
@@ -18,11 +23,7 @@ import { usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { routeGeometry } from "@/lib/visitor/route-geometry";
 import { type Pointer, pointerIcon } from "@/lib/streetview/pointers";
 
-const toDeg = (r: number) => (-r * 180) / Math.PI;
 const floorShort = (f: number) => (f === 0 ? "G" : String(f));
-/** Height of one floor band on the plan, in plan units. */
-const BAND = 0.75;
-const BRICK = "#b65a3c";
 
 /**
  * The plan's look: a pale sage plate, a lawn courtyard, white blocks outlined in pink, the route in yellow
@@ -49,6 +50,28 @@ export interface Box {
 }
 
 const pts = (p: Point[]) => p.map((q) => `${q.x},${q.z}`).join(" ");
+const poly = (p: Corner[]) => p.map(([x, z]) => `${x},${z}`).join(" ");
+const isInterim = (p: { exhibition?: string | null }) => !p.exhibition || p.exhibition === "interim";
+const middle = (p: Corner[]) => {
+  const xs = p.map((q) => q[0]);
+  const zs = p.map((q) => q[1]);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
+};
+/** The balance point of a polygon, which stays inside an L-shaped block where its box's middle may not. */
+const centroid = (p: Corner[]) => {
+  let a = 0;
+  let x = 0;
+  let z = 0;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const k = p[j][0] * p[i][1] - p[i][0] * p[j][1];
+    a += k;
+    x += (p[j][0] + p[i][0]) * k;
+    z += (p[j][1] + p[i][1]) * k;
+  }
+  return { x: x / (3 * a), z: z / (3 * a) };
+};
+const spanX = (p: Corner[]) => Math.max(...p.map((q) => q[0])) - Math.min(...p.map((q) => q[0]));
+const spanZ = (p: Corner[]) => Math.max(...p.map((q) => q[1])) - Math.min(...p.map((q) => q[1]));
 
 export function CampusMap2D({
   showAll = true,
@@ -108,6 +131,43 @@ export function CampusMap2D({
     return { x, z, w: Math.max(...xs) + pad - x, h: Math.max(...zs) + pad - z };
   }, [c.buildings, c.gates]);
   const pinned = new Set(stops.map((x) => x.id));
+
+  // Where each project sits on the flat plan: its room from the floor sheets, unless the team has pinned its
+  // door in street view.
+  const placed = useMemo(() => {
+    const at = new Map<string, Point>();
+    for (const p of c.projects) {
+      if (!isInterim(p) || currentPin(p)) continue;
+      const s = PLAN_SPOTS[p.n];
+      if (!s || s.building !== p.buildingId || s.floor !== p.floor) continue;
+      const q = p.floor === 0 ? toFlat(s.x, s.z) : flatFloor(p.buildingId, p.floor)?.pins.get(p.n);
+      if (q) at.set(p.id, { x: q[0], z: q[1] });
+    }
+    return at;
+  }, [c.projects]);
+  const where = (id: string, x: number, z: number): Point => placed.get(id) ?? { x, z };
+
+  // The picked floor's rooms, block by block, lit where a project on that floor sits.
+  const rooms = useMemo(() => {
+    const out = new Map<string, { plan: FlatFloor; lit: Set<number> }>();
+    if (floor === null) return out;
+    for (const b of c.buildings) {
+      const plan = flatFloor(b.id, floor);
+      if (!plan) continue;
+      const lit = new Set(plan.alsoInUse);
+      for (const p of c.projects) {
+        if (p.buildingId !== b.id || p.floor !== floor) continue;
+        const q = placed.get(p.id);
+        if (!q) continue;
+        const i = plan.parts.findIndex(
+          (part) => part.kind !== "c" && part.kind !== "v" && insidePolygon([q.x, q.z], part.pts),
+        );
+        if (i >= 0) lit.add(i);
+      }
+      out.set(b.id, { plan, lit });
+    }
+    return out;
+  }, [c.buildings, c.projects, floor, placed]);
 
   // The visible part of the plan. Starts at the whole campus.
   const [view, setView] = useState<Box>(full);
@@ -237,11 +297,6 @@ export function CampusMap2D({
       }
     : {};
 
-  // Blocks drawn back to front (north first), so a nearer block's floors overlap the one behind.
-  const blocks = [
-    ...c.buildings.map((b) => ({ ...b, bands: b.upperFloors + 1, building: true })),
-    ...LANDMARKS.map((l) => ({ ...l, bands: 1, building: false, upperFloors: 0 })),
-  ].sort((a, b) => a.z - b.z);
   const activeKey = activeLeg?.length ? `${activeLeg[0].x},${activeLeg[0].z},${activeLeg.length}` : "";
 
   const plan2d = (
@@ -305,50 +360,60 @@ export function CampusMap2D({
             </text>
           </g>
         ))}
-      {blocks.map((b) => {
-        const rect = (fill: string, stroke: string, sw: number) => (
-          <rect x={-b.w / 2} y={-b.d / 2} width={b.w} height={b.d} fill={fill} stroke={stroke} strokeWidth={sw} />
-        );
-        const at = `rotate(${toDeg(b.rotation)})`;
+      {/* The canteen isn't on the floor sheets, so it isn't drawn here rather than guessed. */}
+      {c.buildings.map((b) => {
+        const outline = GROUND_FLOORS[b.id]?.outline;
+        if (!outline) return null;
+        const open = rooms.get(b.id);
         return (
           <g
             key={b.id}
-            onClick={() => b.building && onSelectBuilding?.(b.id)}
-            style={{ cursor: b.building && onSelectBuilding ? "pointer" : undefined }}
+            onClick={() => onSelectBuilding?.(b.id)}
+            style={{ cursor: onSelectBuilding ? "pointer" : undefined }}
           >
-            {/* The stack, ground floor lowest: each band shows as a sliver under the one above it. */}
-            <g filter="url(#block-shadow)">
-              {Array.from({ length: b.bands }, (_, i) => {
-                const f = i;
-                const lit = floor === f && b.building;
-                return (
-                  <g key={f} transform={`translate(${b.x} ${b.z + (b.bands - f) * BAND}) ${at}`}>
-                    {rect(
-                      lit ? "#fbed21" : f === 0 ? BRICK : f % 2 ? "#ebe6df" : "#f7f4ef",
-                      lit ? "#111111" : "#bfaea4",
-                      lit ? 0.3 : 0.18,
-                    )}
-                  </g>
-                );
-              })}
-            </g>
-            <g transform={`translate(${b.x} ${b.z}) ${at}`}>
-              {rect("#ffffff", b.building ? "var(--here)" : "#c9b9b0", b.building ? 0.6 : 0.3)}
+            <polygon
+              points={poly(open?.plan.outline ?? outline)}
+              fill={floor !== null && !open ? "#f7f7f2" : "#ffffff"}
+              filter="url(#block-shadow)"
+            />
+            {open && <Rooms id={b.id} floor={floor ?? 0} {...open} />}
+            <polygon points={poly(open?.plan.outline ?? outline)} fill="none" stroke="var(--here)" strokeWidth={0.6} />
+          </g>
+        );
+      })}
+      {c.buildings.map((b) => {
+        const outline = GROUND_FLOORS[b.id]?.outline;
+        if (!outline) return null;
+        // RANG sits right under RTA, so its name goes below it.
+        const below = b.id === "RANG";
+        const top = below ? Math.max(...outline.map((q) => q[1])) + 3.3 : Math.min(...outline.map((q) => q[1]));
+        const mid = middle(outline);
+        return (
+          <g key={`name-${b.id}`} className="pointer-events-none">
+            <text
+              x={mid.x}
+              y={top - 0.9}
+              textAnchor="middle"
+              fontSize={2.6}
+              fill="#000000"
+              stroke="var(--panel)"
+              strokeWidth={0.7}
+              paintOrder="stroke"
+              style={{ fontFamily: "var(--font-heading), sans-serif" }}
+            >
+              {b.name}
+            </text>
+            {floor !== null && !rooms.has(b.id) && (
               <text
-                y={b.building ? -b.d / 2 + 3.2 : 0.6}
+                x={centroid(outline).x}
+                y={centroid(outline).z}
                 textAnchor="middle"
-                fontSize={b.building ? 3 : 1.6}
-                fill={b.building ? "#000000" : "var(--muted)"}
-                style={b.building ? { fontFamily: "var(--font-heading), sans-serif" } : undefined}
+                fontSize={1.2}
+                fill="var(--muted)"
               >
-                {b.name}
+                {floor === 0 ? "Ground floor" : `Floor ${floor}`}: no plan yet
               </text>
-              {b.building && floor !== null && (
-                <text y={-b.d / 2 + 5.6} textAnchor="middle" fontSize={1.7} fontWeight={700} fill="var(--muted)">
-                  {floor === 0 ? "Ground floor" : `Floor ${floor}`}
-                </text>
-              )}
-            </g>
+            )}
           </g>
         );
       })}
@@ -356,7 +421,8 @@ export function CampusMap2D({
         c.projects
           .filter((p) => !pinned.has(p.id))
           .map((p) => {
-            const q = projectPosition(p, c);
+            const pos = projectPosition(p, c);
+            const q = where(p.id, pos.x, pos.z);
             const got = s.collected.includes(p.id);
             return (
               <circle
@@ -431,7 +497,8 @@ export function CampusMap2D({
           />
         </g>
       )}
-      {stops.map((st) => {
+      {stops.map((at) => {
+        const st = at.kind === "project" ? { ...at, ...where(at.id, at.x, at.z) } : at;
         const off = floor !== null && st.floor !== floor;
         const r = st.index === 1 ? 2.5 : 2.1;
         return (
@@ -565,5 +632,84 @@ export function CampusMap2D({
         )}
       </div>
     </div>
+  );
+}
+
+/** One floor's rooms inside a block on the flat plan, labelled where they're big enough to read. */
+function Rooms({ id, floor, plan, lit }: { id: string; floor: number; plan: FlatFloor; lit: Set<number> }) {
+  const names = plan.parts
+    .filter((part) => part.kind === "r" || part.kind === "t")
+    .map((part) => [part.number, part.label].filter(Boolean).join(" "))
+    .filter(Boolean);
+  return (
+    <g
+      data-testid={`rooms-${id}`}
+      aria-label={`${id}, ${floor === 0 ? "ground floor" : `floor ${floor}`} rooms: ${names.join(", ")}`}
+    >
+      <polygon points={poly(plan.outline)} fill="#f7f7f2" />
+      {plan.parts.map((part, i) => {
+        const on = lit.has(i);
+        const fill =
+          part.kind === "c"
+            ? "#d4d9cc"
+            : part.kind === "v"
+              ? "var(--lawn)"
+              : on
+                ? "#fbed21"
+                : part.kind === "t"
+                  ? "#f7f7f2"
+                  : "#ffffff";
+        const open = part.kind === "t" || part.kind === "v";
+        return (
+          <polygon
+            key={i}
+            data-lit={on || undefined}
+            points={poly(part.pts)}
+            fill={fill}
+            stroke={part.kind === "v" ? "#a9bd8c" : "#111111"}
+            strokeWidth={open ? 0.1 : 0.16}
+            strokeDasharray={open ? "0.35 0.3" : undefined}
+            strokeLinejoin="round"
+          />
+        );
+      })}
+      {plan.parts.map((part, i) => {
+        const m = middle(part.pts);
+        const w = spanX(part.pts);
+        const h = spanZ(part.pts);
+        const number = part.number && w >= 2 && h >= 1.8 ? part.number : "";
+        const size = part.kind === "c" ? 0.62 : 0.68;
+        const label = part.label && h >= 1.4 && part.label.length * size * 0.56 <= w - 0.8 ? part.label : "";
+        if (!number && !label) return null;
+        return (
+          <g key={`t${i}`} className="pointer-events-none">
+            {number && (
+              <text
+                x={m.x}
+                y={m.z - (label ? 0.15 : -0.4)}
+                textAnchor="middle"
+                fontSize={1.1}
+                fill="#111111"
+                style={{ fontFamily: "var(--font-heading), sans-serif" }}
+              >
+                {number}
+              </text>
+            )}
+            {label && (
+              <text
+                x={m.x}
+                y={m.z + (number ? 0.85 : 0.22)}
+                textAnchor="middle"
+                fontSize={size}
+                fontWeight={600}
+                fill={part.kind === "c" ? "#5d5d57" : "#111111"}
+              >
+                {label}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </g>
   );
 }
