@@ -51,3 +51,7 @@ supabase/.branches
 
 # local media for the insta360 pipeline
 /media
+
+# Static demo build (scripts/build-demo.mjs)
+/.demo-build/
+/demo-dist/
