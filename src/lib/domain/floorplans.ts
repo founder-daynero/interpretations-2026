@@ -138,178 +138,1233 @@ export const FLOOR_PLANS: Record<string, FloorPlanData> = {
 };
 
 /**
- * Ground floors of all seven blocks, traced from the organisers' ground floor sheet (16 December 2026). Unlike
- * the upper sheets this one is to scale and placed on the campus, so the boxes are in each block's own units:
- * x along its width, z along its depth, from its centre, as drawn on the map. Where the block on the map is
- * not quite the real one, the rooms keep their real places and the map trims what falls outside.
+ * The flat 2D campus plan, drawn from the organisers' ground floor sheet (16 December 2026) rather than from
+ * the 3D model's boxes. Each block keeps its real outline and its rooms keep their real shapes: the sheet is
+ * placed on the campus by turning, moving and scaling it as one piece (no stretching), fitted to the seven
+ * building centres, so it lands within about two metres of the 3D campus. Corners are in campus units.
  */
-export interface GroundPlan {
-  outline: [number, number, number, number];
-  parts: PlanPart[];
+export type Corner = [number, number];
+export interface FlatPart {
+  kind: PartKind;
+  pts: Corner[];
+  label: string;
+  number: string;
+}
+export interface FlatFloor {
+  outline: Corner[];
+  parts: FlatPart[];
+  /** Where each project on an upper sheet sits, by project number. */
+  pins: Map<number, Corner>;
+  alsoInUse: Set<number>;
 }
 
-export const GROUND_PLANS: Record<string, GroundPlan> = {
+export const GROUND_FLOORS: Record<string, { outline: Corner[]; parts: FlatPart[] }> = {
   RTA: {
-    outline: [-4.34, -11.86, 8.86, 11.77],
+    outline: [
+      [-34.0, -24.74],
+      [-21.27, -22.83],
+      [-22.59, -13.17],
+      [-21.72, -13.04],
+      [-22.59, -7.23],
+      [-23.38, -7.35],
+      [-24.26, -1.49],
+      [-32.17, -2.67],
+      [-32.31, -1.73],
+      [-37.65, -2.53],
+      [-35.73, -15.39],
+      [-35.41, -15.34],
+    ],
     parts: [
-      { kind: "r", box: [-3.69, -11.73, 2.16, -6.61], label: "", number: "002" },
-      { kind: "c", box: [2.16, -10.86, 4.23, -6.36], label: "Lift", number: "" },
-      { kind: "v", box: [4.23, -10.61, 8.73, -5.86], label: "", number: "" },
-      { kind: "r", box: [-3.69, -6.61, 0.86, -1.48], label: "", number: "001" },
-      { kind: "c", box: [2.16, -6.36, 4.23, -2.48], label: "Stairs", number: "" },
-      { kind: "r", box: [4.23, -5.86, 8.61, -0.48], label: "Community kitchen", number: "003" },
-      { kind: "c", box: [-4.27, -2.11, -1.77, 1.14], label: "WC", number: "" },
-      { kind: "c", box: [-4.27, 1.14, -0.64, 4.14], label: "Stairs", number: "" },
-      { kind: "c", box: [-4.27, 4.14, -2.39, 6.14], label: "Lift", number: "" },
-      { kind: "v", box: [0.86, 0.27, 5.61, 5.27], label: "", number: "" },
-      { kind: "r", box: [5.61, 0.64, 8.86, 6.02], label: "Exhibition", number: "" },
-      { kind: "r", box: [-4.34, 6.39, 0.73, 11.02], label: "", number: "005" },
-      { kind: "t", box: [0.73, 6.14, 4.36, 11.64], label: "", number: "" },
-      { kind: "r", box: [4.36, 5.64, 8.61, 11.64], label: "", number: "004" },
+      {
+        kind: "r",
+        pts: [
+          [-33.94, -24.68],
+          [-29.31, -23.98],
+          [-30.01, -19.34],
+          [-34.63, -20.03],
+        ],
+        label: "",
+        number: "002",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-28.03, -23.79],
+          [-25.98, -23.49],
+          [-26.63, -19.08],
+          [-28.69, -19.39],
+        ],
+        label: "Lift",
+        number: "",
+      },
+      {
+        kind: "v",
+        pts: [
+          [-25.98, -23.49],
+          [-21.28, -22.78],
+          [-21.95, -18.26],
+          [-26.65, -18.96],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-34.63, -20.03],
+          [-29.88, -19.32],
+          [-30.6, -14.5],
+          [-35.35, -15.21],
+        ],
+        label: "",
+        number: "001",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-28.58, -19.25],
+          [-26.65, -18.96],
+          [-27.21, -15.25],
+          [-29.13, -15.54],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-26.66, -18.89],
+          [-21.84, -18.17],
+          [-22.57, -13.3],
+          [-24.42, -13.57],
+          [-24.16, -15.3],
+          [-27.13, -15.75],
+        ],
+        label: "Community kitchen",
+        number: "003",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-35.75, -15.26],
+          [-33.2, -14.88],
+          [-33.59, -12.29],
+          [-36.14, -12.67],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-36.21, -12.17],
+          [-32.55, -11.63],
+          [-32.83, -9.77],
+          [-36.49, -10.32],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-36.69, -8.96],
+          [-34.64, -8.65],
+          [-34.9, -6.92],
+          [-36.95, -7.23],
+        ],
+        label: "Lift",
+        number: "",
+      },
+      {
+        kind: "v",
+        pts: [
+          [-30.84, -12.89],
+          [-26.02, -12.17],
+          [-26.73, -7.47],
+          [-31.55, -8.19],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-25.8, -13.65],
+          [-21.72, -13.04],
+          [-22.59, -7.23],
+          [-26.67, -7.84],
+        ],
+        label: "Exhibition",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-36.87, -7.27],
+          [-31.6, -6.48],
+          [-32.31, -1.73],
+          [-37.58, -2.52],
+        ],
+        label: "Model making",
+        number: "005",
+      },
+      {
+        kind: "t",
+        pts: [
+          [-31.35, -8.16],
+          [-28.33, -7.71],
+          [-27.59, -2.54],
+          [-27.67, -2.0],
+          [-32.17, -2.67],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-28.33, -7.71],
+          [-23.44, -6.98],
+          [-24.26, -1.49],
+          [-26.06, -1.76],
+          [-25.98, -2.3],
+          [-27.59, -2.54],
+        ],
+        label: "Drafting space",
+        number: "004",
+      },
     ],
   },
   RAQS: {
-    outline: [-9.88, -9.93, 8.62, 5.82],
+    outline: [
+      [-10.63, -25.32],
+      [-4.87, -23.02],
+      [-4.64, -23.6],
+      [-1.62, -22.4],
+      [-1.85, -21.82],
+      [5.54, -18.88],
+      [3.18, -12.96],
+      [4.16, -12.57],
+      [1.66, -6.3],
+      [-15.48, -13.12],
+    ],
     parts: [
-      { kind: "r", box: [-9.55, -9.88, -5.12, -3.48], label: "Sound floor", number: "004" },
-      { kind: "r", box: [-5.12, -9.31, -3.12, -5.56], label: "Green room", number: "" },
-      { kind: "c", box: [-3.12, -9.18, 0.12, -5.43], label: "WC", number: "" },
-      { kind: "c", box: [0.12, -8.18, 2.0, -3.93], label: "Stairs", number: "" },
-      { kind: "c", box: [2.0, -7.43, 3.62, -3.93], label: "Lift", number: "" },
-      { kind: "r", box: [3.62, -7.43, 8.0, -0.31], label: "Green screen", number: "001" },
-      { kind: "v", box: [-9.55, -3.48, -8.12, -1.43], label: "", number: "" },
-      { kind: "c", box: [-8.12, -3.18, -4.25, -0.93], label: "Stairs", number: "" },
-      { kind: "v", box: [-2.62, -2.06, 0.5, 0.32], label: "", number: "" },
-      { kind: "r", box: [-9.8, -0.93, -1.88, 3.82], label: "Acoustic room", number: "003" },
-      { kind: "r", box: [-1.88, 1.44, 0.38, 4.82], label: "Classroom", number: "" },
-      { kind: "r", box: [0.38, 0.19, 3.88, 5.57], label: "Equipment store", number: "002" },
-      { kind: "t", box: [3.88, -0.31, 8.62, 5.82], label: "", number: "" },
+      {
+        kind: "r",
+        pts: [
+          [-10.63, -25.32],
+          [-6.84, -23.81],
+          [-8.09, -20.67],
+          [-6.11, -19.89],
+          [-7.25, -17.03],
+          [-13.01, -19.32],
+        ],
+        label: "Sound floor",
+        number: "004",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-6.84, -23.81],
+          [-4.87, -23.02],
+          [-6.11, -19.89],
+          [-8.09, -20.67],
+        ],
+        label: "Green room",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-4.64, -23.6],
+          [-1.62, -22.4],
+          [-3.1, -18.69],
+          [-6.11, -19.89],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-1.85, -21.82],
+          [-0.11, -21.13],
+          [-1.95, -16.48],
+          [-3.7, -17.18],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-0.11, -21.13],
+          [1.29, -20.57],
+          [-0.56, -15.93],
+          [-1.95, -16.48],
+        ],
+        label: "Lift",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [1.29, -20.57],
+          [5.54, -18.88],
+          [3.18, -12.96],
+          [-1.07, -14.65],
+        ],
+        label: "Green screen",
+        number: "001",
+      },
+      {
+        kind: "v",
+        pts: [
+          [-13.01, -19.32],
+          [-11.55, -18.74],
+          [-12.23, -17.02],
+          [-13.7, -17.6],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-11.55, -18.74],
+          [-7.95, -17.31],
+          [-8.63, -15.59],
+          [-12.23, -17.02],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "v",
+        pts: [
+          [-6.5, -16.54],
+          [-3.6, -15.39],
+          [-4.22, -13.83],
+          [-7.12, -14.99],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-13.7, -17.6],
+          [-4.1, -13.79],
+          [-4.71, -12.25],
+          [-6.92, -13.13],
+          [-8.09, -10.18],
+          [-15.48, -13.12],
+        ],
+        label: "Acoustic room",
+        number: "003",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-6.92, -13.13],
+          [-4.71, -12.25],
+          [-5.89, -9.3],
+          [-8.09, -10.18],
+        ],
+        label: "Classroom",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-4.1, -13.79],
+          [-1.01, -12.56],
+          [-2.8, -8.07],
+          [-5.89, -9.3],
+        ],
+        label: "Equipment store",
+        number: "002",
+      },
+      {
+        kind: "t",
+        pts: [
+          [-0.3, -14.35],
+          [4.16, -12.57],
+          [1.66, -6.3],
+          [-2.8, -8.07],
+        ],
+        label: "",
+        number: "",
+      },
     ],
   },
   RAS: {
-    outline: [-8.41, -6.14, 9.91, 8.36],
+    outline: [
+      [7.76, -17.87],
+      [12.41, -16.17],
+      [12.54, -16.53],
+      [15.71, -15.37],
+      [15.92, -15.96],
+      [17.57, -15.36],
+      [17.25, -14.49],
+      [24.77, -11.76],
+      [20.04, 1.02],
+      [11.53, -2.07],
+      [11.47, -1.89],
+      [9.59, -2.57],
+      [9.66, -2.76],
+      [3.3, -5.6],
+    ],
     parts: [
-      { kind: "r", box: [-8.34, -6.06, -3.59, -1.14], label: "", number: "003" },
-      { kind: "r", box: [-8.34, -1.14, -3.59, 6.74], label: "Reception and exhibition", number: "" },
-      { kind: "c", box: [-3.46, -6.01, -0.21, -1.89], label: "WC", number: "" },
-      { kind: "c", box: [-0.21, -6.26, 2.04, -1.89], label: "Stairs", number: "" },
-      { kind: "c", box: [2.91, -5.39, 4.91, -1.76], label: "Lift", number: "" },
-      { kind: "v", box: [-1.34, -0.64, 3.41, 3.11], label: "", number: "" },
-      { kind: "c", box: [-3.21, 0.86, -1.34, 3.11], label: "Stairs", number: "" },
-      { kind: "r", box: [4.91, -5.14, 9.79, 3.61], label: "Print studio", number: "001" },
-      { kind: "c", box: [-3.09, 4.49, -0.96, 7.24], label: "WC", number: "" },
-      { kind: "c", box: [-0.96, 4.24, 1.29, 8.11], label: "Stairs", number: "" },
-      { kind: "r", box: [1.29, 4.49, 5.29, 8.36], label: "Dark room", number: "002" },
-      { kind: "t", box: [5.29, 3.61, 9.91, 8.36], label: "", number: "" },
+      {
+        kind: "r",
+        pts: [
+          [7.87, -17.75],
+          [12.2, -16.17],
+          [10.55, -11.66],
+          [6.23, -13.23],
+        ],
+        label: "",
+        number: "003",
+      },
+      {
+        kind: "r",
+        pts: [
+          [6.23, -13.23],
+          [10.55, -11.66],
+          [7.79, -4.07],
+          [3.47, -5.65],
+        ],
+        label: "Reception and exhibition",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [12.38, -16.1],
+          [15.44, -14.99],
+          [14.27, -11.77],
+          [11.21, -12.89],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [15.76, -15.88],
+          [17.53, -15.24],
+          [16.03, -11.13],
+          [14.27, -11.77],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [18.48, -13.83],
+          [20.07, -13.25],
+          [19.35, -11.26],
+          [17.75, -11.84],
+        ],
+        label: "Lift",
+        number: "",
+      },
+      {
+        kind: "v",
+        pts: [
+          [12.51, -10.74],
+          [16.97, -9.11],
+          [15.8, -5.9],
+          [11.34, -7.52],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [10.14, -9.95],
+          [11.98, -9.28],
+          [11.34, -7.52],
+          [9.5, -8.19],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [20.12, -13.37],
+          [24.63, -11.73],
+          [21.63, -3.51],
+          [17.12, -5.15],
+        ],
+        label: "Print studio",
+        number: "001",
+      },
+      {
+        kind: "c",
+        pts: [
+          [8.44, -5.65],
+          [10.44, -4.92],
+          [9.67, -2.8],
+          [7.68, -3.53],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [10.91, -6.21],
+          [12.79, -5.53],
+          [11.47, -1.89],
+          [9.59, -2.57],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [12.41, -4.47],
+          [16.28, -3.06],
+          [15.41, -0.66],
+          [11.53, -2.07],
+        ],
+        label: "Dark room",
+        number: "002",
+      },
+      {
+        kind: "t",
+        pts: [
+          [17.22, -5.11],
+          [21.63, -3.51],
+          [19.99, 1.0],
+          [15.58, -0.6],
+        ],
+        label: "",
+        number: "",
+      },
     ],
   },
   RANG: {
-    outline: [-7.29, -12.69, 6.71, 12.56],
+    outline: [
+      [-37.81, -0.82],
+      [-33.47, -0.29],
+      [-33.46, 0.47],
+      [-26.56, 1.31],
+      [-26.59, 1.56],
+      [-24.73, 1.79],
+      [-25.49, 6.99],
+      [-24.75, 7.08],
+      [-25.65, 14.4],
+      [-26.64, 14.27],
+      [-27.76, 22.95],
+      [-40.42, 21.27],
+      [-39.25, 11.77],
+      [-39.72, 11.71],
+      [-39.35, 8.68],
+      [-39.75, 8.63],
+      [-39.51, 6.65],
+      [-38.74, 6.74],
+    ],
     parts: [
-      { kind: "r", box: [-6.29, -12.62, -1.41, -6.82], label: "Weaving workshop", number: "001" },
-      { kind: "t", box: [-1.41, -11.07, 1.71, -5.19], label: "", number: "" },
-      { kind: "r", box: [1.71, -9.57, 6.59, -4.07], label: "Storage", number: "002" },
-      { kind: "c", box: [-6.41, -7.69, -4.41, -5.57], label: "Lift", number: "" },
-      { kind: "c", box: [-6.79, -4.82, -3.04, -2.57], label: "Stairs", number: "" },
-      { kind: "c", box: [-6.79, -2.57, -3.04, 0.68], label: "WC", number: "" },
-      { kind: "v", box: [-1.91, -5.19, 3.21, 0.68], label: "", number: "" },
-      { kind: "r", box: [3.21, -4.07, 6.71, 2.43], label: "Exhibition", number: "" },
-      { kind: "r", box: [-7.21, 0.93, -0.41, 11.31], label: "Weaving workshop", number: "004" },
-      { kind: "c", box: [0.71, 4.93, 5.71, 7.68], label: "Stairs", number: "" },
-      { kind: "r", box: [-1.04, 7.81, 5.09, 12.43], label: "", number: "003" },
+      {
+        kind: "r",
+        pts: [
+          [-37.81, -0.82],
+          [-33.47, -0.29],
+          [-33.39, 4.63],
+          [-38.39, 3.89],
+        ],
+        label: "Weaving workshop",
+        number: "001",
+      },
+      {
+        kind: "t",
+        pts: [
+          [-33.46, 0.47],
+          [-26.56, 1.31],
+          [-26.68, 2.31],
+          [-29.71, 1.93],
+          [-30.3, 6.72],
+          [-33.6, 6.32],
+          [-33.39, 4.63],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-29.69, 1.81],
+          [-24.93, 2.39],
+          [-25.53, 7.31],
+          [-30.3, 6.72],
+        ],
+        label: "Storage",
+        number: "002",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-38.39, 3.89],
+          [-36.48, 4.13],
+          [-36.67, 5.74],
+          [-38.58, 5.5],
+        ],
+        label: "Lift",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-38.83, 6.86],
+          [-35.1, 7.32],
+          [-35.33, 9.18],
+          [-39.06, 8.72],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-39.35, 8.68],
+          [-35.33, 9.18],
+          [-35.71, 12.2],
+          [-39.72, 11.71],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "v",
+        pts: [
+          [-33.6, 6.32],
+          [-28.76, 6.91],
+          [-29.33, 11.55],
+          [-34.17, 10.96],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-28.76, 6.91],
+          [-24.79, 7.4],
+          [-25.65, 14.4],
+          [-29.62, 13.91],
+        ],
+        label: "Exhibition",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-39.25, 11.77],
+          [-32.78, 12.56],
+          [-33.94, 22.07],
+          [-40.42, 21.27],
+        ],
+        label: "Weaving workshop",
+        number: "004",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-29.6, 13.78],
+          [-26.38, 14.18],
+          [-26.65, 16.41],
+          [-29.88, 16.02],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-31.12, 15.87],
+          [-26.4, 16.44],
+          [-26.65, 18.43],
+          [-31.36, 17.85],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-33.4, 17.6],
+          [-27.19, 18.36],
+          [-27.76, 22.95],
+          [-33.95, 22.14],
+        ],
+        label: "",
+        number: "003",
+      },
     ],
   },
   ROOH: {
-    outline: [-6.98, -8.25, 9.39, 6.5],
+    outline: [
+      [-19.05, 6.73],
+      [-14.62, 6.61],
+      [-14.62, 6.11],
+      [-12.5, 6.11],
+      [-12.5, 6.41],
+      [-3.12, 6.11],
+      [-2.75, 19.36],
+      [-7.12, 19.36],
+      [-7.12, 20.73],
+      [-9.0, 20.73],
+      [-9.0, 19.73],
+      [-13.5, 19.73],
+      [-13.5, 20.56],
+      [-19.45, 20.61],
+      [-19.45, 16.98],
+      [-18.62, 16.98],
+    ],
     parts: [
-      { kind: "r", box: [-6.86, -8.0, -1.73, 1.5], label: "Clay and plaster workshop", number: "003" },
-      { kind: "t", box: [-6.73, 1.5, -0.98, 6.5], label: "Workshop extension", number: "" },
-      { kind: "c", box: [-2.36, -8.25, -0.61, -4.62], label: "Stairs", number: "" },
-      { kind: "r", box: [1.27, -8.0, 3.27, -4.62], label: "Kiln room", number: "004" },
-      { kind: "r", box: [3.27, -8.0, 6.64, -3.0], label: "", number: "001" },
-      { kind: "v", box: [-0.23, -3.62, 3.64, 0.5], label: "", number: "" },
-      { kind: "t", box: [3.64, -3.0, 8.77, 1.5], label: "", number: "" },
-      { kind: "c", box: [0.02, 1.88, 3.14, 5.88], label: "WC", number: "" },
-      { kind: "c", box: [3.14, 1.88, 5.14, 5.88], label: "Stairs", number: "" },
-      { kind: "c", box: [6.39, 2.0, 7.77, 5.88], label: "Lift", number: "" },
-      { kind: "r", box: [7.77, 2.0, 9.27, 5.88], label: "Shop", number: "002" },
+      {
+        kind: "r",
+        pts: [
+          [-19.0, 6.73],
+          [-14.5, 6.61],
+          [-14.5, 9.61],
+          [-14.05, 9.61],
+          [-13.92, 14.61],
+          [-18.62, 16.56],
+        ],
+        label: "Clay and plaster workshop",
+        number: "003",
+      },
+      {
+        kind: "t",
+        pts: [
+          [-18.62, 16.56],
+          [-13.92, 14.61],
+          [-13.5, 14.61],
+          [-13.5, 20.56],
+          [-19.45, 20.61],
+          [-19.45, 16.98],
+        ],
+        label: "Workshop extension",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-14.5, 6.11],
+          [-12.5, 6.11],
+          [-12.5, 9.61],
+          [-14.5, 9.61],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-10.62, 6.23],
+          [-8.62, 6.23],
+          [-8.62, 9.48],
+          [-10.62, 9.48],
+        ],
+        label: "Kiln room",
+        number: "004",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-8.62, 6.23],
+          [-5.25, 6.23],
+          [-5.25, 11.23],
+          [-8.62, 11.23],
+        ],
+        label: "",
+        number: "001",
+      },
+      {
+        kind: "v",
+        pts: [
+          [-12.37, 10.48],
+          [-8.5, 10.48],
+          [-8.5, 14.48],
+          [-12.37, 14.48],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "t",
+        pts: [
+          [-8.5, 11.23],
+          [-3.12, 11.23],
+          [-3.12, 15.61],
+          [-8.5, 15.61],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-12.25, 15.98],
+          [-9.12, 15.98],
+          [-9.12, 19.73],
+          [-12.25, 19.73],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-9.12, 15.98],
+          [-7.12, 15.98],
+          [-7.12, 19.36],
+          [-9.12, 19.36],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [-6.0, 15.73],
+          [-4.25, 15.73],
+          [-4.25, 19.36],
+          [-6.0, 19.36],
+        ],
+        label: "Lift",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [-4.25, 15.73],
+          [-2.75, 15.73],
+          [-2.75, 19.36],
+          [-4.25, 19.36],
+        ],
+        label: "Shop",
+        number: "002",
+      },
     ],
   },
   RAAH: {
-    outline: [-9.32, -8.0, 10.81, 6.0],
+    outline: [
+      [-2.85, 5.98],
+      [11.03, 5.65],
+      [11.03, 5.1],
+      [13.03, 5.1],
+      [13.03, 5.3],
+      [17.78, 5.1],
+      [18.2, 18.35],
+      [13.4, 18.48],
+      [12.15, 18.6],
+      [8.65, 18.73],
+      [8.65, 18.9],
+      [-2.85, 19.1],
+    ],
     parts: [
-      { kind: "r", box: [-9.24, -7.88, -3.44, 5.5], label: "Exhibition and congregation", number: "" },
-      { kind: "r", box: [-3.44, -7.75, -0.19, -3.25], label: "Studio", number: "" },
-      { kind: "r", box: [-0.19, -8.0, 1.68, -4.5], label: "Faculty", number: "002" },
-      { kind: "c", box: [1.68, -7.88, 3.56, -4.5], label: "WC", number: "" },
-      { kind: "c", box: [3.56, -7.88, 5.31, -4.5], label: "Stairs", number: "" },
-      { kind: "r", box: [5.31, -7.88, 10.43, 1.0], label: "Fab lab", number: "003" },
-      { kind: "v", box: [0.06, -3.62, 4.06, 0.62], label: "", number: "" },
-      { kind: "c", box: [-2.57, -1.25, 0.18, 0.12], label: "Stairs", number: "" },
-      { kind: "t", box: [5.81, 1.0, 10.56, 5.88], label: "Workshop extension", number: "" },
-      { kind: "r", box: [-4.82, 2.0, -3.32, 5.88], label: "Store", number: "004" },
-      { kind: "c", box: [-3.32, 2.0, -1.44, 5.88], label: "Lift", number: "" },
-      { kind: "c", box: [-0.32, 2.0, 1.56, 5.88], label: "Stairs", number: "" },
-      { kind: "c", box: [1.56, 2.0, 4.93, 5.88], label: "WC", number: "" },
-      { kind: "v", box: [4.93, 2.0, 6.06, 5.88], label: "", number: "" },
+      {
+        kind: "r",
+        pts: [
+          [-2.8, 6.03],
+          [4.28, 5.85],
+          [4.28, 14.73],
+          [2.28, 14.73],
+          [2.28, 18.98],
+          [-2.8, 19.05],
+        ],
+        label: "Exhibition and congregation",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [4.28, 5.85],
+          [7.4, 5.85],
+          [7.4, 10.48],
+          [4.28, 10.48],
+        ],
+        label: "Studio",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [7.4, 5.73],
+          [9.28, 5.73],
+          [9.28, 8.6],
+          [7.4, 8.6],
+        ],
+        label: "Faculty",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [9.28, 5.73],
+          [11.03, 5.73],
+          [11.03, 8.6],
+          [9.28, 8.6],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [11.03, 5.23],
+          [13.15, 5.23],
+          [13.15, 8.6],
+          [11.03, 8.6],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [13.15, 5.3],
+          [17.78, 5.15],
+          [18.15, 14.85],
+          [13.4, 13.48],
+        ],
+        label: "Fab lab",
+        number: "",
+      },
+      {
+        kind: "v",
+        pts: [
+          [7.65, 9.6],
+          [11.65, 9.6],
+          [11.65, 13.48],
+          [7.65, 13.48],
+        ],
+        label: "",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [4.65, 11.98],
+          [7.65, 11.98],
+          [7.65, 13.1],
+          [4.65, 13.1],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "t",
+        pts: [
+          [13.4, 13.48],
+          [18.15, 14.85],
+          [18.2, 18.35],
+          [13.4, 18.48],
+        ],
+        label: "Workshop extension",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [2.28, 15.3],
+          [3.9, 15.3],
+          [3.9, 18.9],
+          [2.28, 18.9],
+        ],
+        label: "Store",
+        number: "004",
+      },
+      {
+        kind: "c",
+        pts: [
+          [3.9, 15.3],
+          [5.78, 15.3],
+          [5.78, 18.9],
+          [3.9, 18.9],
+        ],
+        label: "Lift",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [6.78, 15.1],
+          [8.7, 15.1],
+          [8.7, 18.9],
+          [6.78, 18.9],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [8.7, 15.1],
+          [12.15, 15.1],
+          [12.15, 18.6],
+          [8.7, 18.6],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "v",
+        pts: [
+          [12.15, 15.1],
+          [13.4, 15.1],
+          [13.4, 18.48],
+          [12.15, 18.48],
+        ],
+        label: "",
+        number: "",
+      },
     ],
   },
   RIZQ: {
-    outline: [-6.81, -15.46, 9.19, 14.41],
+    outline: [
+      [27.77, -7.1],
+      [30.45, -7.7],
+      [30.85, -5.92],
+      [34.83, -6.8],
+      [40.41, 18.13],
+      [27.47, 21.0],
+      [24.34, 6.89],
+      [30.61, 5.5],
+      [30.0, 2.72],
+      [26.65, 3.46],
+      [25.2, -3.08],
+      [28.5, -3.81],
+    ],
     parts: [
-      { kind: "c", box: [-3.93, -15.46, 1.07, -12.96], label: "Stairs", number: "" },
-      { kind: "r", box: [-1.93, -12.96, 3.82, -6.71], label: "Metal workshop", number: "006" },
-      { kind: "c", box: [-6.43, -10.84, -2.93, -8.09], label: "WC", number: "" },
-      { kind: "r", box: [-5.81, -8.09, -2.43, -5.71], label: "Gallery", number: "005" },
-      { kind: "c", box: [-5.18, -5.71, -1.68, -3.96], label: "Stairs", number: "" },
-      { kind: "r", box: [0.82, -7.21, 4.44, -5.46], label: "Welding shop", number: "007" },
-      { kind: "c", box: [1.32, -5.46, 5.19, -2.46], label: "WC", number: "" },
-      { kind: "c", box: [3.57, -2.46, 5.82, -0.71], label: "Lift", number: "" },
-      { kind: "r", box: [-6.68, -0.46, -1.18, 2.66], label: "Paint shop", number: "004" },
-      { kind: "r", box: [-1.18, 0.04, 2.19, 5.41], label: "Store", number: "003" },
-      { kind: "c", box: [2.82, 1.04, 6.57, 3.29], label: "Stairs", number: "" },
-      { kind: "r", box: [-5.93, 2.66, -1.18, 6.79], label: "Wood workshop", number: "002" },
-      { kind: "r", box: [-4.68, 6.79, 9.19, 14.41], label: "Wood workshop", number: "001" },
+      {
+        kind: "c",
+        pts: [
+          [27.77, -7.1],
+          [30.45, -7.7],
+          [30.85, -5.92],
+          [28.16, -5.32],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [29.82, -5.69],
+          [34.39, -6.7],
+          [35.67, -0.92],
+          [31.11, 0.09],
+        ],
+        label: "Metal workshop",
+        number: "006",
+      },
+      {
+        kind: "c",
+        pts: [
+          [25.2, -3.08],
+          [28.55, -3.82],
+          [29.06, -1.5],
+          [25.72, -0.76],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [25.72, -0.76],
+          [29.06, -1.5],
+          [29.56, 0.77],
+          [26.22, 1.51],
+        ],
+        label: "Gallery",
+        number: "005",
+      },
+      {
+        kind: "c",
+        pts: [
+          [26.22, 1.51],
+          [29.56, 0.77],
+          [30.0, 2.72],
+          [26.65, 3.46],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [32.45, -0.2],
+          [35.67, -0.92],
+          [36.1, 1.03],
+          [32.88, 1.75],
+        ],
+        label: "Welding shop",
+        number: "007",
+      },
+      {
+        kind: "c",
+        pts: [
+          [32.88, 1.75],
+          [36.59, 0.93],
+          [37.27, 3.98],
+          [33.56, 4.8],
+        ],
+        label: "WC",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [35.15, 4.58],
+          [36.81, 4.21],
+          [37.16, 5.79],
+          [35.5, 6.16],
+        ],
+        label: "Lift",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [24.34, 6.89],
+          [29.78, 5.69],
+          [30.48, 8.81],
+          [25.03, 10.02],
+        ],
+        label: "Paint shop",
+        number: "004",
+      },
+      {
+        kind: "r",
+        pts: [
+          [30.14, 7.3],
+          [32.51, 6.77],
+          [33.56, 11.51],
+          [31.19, 12.03],
+        ],
+        label: "Store",
+        number: "003",
+      },
+      {
+        kind: "r",
+        pts: [
+          [25.03, 10.02],
+          [30.48, 8.81],
+          [31.52, 13.5],
+          [26.07, 14.7],
+        ],
+        label: "Wood workshop",
+        number: "002",
+      },
+      {
+        kind: "c",
+        pts: [
+          [34.26, 7.97],
+          [37.73, 7.2],
+          [38.13, 9.03],
+          [34.67, 9.8],
+        ],
+        label: "Stairs",
+        number: "",
+      },
+      {
+        kind: "c",
+        pts: [
+          [36.63, 10.57],
+          [38.39, 10.18],
+          [38.78, 11.96],
+          [37.02, 12.35],
+        ],
+        label: "Lift",
+        number: "",
+      },
+      {
+        kind: "r",
+        pts: [
+          [26.07, 14.7],
+          [39.01, 11.84],
+          [40.41, 18.13],
+          [27.47, 21.0],
+        ],
+        label: "Wood workshop",
+        number: "001",
+      },
     ],
   },
 };
 
-/** A floor laid out in a block's own units, ready to draw inside its outline on the map. */
-export interface FloorLayout {
-  /** The floor's real extent, where it is known; otherwise the block's outline. */
-  outline: [number, number, number, number];
-  parts: PlanPart[];
-  /** Where each project on the upper sheets sits, by project number. */
-  pins: Map<number, { x: number; z: number }>;
-  alsoInUse: Set<number>;
+export const UPPER_FRAMES: Record<string, { origin: Corner; across: Corner; down: Corner }> = {
+  RAQS: { origin: [-10.63, -25.32], across: [5.54, -18.88], down: [-15.48, -13.12] },
+  RAS: { origin: [7.78, -17.94], across: [24.7, -11.78], down: [3.12, -5.13] },
+};
+
+/**
+ * A spot fitted to the 3D campus (see spots.ts) moved onto the flat plan: the same sheet, placed without the
+ * stretch the 3D fit allows.
+ */
+export function toFlat(x: number, z: number): Corner {
+  return [1.04049 * x - 0.0533 * z + 0.2254, -0.0533 * x + 0.9678 * z - 0.1808];
 }
 
 /**
- * The plan of one floor of a block, in its own units, or null where there is no sheet for it. The upper sheets
- * are not to scale with the campus, so they are stretched to fill the block; their sheet y runs along the
- * block's width and sheet x back across its depth.
+ * One floor of a block on the flat plan, or null where there's no sheet for it. The RAQS and RAS upper sheets
+ * aren't to scale, so they're laid over the main block of the ground floor below: sheet y runs along the
+ * block's length and sheet x back across it, as on the 3D campus.
  */
-export function floorLayout(b: { id: string; w: number; d: number }, floor: number): FloorLayout | null {
-  if (floor === 0) {
-    const g = GROUND_PLANS[b.id];
-    return g ? { outline: g.outline, parts: g.parts, pins: new Map(), alsoInUse: new Set() } : null;
-  }
-  const sheet = FLOOR_PLANS[`${b.id}-${floor}`];
-  if (!sheet) return null;
+export function flatFloor(buildingId: string, floor: number): FlatFloor | null {
+  const ground = GROUND_FLOORS[buildingId];
+  if (!ground) return null;
+  if (floor === 0) return { ...ground, pins: new Map(), alsoInUse: new Set() };
+  const sheet = FLOOR_PLANS[`${buildingId}-${floor}`];
+  const frame = UPPER_FRAMES[buildingId];
+  if (!sheet || !frame) return null;
   const [x0, y0, x1, y1] = sheet.box;
-  const at = (x: number, y: number) => ({
-    x: -b.w / 2 + ((y - y0) / (y1 - y0)) * b.w,
-    z: b.d / 2 - ((x - x0) / (x1 - x0)) * b.d,
-  });
-  const box = ([ax, ay, bx, by]: [number, number, number, number]): [number, number, number, number] => {
-    const p = at(ax, ay);
-    const q = at(bx, by);
-    return [Math.min(p.x, q.x), Math.min(p.z, q.z), Math.max(p.x, q.x), Math.max(p.z, q.z)];
+  const at = (x: number, y: number): Corner => {
+    const u = (y - y0) / (y1 - y0);
+    const v = 1 - (x - x0) / (x1 - x0);
+    return [
+      frame.origin[0] + u * (frame.across[0] - frame.origin[0]) + v * (frame.down[0] - frame.origin[0]),
+      frame.origin[1] + u * (frame.across[1] - frame.origin[1]) + v * (frame.down[1] - frame.origin[1]),
+    ];
   };
+  const quad = ([ax, ay, bx, by]: [number, number, number, number]): Corner[] => [
+    at(ax, ay),
+    at(bx, ay),
+    at(bx, by),
+    at(ax, by),
+  ];
   return {
-    outline: [-b.w / 2, -b.d / 2, b.w / 2, b.d / 2],
-    parts: sheet.parts.map((part) => ({ ...part, box: box(part.box) })),
+    outline: quad(sheet.box),
+    parts: sheet.parts.map((part) => ({
+      kind: part.kind,
+      pts: quad(part.box),
+      label: part.label,
+      number: part.number,
+    })),
     pins: new Map(sheet.pins.map(([n, x, y]) => [n, at(x, y)])),
     alsoInUse: new Set(sheet.alsoInUse ?? []),
   };
+}
+
+/** Whether a point is inside a polygon. */
+export function insidePolygon([x, z]: Corner, pts: Corner[]): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, zi] = pts[i];
+    const [xj, zj] = pts[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
 }
