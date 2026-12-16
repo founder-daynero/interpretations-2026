@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/postcard/[token]"
 }
 
 /**
- * The online version of the emailed postcard, made to play with and pass on: it opens from an envelope,
+ * The visitor's journey postcard, made to play with and pass on: it opens from an envelope,
  * flips over, its mascots say hi, and it shares as a postcard or a story-sized picture.
  */
 export default async function PostcardPage({ params }: PageProps<"/postcard/[token]">) {

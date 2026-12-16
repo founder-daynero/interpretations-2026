@@ -5,6 +5,7 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { floorName, roomPhrase } from "@/lib/domain/campus";
 import { ButtonLink, Swatch } from "@/components/ui";
 import { ClusterIcon } from "@/components/ClusterIcon";
+import { PostcardButton } from "@/components/PostcardButton";
 import { BRAND, clusterColour, inkOn } from "@/lib/theme";
 import type { Stop } from "@/lib/domain/routing";
 import { formatHHMM } from "@/lib/domain/time";
@@ -524,26 +525,23 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
 }
 
 /**
- * The one way in to sign-in and the after-show postcard now that badges are off: a quiet line at the end
- * of the journey, so the plan keeps the artifact's look and the Supabase sign-in still has a door.
+ * A quiet line at the end of the journey: the visitor's postcard, to open and share any time, and the
+ * door to sign-in, so the plan keeps the artifact's look.
  */
 function PostcardLink() {
-  const s = useVisitor();
   return (
-    <p className="mt-1 border-t border-line pt-3 text-[14px] leading-5" data-testid="postcard-link">
-      {s.postcardEmail ? (
-        <>
-          Your postcard goes to <b>{s.postcardEmail}</b> after the show.{" "}
-          <Link href="/account" className="font-semibold">
-            Change
-          </Link>
-        </>
-      ) : (
+    <div className="mt-1 grid gap-2 border-t border-line pt-3 text-[14px] leading-5" data-testid="postcard-link">
+      <p>
+        Your journey, on a postcard to keep and send to friends.{" "}
         <Link href="/account" className="font-semibold">
-          Get a postcard of your journey by email after the show
-        </Link>
-      )}
-    </p>
+          Sign in
+        </Link>{" "}
+        to keep your plan on any phone.
+      </p>
+      <PostcardButton variant="ghost" className="min-h-10 justify-self-start">
+        See my postcard
+      </PostcardButton>
+    </div>
   );
 }
 
@@ -557,9 +555,14 @@ function DoneCard() {
         <p className="eyebrow">Plan complete</p>
         <h2 className="my-1 text-[34px]">You saw every stop</h2>
         <p className="text-[15px]">There are more projects across the campus if you have time.</p>
-        <ButtonLink variant="dark" href="/projects" className="mt-3 min-h-10">
-          See all projects
-        </ButtonLink>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <PostcardButton variant="dark" className="min-h-10">
+            Open my postcard
+          </PostcardButton>
+          <ButtonLink variant="light" href="/projects" className="min-h-10">
+            See all projects
+          </ButtonLink>
+        </div>
       </div>
     );
   return (
@@ -569,9 +572,14 @@ function DoneCard() {
       <p className="text-[15px]">
         Your badges are saved under Badges. {c.projects.length - s.collected.length} more projects to explore.
       </p>
-      <ButtonLink variant="dark" href="/scrapbook" className="mt-3 min-h-10">
-        See my badges
-      </ButtonLink>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <PostcardButton variant="dark" className="min-h-10">
+          Open my postcard
+        </PostcardButton>
+        <ButtonLink variant="light" href="/scrapbook" className="min-h-10">
+          See my badges
+        </ButtonLink>
+      </div>
     </div>
   );
 }

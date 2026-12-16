@@ -6,12 +6,12 @@ import { Button } from "@/components/ui";
 import { SIGNIN_COPY } from "@/lib/copy";
 import { rememberReturn } from "@/lib/env";
 import { supabaseBrowser } from "@/lib/supabase/browser";
-import { ensureSession, setPostcard } from "@/lib/visitor/sync";
+import { ensureSession } from "@/lib/visitor/sync";
 import { visitorStore } from "@/lib/visitor/state";
 
 /**
  * Sign-in as a step of the welcome: Google, or an email link, keeps the plan (and the scrapbook) on
- * any phone and sends the postcard after the show. "Skip, no email" is as big as the rest: nothing is
+ * any phone. "Skip, no email" is as big as the rest: nothing is
  * lost by skipping, and the Account page offers it again later.
  */
 export function SignInStep({
@@ -48,9 +48,7 @@ export function SignInStep({
       // The email already belongs to an account: send a sign-in link to that one instead.
       if (error)
         await db.auth.signInWithOtp({ email: value, options: { emailRedirectTo: back, shouldCreateUser: false } });
-      await setPostcard(value);
     }
-    visitorStore.set((st) => ({ ...st, postcardEmail: value }));
     setBusy(false);
     setSent(value);
   };
@@ -61,8 +59,8 @@ export function SignInStep({
         <Title lead="Keep it" word="with you." />
         <p className="mt-4 max-w-[46ch] text-[17px]">
           {badges
-            ? "Sign in to keep your scrapbook and plan on any phone. After the show, we’ll email you a postcard of your journey."
-            : "Sign in to keep your plan on any phone. After the show, we’ll email you a postcard of your journey."}
+            ? "Sign in to keep your scrapbook and plan on any phone. Your journey postcard is on the site whenever you want it."
+            : "Sign in to keep your plan on any phone. Your journey postcard is on the site whenever you want it."}
         </p>
         {sent ? (
           <div className="mt-6 max-w-[460px] rounded-card border border-line bg-panel p-4" role="status">
