@@ -37,7 +37,7 @@ export const POSTCARD_COPY = {
   /** Shown when nothing has been marked done or collected yet. */
   emptyHeading: "Your postcard is still blank",
   emptyIntro:
-    "It fills up with the projects you actually see. At each one, tap “Done, I've seen it” on My plan, scan the mascot's QR code, or tap your phone on its NFC tag. Then come back here.",
+    "It fills up with the projects you actually see. At each one, tap “Mark as done” on My plan, scan the mascot's QR code, or tap your phone on its NFC tag. Then come back here.",
   journeyHeading: "Where I went",
   sashLabel: "My crew",
   tapMascot: "Tap a mascot to say hi",

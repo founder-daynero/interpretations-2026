@@ -587,60 +587,61 @@ function NextCard({
           <p className="mt-2 text-[14px] leading-5">Tricky to find. The map has a street view that walks you there.</p>
         )}
       </div>
-      <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
-        <ButtonLink
-          variant="dark"
-          className="px-2"
-          href={project ? `/map?to=${project.id}` : buildingId ? `/map?b=${buildingId}` : "/map"}
-        >
-          Show on map
-        </ButtonLink>
-        {project ? (
-          <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href={`/projects/${project.n}`}>
-            About it
-          </ButtonLink>
-        ) : (
-          <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href="/live">
-            All events
-          </ButtonLink>
+      <div className="mt-auto grid gap-2 pt-4">
+        {/* On the stop you're heading to, saying you've arrived is the main thing to do. */}
+        {project && first && !atStop && (
+          <button
+            data-testid="at-stop"
+            className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-control border-2 border-fixed-ink bg-[#e52e82] px-3 text-[16px] font-bold text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]"
+            onClick={() => {
+              setHere(buildingId);
+              // Students collecting badges get a reminder to find this class's mascot tag.
+              if (badges && !s.collected.includes(project.id)) onRemind(project.id);
+            }}
+          >
+            <PinIcon />
+            I&apos;m at this stop
+          </button>
         )}
-      </div>
-      {/* Seen it: tick it off and move on to the next stop, badge or no badge. */}
-      {project && (
-        <button
-          data-testid="mark-done"
-          className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-control border-2 border-fixed-ink bg-bg px-3 text-[15px] font-semibold text-ink"
-          onClick={() => markDone(project.id)}
-        >
-          <span aria-hidden>✓</span> Done, I&apos;ve seen it
-        </button>
-      )}
-      {/* One quiet row under the buttons on every card: "I'm here" on the stop you're heading to, details on all. */}
-      <div className="mt-3 flex min-h-6 items-center justify-between gap-3">
-        {project && first ? (
-          atStop ? (
-            badges && !s.collected.includes(project.id) ? (
-              <button className={`-my-2.5 py-2.5 text-left ${textLink}`} onClick={() => onRemind(project.id)}>
-                You’re here. Collect the badge
+        {project && first && atStop && (
+          <div className="flex min-h-12 items-center gap-2 rounded-control border-2 border-fixed-ink bg-white/70 px-3">
+            <span className="flex flex-1 items-center gap-2 text-[15px] font-bold">
+              <span className="here-dot relative inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
+              You&apos;re here
+            </span>
+            {badges && !s.collected.includes(project.id) && (
+              <button
+                className="-my-1 min-h-10 flex-none rounded-control border-2 border-fixed-ink bg-[#e52e82] px-3 text-[14px] font-bold text-fixed-ink"
+                onClick={() => onRemind(project.id)}
+              >
+                Collect the badge
               </button>
-            ) : (
-              <p className="text-[14px] leading-5 font-semibold">You’re here. Enjoy it.</p>
-            )
-          ) : (
-            <button
-              className={`-my-2.5 py-2.5 ${textLink}`}
-              onClick={() => {
-                setHere(buildingId);
-                // Students collecting badges get a reminder to find this class's mascot tag.
-                if (badges && !s.collected.includes(project.id)) onRemind(project.id);
-              }}
-            >
-              I&apos;m at this stop
-            </button>
-          )
-        ) : (
-          <span />
+            )}
+          </div>
         )}
+        <div className="grid grid-cols-2 gap-2">
+          <ButtonLink
+            variant="dark"
+            className="px-2"
+            href={project ? `/map?to=${project.id}` : buildingId ? `/map?b=${buildingId}` : "/map"}
+          >
+            Show on map
+          </ButtonLink>
+          {project ? (
+            <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href={`/projects/${project.n}`}>
+              About it
+            </ButtonLink>
+          ) : (
+            <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href="/live">
+              All events
+            </ButtonLink>
+          )}
+        </div>
+        {/* Seen it: tick it off and move on to the next stop, badge or no badge. The button turns into
+            "Done, I've seen it" for a moment before the next stop slides in, so the tap feels confirmed. */}
+        {project && <MarkDone onDone={() => markDone(project.id)} />}
+      </div>
+      <div className="mt-3 flex min-h-6 items-center justify-end">
         <button
           className={`-my-2.5 flex-none py-2.5 ${textLink}`}
           aria-expanded={open}
@@ -651,6 +652,48 @@ function NextCard({
         </button>
       </div>
     </div>
+  );
+}
+
+/** "Mark as done", which becomes "Done, I've seen it" with a tick before the journey moves on. */
+function MarkDone({ onDone }: { onDone: () => void }) {
+  const [marked, setMarked] = useState(false);
+  useEffect(() => {
+    if (!marked) return;
+    const t = setTimeout(onDone, 900);
+    return () => clearTimeout(t);
+    // onDone is a fresh closure each render; the timer only needs starting once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marked]);
+  return (
+    <button
+      data-testid="mark-done"
+      aria-live="polite"
+      disabled={marked}
+      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-control border-2 border-fixed-ink px-3 text-[15px] font-semibold transition-colors duration-200 ${
+        marked ? "mark-done-pop bg-[#278d73] text-white" : "bg-transparent text-fixed-ink"
+      }`}
+      onClick={() => setMarked(true)}
+    >
+      <span
+        aria-hidden
+        className={`grid size-5 flex-none place-items-center rounded-full border-2 text-[12px] leading-none ${
+          marked ? "border-white bg-white text-[#278d73]" : "border-fixed-ink"
+        }`}
+      >
+        {marked ? "✓" : ""}
+      </span>
+      {marked ? "Done, I’ve seen it" : "Mark as done"}
+    </button>
+  );
+}
+
+function PinIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5 flex-none" aria-hidden>
+      <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" fill="currentColor" />
+      <circle cx="12" cy="10" r="2.6" fill="#e52e82" />
+    </svg>
   );
 }
 

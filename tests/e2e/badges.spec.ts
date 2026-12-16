@@ -53,7 +53,8 @@ test("saying you're at a stop reminds a student to collect its badge, with a sca
   await reminder.getByRole("button", { name: "Got it" }).click();
   await expect(reminder).toBeHidden();
   // The card now offers the reminder again until the badge is collected.
-  await card.getByRole("button", { name: /Collect the badge/ }).click();
+  await expect(card.getByText("You're here")).toBeVisible();
+  await card.getByRole("button", { name: "Collect the badge" }).click();
   await expect(reminder).toBeVisible();
 
   // The scanner opens over everything and closes again; this test browser has no camera to read with.
