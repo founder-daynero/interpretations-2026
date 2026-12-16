@@ -12,6 +12,8 @@ import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { isSeen, useActions, useBadgesOn, useHydrated, usePlan, useProgress, useVisitor } from "@/lib/visitor/hooks";
 import { replacingScreen } from "@/lib/visitor/history";
+import { BadgeReminder } from "@/components/BadgeReminder";
+import { QrScanButton } from "@/components/QrScan";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
 
 /**
@@ -45,6 +47,7 @@ export function JourneyView() {
  */
 function JourneyHere() {
   const { from } = usePlan();
+  const badges = useBadgesOn();
   return (
     <div className="flex flex-none items-center gap-2 border-b border-line bg-bg p-2.5" data-testid="journey-here">
       <Link
@@ -56,6 +59,12 @@ function JourneyHere() {
         <span className="truncate">You are {from.label}</span>
         <span className="ml-auto flex-none underline">Change</span>
       </Link>
+      {badges && (
+        <QrScanButton
+          label="Scan badge"
+          className="flex min-h-11 flex-none items-center gap-1.5 rounded-full border border-line bg-yellow px-3.5 text-[13px] font-semibold text-fixed-ink"
+        />
+      )}
     </div>
   );
 }
@@ -71,6 +80,8 @@ function JourneyPanel() {
     .filter((id) => isSeen(s, id))
     .map((id) => c.byId.get(id))
     .filter((p) => p !== undefined);
+  const [remind, setRemind] = useState<string | null>(null);
+  const remindOf = remind ? c.byId.get(remind) : undefined;
   const messages = [...s.notes, ...plan.dropped.map((d) => `${d.project.title} is off today's route. ${d.reason}`)];
 
   return (
@@ -79,7 +90,9 @@ function JourneyPanel() {
       {/* A live event you added comes first: pinned above the stops until it starts, whatever is next. */}
       <LiveFirst />
       {/* Where you're heading now stays pinned on top; the journey scrolls in its own box below it. */}
-      <div className="flex-none">{next ? <StopCarousel stops={plan.stops} /> : <DoneCard />}</div>
+      <div className="flex-none">{next ? <StopCarousel stops={plan.stops} onRemind={setRemind} /> : <DoneCard />}</div>
+      {/* Held here, not on the card: saying "I'm here" can reorder the stops and remount the cards. */}
+      {remindOf && <BadgeReminder project={remindOf} onClose={() => setRemind(null)} />}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-line">
         <div className="flex flex-none items-center gap-3 border-b border-line px-3 py-2.5">
@@ -224,7 +237,7 @@ const stopKey = (st: Stop) => (st.kind === "project" ? st.project.id : st.kind =
  * swiping (or dragging) the card itself. The row slides on an ease-out and the incoming card fades and
  * settles in, so looking ahead feels like turning a page rather than scrolling a strip.
  */
-function StopCarousel({ stops }: { stops: Stop[] }) {
+function StopCarousel({ stops, onRemind }: { stops: Stop[]; onRemind: (projectId: string) => void }) {
   const { visitedPicks } = useProgress();
   const [at, setAt] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
@@ -344,7 +357,7 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
               className="w-full flex-none"
               style={cardStyle(i)}
             >
-              <NextCard stop={st} n={numbered[i]} first={i === 0} />
+              <NextCard stop={st} n={numbered[i]} first={i === 0} onRemind={onRemind} />
             </li>
           ))}
         </ol>
@@ -451,7 +464,17 @@ function Chevron({ dir }: { dir: 1 | -1 }) {
   );
 }
 
-function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean }) {
+function NextCard({
+  stop,
+  n,
+  first,
+  onRemind,
+}: {
+  stop: Stop;
+  n: number;
+  first: boolean;
+  onRemind: (projectId: string) => void;
+}) {
   const c = useCatalog();
   const s = useVisitor();
   const { from } = usePlan();
@@ -595,11 +618,22 @@ function NextCard({ stop, n, first }: { stop: Stop; n: number; first: boolean })
       <div className="mt-3 flex min-h-6 items-center justify-between gap-3">
         {project && first ? (
           atStop ? (
-            <p className="text-[14px] leading-5 font-semibold">
-              {badges ? "You’re here. Tap the badge at the back of the room." : "You’re here. Enjoy it."}
-            </p>
+            badges && !s.collected.includes(project.id) ? (
+              <button className={`-my-2.5 py-2.5 text-left ${textLink}`} onClick={() => onRemind(project.id)}>
+                You’re here. Collect the badge
+              </button>
+            ) : (
+              <p className="text-[14px] leading-5 font-semibold">You’re here. Enjoy it.</p>
+            )
           ) : (
-            <button className={`-my-2.5 py-2.5 ${textLink}`} onClick={() => setHere(buildingId)}>
+            <button
+              className={`-my-2.5 py-2.5 ${textLink}`}
+              onClick={() => {
+                setHere(buildingId);
+                // Students collecting badges get a reminder to find this class's mascot tag.
+                if (badges && !s.collected.includes(project.id)) onRemind(project.id);
+              }}
+            >
               I&apos;m at this stop
             </button>
           )

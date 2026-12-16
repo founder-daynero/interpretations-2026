@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { QrScanButton } from "@/components/QrScan";
 import { Mascot } from "@/components/Mascot";
 import { BTS_PROJECT_ID, SPECIAL_BADGES } from "@/lib/domain/badges";
 import { SpecialBadgeArt } from "@/components/SpecialBadgeArt";
@@ -26,6 +27,10 @@ export function ScrapbookView() {
           {signedIn ? "Saved to your account" : <Link href="/account">Sign in to keep them</Link>}
         </p>
       </div>
+      <QrScanButton
+        label="Scan a badge QR code"
+        className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-full bg-yellow px-5 font-semibold text-fixed-ink"
+      />
       {collected > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3" data-testid="scrapbook-postcard">
           <PostcardButton>See my postcard</PostcardButton>
