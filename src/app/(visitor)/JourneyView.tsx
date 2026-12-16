@@ -280,79 +280,174 @@ function StopCarousel({ stops }: { stops: Stop[] }) {
     setDrag(null);
   };
   return (
-    <div
-      role="region"
-      aria-roledescription="carousel"
-      aria-label={`Stops still to come, ${cur + 1} of ${stops.length}. Swipe or use the arrow keys.`}
-      tabIndex={stops.length > 1 ? 0 : undefined}
-      className="overflow-hidden rounded-card outline-offset-2"
-      style={{ touchAction: "pan-y" }}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowRight") go(cur + 1);
-        if (e.key === "ArrowLeft") go(cur - 1);
-      }}
-      onPointerDown={(e) => {
-        if (stops.length < 2) return;
-        start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
-        moved.current = false;
-        width.current = e.currentTarget.offsetWidth;
-        setBoxW(width.current);
-      }}
-      onPointerMove={(e) => {
-        const st = start.current;
-        if (!st) return;
-        const dx = e.clientX - st.x;
-        if (!moved.current) {
-          // A sideways move starts a swipe; a mostly vertical one is the page scrolling.
-          if (Math.abs(dx) < 8) return;
-          if (Math.abs(e.clientY - st.y) > Math.abs(dx)) {
-            start.current = null;
-            return;
-          }
-          moved.current = true;
-          e.currentTarget.setPointerCapture(st.id);
-        }
-        setDrag(dx);
-      }}
-      onPointerUp={end}
-      onPointerCancel={end}
-      // Starting a drag on a link would otherwise drag the link itself and cancel the swipe.
-      onDragStart={(e) => e.preventDefault()}
-      // A swipe that ends over a button or link must not also press it.
-      onClickCapture={(e) => {
-        if (moved.current) {
-          e.preventDefault();
-          e.stopPropagation();
+    <>
+      <div
+        role="region"
+        aria-roledescription="carousel"
+        aria-label={`Stops still to come, ${cur + 1} of ${stops.length}. Swipe or use the arrow keys.`}
+        tabIndex={stops.length > 1 ? 0 : undefined}
+        className="overflow-hidden rounded-card outline-offset-2"
+        style={{ touchAction: "pan-y" }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight") go(cur + 1);
+          if (e.key === "ArrowLeft") go(cur - 1);
+        }}
+        onPointerDown={(e) => {
+          if (stops.length < 2) return;
+          start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
           moved.current = false;
-        }
-      }}
-    >
-      <ol
-        data-testid="stop-carousel"
-        className="flex"
-        style={{
-          transform: `translateX(calc(${-cur * 100}% + ${offset}px))`,
-          transition: drag === null ? "transform 560ms cubic-bezier(.22,1,.36,1)" : "none",
+          width.current = e.currentTarget.offsetWidth;
+          setBoxW(width.current);
+        }}
+        onPointerMove={(e) => {
+          const st = start.current;
+          if (!st) return;
+          const dx = e.clientX - st.x;
+          if (!moved.current) {
+            // A sideways move starts a swipe; a mostly vertical one is the page scrolling.
+            if (Math.abs(dx) < 8) return;
+            if (Math.abs(e.clientY - st.y) > Math.abs(dx)) {
+              start.current = null;
+              return;
+            }
+            moved.current = true;
+            e.currentTarget.setPointerCapture(st.id);
+          }
+          setDrag(dx);
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+        // Starting a drag on a link would otherwise drag the link itself and cancel the swipe.
+        onDragStart={(e) => e.preventDefault()}
+        // A swipe that ends over a button or link must not also press it.
+        onClickCapture={(e) => {
+          if (moved.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            moved.current = false;
+          }
         }}
       >
-        {stops.map((st, i) => (
-          <li
-            key={stopKey(st) + i}
-            aria-hidden={i !== cur}
-            inert={i !== cur}
-            className="w-full flex-none"
-            style={cardStyle(i)}
-          >
-            <NextCard stop={st} n={numbered[i]} first={i === 0} />
-          </li>
-        ))}
-      </ol>
-      {stops.length > 1 && !swiped && (
-        <p className="mt-1.5 text-center text-[12px] text-muted" aria-hidden>
-          Swipe the card to see the next stop
+        <ol
+          data-testid="stop-carousel"
+          className="flex"
+          style={{
+            transform: `translateX(calc(${-cur * 100}% + ${offset}px))`,
+            transition: drag === null ? "transform 560ms cubic-bezier(.22,1,.36,1)" : "none",
+          }}
+        >
+          {stops.map((st, i) => (
+            <li
+              key={stopKey(st) + i}
+              aria-hidden={i !== cur}
+              inert={i !== cur}
+              className="w-full flex-none"
+              style={cardStyle(i)}
+            >
+              <NextCard stop={st} n={numbered[i]} first={i === 0} />
+            </li>
+          ))}
+        </ol>
+      </div>
+      {stops.length > 1 && (
+        <CarouselDots
+          count={stops.length}
+          cur={cur}
+          go={go}
+          hint={swiped ? null : "Swipe for the next stop"}
+          colours={stops.map((st) =>
+            st.kind === "project" ? clusterColour(st.project.clusters[0] ?? "") : BRAND.black,
+          )}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * Shows that the stop card is one of several: a dot for each stop still to come, the current one
+ * stretched into a bar, with arrows either side for a mouse. Tapping a dot jumps to that stop. Until
+ * the visitor first swipes, a short hint sits under the dots.
+ */
+function CarouselDots({
+  count,
+  cur,
+  go,
+  hint,
+  colours,
+}: {
+  count: number;
+  cur: number;
+  go: (i: number) => void;
+  hint: string | null;
+  colours: string[];
+}) {
+  const arrow =
+    "grid size-9 flex-none place-items-center rounded-full border border-line text-ink transition-[opacity,transform] duration-150 ease-out active:scale-[.94] disabled:pointer-events-none disabled:opacity-30";
+  return (
+    <div className="mt-2" data-testid="stop-dots">
+      <div className="flex items-center justify-center gap-2">
+        <button
+          type="button"
+          className={arrow}
+          onClick={() => go(cur - 1)}
+          disabled={cur === 0}
+          aria-label="Previous stop"
+        >
+          <Chevron dir={-1} />
+        </button>
+        <ol className="flex min-w-0 flex-wrap items-center justify-center" aria-label={`Stop ${cur + 1} of ${count}`}>
+          {Array.from({ length: count }, (_, i) => (
+            <li key={i}>
+              {/* The hit area is a full 28px tall; the dot inside it is small. */}
+              <button
+                type="button"
+                onClick={() => go(i)}
+                aria-label={`Stop ${i + 1} of ${count}`}
+                aria-current={i === cur ? "step" : undefined}
+                className="grid h-7 place-items-center px-[3px]"
+              >
+                <i
+                  className={`block h-2 rounded-full border transition-[width,background-color] duration-300 ease-out ${
+                    i === cur ? "w-6 border-ink" : "w-2 border-line"
+                  }`}
+                  style={{ background: i === cur ? colours[i] : "var(--line)" }}
+                />
+              </button>
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          className={arrow}
+          onClick={() => go(cur + 1)}
+          disabled={cur === count - 1}
+          aria-label="Next stop"
+        >
+          <Chevron dir={1} />
+        </button>
+      </div>
+      {hint && (
+        <p className="mt-0.5 text-center text-[12px] text-muted" aria-hidden>
+          {hint}
         </p>
       )}
     </div>
+  );
+}
+
+function Chevron({ dir }: { dir: 1 | -1 }) {
+  return (
+    <svg viewBox="0 0 16 16" className="size-4" aria-hidden style={{ transform: dir < 0 ? "scaleX(-1)" : undefined }}>
+      <path
+        d="M6 3l5 5-5 5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
