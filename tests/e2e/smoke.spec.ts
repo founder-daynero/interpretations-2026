@@ -16,7 +16,7 @@ async function pickInterests(page: Page, question: string, names: string[]) {
   await page.getByRole("button", { name: names.length ? "Show my route" : "Show me a mix" }).click();
 }
 
-test("a gate link reaches the map in four taps and builds a five-stop journey", async ({ page }) => {
+test("a gate link reaches the map in four taps and builds a seven-stop journey", async ({ page }) => {
   await page.goto("/g/rooh");
   await expect(page.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   // Tap 1: which exhibition. Tap 2: who. Tap 3: one or more disciplines. Tap 4: show the route.
@@ -35,7 +35,7 @@ test("a gate link reaches the map in four taps and builds a five-stop journey", 
   await expect(page.getByTestId("here-chip")).toHaveAttribute("href", "/map?here=1");
   // The whole journey shows without a tap, in its own scroll box under the pinned destination.
   const timeline = page.getByTestId("timeline");
-  await expect(timeline.getByRole("listitem")).toHaveCount(5);
+  await expect(timeline.getByRole("listitem")).toHaveCount(7);
   await expect(page.getByTestId("next-stop")).toContainText("Heading to");
   await expect(page.getByRole("link", { name: "See all 35 projects" })).toBeVisible();
 
@@ -50,9 +50,9 @@ test("a gate link reaches the map in four taps and builds a five-stop journey", 
 
   // The top box swipes sideways through the stops still to come.
   const carousel = page.getByTestId("stop-carousel");
-  await expect(carousel.locator("li")).toHaveCount(5);
+  await expect(carousel.locator("li")).toHaveCount(7);
   const region = page.getByRole("region", { name: /Stops still to come/ });
-  await expect(region).toHaveAttribute("aria-label", /1 of 5/);
+  await expect(region).toHaveAttribute("aria-label", /1 of 7/);
   // Drag the card itself to the left, as a finger would.
   const box = (await region.boundingBox())!;
   const y = box.y + box.height / 2;
@@ -61,11 +61,20 @@ test("a gate link reaches the map in four taps and builds a five-stop journey", 
   await page.mouse.move(box.x + box.width * 0.5, y, { steps: 6 });
   await page.mouse.move(box.x + box.width * 0.2, y, { steps: 6 });
   await page.mouse.up();
-  await expect(region).toHaveAttribute("aria-label", /2 of 5/);
+  await expect(region).toHaveAttribute("aria-label", /2 of 7/);
   await region.focus();
   await page.keyboard.press("ArrowRight");
-  await expect(region).toHaveAttribute("aria-label", /3 of 5/);
-  await expect(carousel.locator('li[aria-hidden="false"]')).toContainText("Stop 3 of 5");
+  await expect(region).toHaveAttribute("aria-label", /3 of 7/);
+  await expect(carousel.locator('li[aria-hidden="false"]')).toContainText("Stop 3 of 7");
+  // Dots under the card show there are more stops; a dot or an arrow moves between them too.
+  const dots = page.getByTestId("stop-dots");
+  await expect(dots.getByRole("button", { name: /^Stop \d of 7$/ })).toHaveCount(7);
+  await expect(dots.getByRole("button", { name: "Stop 3 of 7" })).toHaveAttribute("aria-current", "step");
+  await dots.getByRole("button", { name: "Next stop" }).click();
+  await expect(region).toHaveAttribute("aria-label", /4 of 7/);
+  await dots.getByRole("button", { name: "Stop 7 of 7" }).click();
+  await expect(region).toHaveAttribute("aria-label", /7 of 7/);
+  await expect(dots.getByRole("button", { name: "Next stop" })).toBeDisabled();
 });
 
 test("the picker says how many projects the chosen disciplines cover", async ({ page }) => {
@@ -108,7 +117,7 @@ test("a Srishti parent finds their child's project and is taken to it on the map
   await pickInterests(page, "What draws you in?", ["Speculative Worlds"]);
   await expect(page).toHaveURL(/\/map\?to=p32$/);
   await page.getByRole("link", { name: "My plan", exact: true }).click();
-  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(7);
   await expect(page.getByTestId("timeline")).toContainText("Space Fish");
 });
 
@@ -269,7 +278,7 @@ test("a first-time visitor can skip every question and still get a plan", async 
   // No gate scanned and none picked: they came in at the Rooh reception, the only entrance.
   await expect(page.getByTestId("here-status")).toContainText("Rooh reception");
   await page.getByRole("link", { name: "My plan", exact: true }).click();
-  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(7);
 });
 
 test("every main section is one tap away in plain words", async ({ page }) => {
@@ -303,7 +312,7 @@ test("every screen has a back button, and start over returns to the welcome with
   await welcome.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL(/\/map/);
   await page.goto("/");
-  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(7);
 });
 
 test("opened fresh, back on the plan goes to the welcome instead of leaving the guide", async ({ page }) => {
@@ -501,12 +510,12 @@ test("a visitor can mark a stop as done without a badge, and undo it", async ({ 
   // Where it is, in plain sight on the card.
   await expect(card.getByTestId("stop-location")).toContainText(/RAS|RAQS|RANG|RIZQ|ROOH|RAAH|RTA/);
   await card.getByTestId("mark-done").click();
-  await expect(page.getByText("1 of 5 seen")).toBeVisible();
+  await expect(page.getByText("1 of 7 seen")).toBeVisible();
   await expect(page.getByTestId("next-stop").locator("h3")).not.toHaveText(first);
   // The next stop is in the building they just left.
   await expect(page.getByTestId("here-chip")).not.toContainText("Rooh reception");
   await page.getByRole("button", { name: /^Not done yet/ }).click();
-  await expect(page.getByText("0 of 5 seen")).toBeVisible();
+  await expect(page.getByText("0 of 7 seen")).toBeVisible();
 });
 
 test("an added event gives an in-site reminder under the bell", async ({ page }) => {

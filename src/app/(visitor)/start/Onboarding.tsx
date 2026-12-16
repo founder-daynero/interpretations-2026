@@ -14,6 +14,7 @@ import { FindChild } from "./FindChild";
 import { SignInStep } from "./SignInStep";
 import { ScrapbookIntro } from "./ScrapbookIntro";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
+import { JOURNEY_LENGTH } from "@/lib/domain/curation";
 import { EXHIBITIONS, EXHIBITION_BY_ID, type ExhibitionId } from "@/lib/domain/exhibitions";
 
 const onBlueBtn =
@@ -46,7 +47,7 @@ const TIMES = [
 /**
  * The welcome flow, four taps to the map: which of the three shows you came for (the Interpretations
  * 2026 welcome screen), who you are (Guest or Learner), the disciplines you want to see (tap one or
- * more), then "Show my route", which builds a five-stop route from that show and opens the map. The map
+ * more), then "Show my route", which builds a seven-stop route from that show and opens the map. The map
  * asks where you are only if a gate's QR code hasn't told it already. A guest can detour to find a
  * student's project by name; it becomes the first stop.
  */
@@ -183,7 +184,7 @@ export function Onboarding() {
         : CURATED_FLOW
           ? // As many stops as fit: each is a visit plus a short walk, so 30 min is two and 120 is seven.
             Math.max(2, Math.round(minutes / (c.settings.visitMinutes + 2)))
-          : 5,
+          : JOURNEY_LENGTH,
       first,
     });
     // The curated test flow opens on My plan, which says the stops were picked for you and leads to the map.
