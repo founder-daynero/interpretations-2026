@@ -2,6 +2,7 @@
 import { floorName, roomPhrase } from "@/lib/domain/campus";
 import { inkOn } from "@/components/OnboardingParts";
 import { NfcScan } from "@/components/NfcScan";
+import { QrScanButton } from "@/components/QrScan";
 import { ClusterIcon } from "@/components/ClusterIcon";
 import { Mascot } from "@/components/Mascot";
 import { ButtonLink, Chip } from "@/components/ui";
@@ -72,6 +73,9 @@ export function ProjectDetail({ id }: { id: string }) {
       </dl>
       <div className="mt-5 flex flex-wrap gap-2">
         <ButtonLink href={`/map?to=${p.id}`}>Show on map</ButtonLink>
+        {badges && !got && (
+          <QrScanButton className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-4 font-semibold text-ink" />
+        )}
         {badges && !got && <NfcScan />}
         <ButtonLink variant="ghost" href="/projects">
           All projects

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/Mascot";
 import { track } from "@/lib/analytics";
 import { ButtonLink } from "@/components/ui";
@@ -9,7 +9,7 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { resolveBadge, type BadgeResult } from "@/lib/visitor/badge";
 import { useActions, useHydrated, usePlan, useVisitor } from "@/lib/visitor/hooks";
 import { visitorStore } from "@/lib/visitor/state";
-import { SHEEN } from "@/lib/theme";
+import { ACCENTS, BRAND, SHEEN } from "@/lib/theme";
 
 const MESSAGES: Record<BadgeResult["status"], string> = {
   collected: "Badge collected",
@@ -63,23 +63,30 @@ export function BadgeTap({ token }: { token: string }) {
   const next = plan.stops.find((x) => x.kind === "project");
   // The branding crew's QR earns Behind the scenes instead of an exhibit badge.
   const bts = ok && result.projectN === BTS_PROJECT_N;
+  const fresh = result.status === "collected" && !bts;
 
   return (
     <div className="mx-auto max-w-[520px] text-center" data-testid="badge-result" data-status={result.status}>
       {bts && <SpecialBadgeArt id="bts" got className="mx-auto mb-3 size-44" />}
       {p && !bts && (
-        <div
-          className="mx-auto mb-3 size-44 rounded-full p-[6px]"
-          style={{
-            background: ok ? SHEEN : "var(--line)",
-          }}
-        >
-          <div className="grid size-full place-items-center rounded-full bg-bg">
-            <Mascot project={p} size={140} />
+        // A new badge springs in, overshoots and wobbles to rest while confetti bursts out behind it.
+        <div className="relative mx-auto mb-3 size-44" data-testid="badge-art">
+          {fresh && <Burst />}
+          <div
+            className={`relative size-full rounded-full p-[6px] ${fresh ? "badge-pop" : ok ? "badge-settle" : ""}`}
+            style={{
+              background: ok ? SHEEN : "var(--line)",
+            }}
+          >
+            <div className="grid size-full place-items-center rounded-full bg-bg">
+              <span className={`inline-block ${fresh ? "badge-pop-mascot" : ""}`}>
+                <Mascot project={p} size={140} />
+              </span>
+            </div>
           </div>
         </div>
       )}
-      <h1 className="text-[clamp(42px,7vw,68px)]">
+      <h1 className={`text-[clamp(42px,7vw,68px)] ${fresh ? "badge-pop-title" : ""}`}>
         {bts
           ? result.status === "already"
             ? "You're already behind the scenes"
@@ -120,5 +127,29 @@ export function BadgeTap({ token }: { token: string }) {
         </ButtonLink>
       </div>
     </div>
+  );
+}
+
+/** Brand-coloured confetti that flies out from behind a new badge, once. */
+function Burst() {
+  const colours = [BRAND.yellow, ACCENTS.pink, ACCENTS.teal, ACCENTS.cyan, ACCENTS.purple, BRAND.black];
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0">
+      {Array.from({ length: 16 }, (_, i) => (
+        <i
+          key={i}
+          className="badge-confetti"
+          style={
+            {
+              "--a": `${(i * 360) / 16 + (i % 2 ? 8 : -8)}deg`,
+              "--r": `${120 + (i % 3) * 22}px`,
+              "--d": `${(i % 4) * 25}ms`,
+              background: colours[i % colours.length],
+              borderRadius: i % 3 === 0 ? "50%" : "2px",
+            } as CSSProperties
+          }
+        />
+      ))}
+    </span>
   );
 }

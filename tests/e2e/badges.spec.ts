@@ -24,3 +24,58 @@ test("unknown tags are rejected", async ({ page }) => {
   await page.goto("/t/not-a-real-tag");
   await expect(page.getByRole("heading", { name: "This tag isn't recognised" })).toBeVisible();
 });
+
+test("a new badge springs in; one already held doesn't", async ({ page }) => {
+  await page.goto("/t/demo-12");
+  await expect(page.getByTestId("badge-art").locator(".badge-pop")).toBeVisible();
+  await expect(page.getByTestId("badge-art").locator(".badge-confetti")).toHaveCount(16);
+  await page.goto("/t/demo-12");
+  await expect(page.getByTestId("badge-result")).toHaveAttribute("data-status", "already");
+  await expect(page.getByTestId("badge-art").locator(".badge-confetti")).toHaveCount(0);
+});
+
+test("saying you're at a stop reminds a student to collect its badge, with a scanner a tap away", async ({ page }) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: /^Interim/ }).click();
+  await page.getByRole("button", { name: "Learner", exact: true }).click();
+  await page.getByRole("button", { name: "Start my scrapbook" }).click();
+  await page.getByRole("button", { name: "Skip, no email needed" }).click();
+  await page.getByRole("button", { name: "Show me a mix" }).click();
+  await expect(page).toHaveURL(/\/map/);
+  await page.getByRole("link", { name: "My plan", exact: true }).click();
+
+  const card = page.getByTestId("next-stop");
+  const title = await card.locator("h3").innerText();
+  await card.getByRole("button", { name: "I'm at this stop" }).click();
+  const reminder = page.getByRole("dialog", { name: /Collect the .* badge/ });
+  await expect(reminder).toBeVisible();
+  await expect(reminder).toContainText(title, { ignoreCase: true });
+  await reminder.getByRole("button", { name: "Got it" }).click();
+  await expect(reminder).toBeHidden();
+  // The card now offers the reminder again until the badge is collected.
+  await card.getByRole("button", { name: /Collect the badge/ }).click();
+  await expect(reminder).toBeVisible();
+
+  // The scanner opens over everything and closes again; this test browser has no camera to read with.
+  await reminder.getByRole("button", { name: "Scan the QR code" }).click();
+  const scanner = page.getByTestId("qr-scanner");
+  await expect(scanner).toBeVisible();
+  await scanner.getByRole("button", { name: "Close the scanner" }).click();
+  await expect(scanner).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(reminder).toBeHidden();
+
+  // The scanner is also on the plan's top bar and the scrapbook.
+  await expect(page.getByTestId("journey-here").getByRole("button", { name: "Scan badge" })).toBeVisible();
+  await page.goto("/scrapbook");
+  await expect(page.getByRole("button", { name: "Scan a badge QR code" })).toBeVisible();
+});
+
+test("guests without badges get no reminder and no scanner", async ({ page }) => {
+  await page.goto("/start");
+  await page.getByRole("button", { name: "Skip, just show me the map" }).click();
+  await page.getByRole("link", { name: "My plan", exact: true }).click();
+  await page.getByTestId("next-stop").getByRole("button", { name: "I'm at this stop" }).click();
+  await expect(page.getByTestId("badge-reminder")).toHaveCount(0);
+  await expect(page.getByTestId("qr-scan-button")).toHaveCount(0);
+});
