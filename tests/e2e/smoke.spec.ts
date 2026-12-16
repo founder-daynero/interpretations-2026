@@ -502,3 +502,15 @@ test("a visitor can mark a stop as done without a badge, and undo it", async ({ 
   await page.getByRole("button", { name: /^Not done yet/ }).click();
   await expect(page.getByText("0 of 5 seen")).toBeVisible();
 });
+
+test("an added event gives an in-site reminder under the bell", async ({ page }) => {
+  // 8 minutes before the first seeded event (11:30 on 18 December).
+  await page.clock.setFixedTime(new Date("2026-12-18T11:22:00+05:30"));
+  await page.goto("/live");
+  await page.getByTestId("events").getByRole("button", { name: "Add to my plan" }).first().click();
+  await expect(page.getByTestId("notice-banner")).toContainText("starts in 8 min");
+  await expect(page.getByTestId("notifications")).toHaveAccessibleName("Notifications, 1 new");
+  await page.getByTestId("notifications").click();
+  await expect(page.getByTestId("notifications-panel")).toContainText("starts in 8 min");
+  await expect(page.getByTestId("notifications")).toHaveAccessibleName("Notifications");
+});

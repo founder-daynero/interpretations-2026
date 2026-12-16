@@ -1,13 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { CampusEvent } from "@/lib/domain/types";
 import { eventIcs } from "@/lib/ics";
 import { formatHHMM } from "@/lib/domain/time";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { eventStartMinutes, useShowClock } from "@/lib/visitor/clock";
 import { useActions, useDayEvents, useVisitor } from "@/lib/visitor/hooks";
-import { enablePush, pushState, type PushState } from "@/lib/visitor/push";
 
 const btn =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-control border px-4 text-[15px] font-semibold no-underline disabled:opacity-40";
@@ -19,10 +18,6 @@ export function LiveView() {
   const { now, live } = useShowClock(c.settings, c.events);
   const { toggleAttend } = useActions();
   const [heroClosed, setHeroClosed] = useState<string | null>(null);
-  const [push, setPush] = useState<PushState | null>(null);
-  useEffect(() => {
-    void pushState().then(setPush);
-  }, []);
   const day = events[0]
     ? new Date(events[0].startsAt).toLocaleDateString("en-IN", {
         weekday: "long",
@@ -38,11 +33,7 @@ export function LiveView() {
   const hero = events.find((e) => !e.cancelled && !isPast(e));
   const kind = (e: CampusEvent) => c.clusters.find((x) => x.id === e.clusters[0])?.name ?? "Live event";
 
-  const attend = (e: CampusEvent) => {
-    // Adding an event is the moment to ask for reminders: they arrive about 10 minutes before it starts.
-    if (!s.attending.includes(e.id) && push !== "on") void enablePush().then(setPush);
-    toggleAttend(e.id);
-  };
+  const attend = (e: CampusEvent) => toggleAttend(e.id);
 
   return (
     <div className="mx-auto max-w-[760px]">
@@ -55,8 +46,11 @@ export function LiveView() {
       <p className="mt-3 text-muted">Talks, walks, games and moments that won&apos;t happen twice.</p>
 
       {events.length === 0 && <p className="mt-6">No live events yet. Check back on the day.</p>}
-      {s.attending.length > 0 && push && push !== "on" && (
-        <ReminderNote state={push} onEnable={() => void enablePush().then(setPush)} />
+      {s.attending.length > 0 && (
+        <p className="mt-4 rounded-card border border-line px-3 py-2.5 text-[14px]" data-testid="reminder-note">
+          We&apos;ll remind you here, under the bell at the top, 10 minutes before the events you added, and tell you if
+          one moves or is cancelled. Use Add to calendar for a reminder on your phone too.
+        </p>
       )}
 
       {hero && heroClosed !== hero.id && (
@@ -159,35 +153,5 @@ export function LiveView() {
         })}
       </ul>
     </div>
-  );
-}
-
-/** Why reminders are off, and the way to turn them on. */
-function ReminderNote({ state, onEnable }: { state: PushState; onEnable: () => void }) {
-  return (
-    <p
-      className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-line px-3 py-2.5 text-[14px]"
-      data-testid="reminder-note"
-    >
-      {state === "off" ? (
-        <>
-          <span className="flex-1">
-            Get a reminder 10 minutes before the events you added, even with this site closed.
-          </span>
-          <button className="min-h-10 font-semibold underline underline-offset-2" onClick={onEnable}>
-            Turn on reminders
-          </button>
-        </>
-      ) : state === "needs-home-screen" ? (
-        <span>
-          For reminders on iPhone, add this guide to your Home Screen first: tap Share, then Add to Home Screen, and
-          open it from there.
-        </span>
-      ) : state === "denied" ? (
-        <span>Reminders are blocked for this site. Allow notifications in your browser settings to get them.</span>
-      ) : (
-        <span>This browser can&apos;t show reminders. Use Add to calendar on each event instead.</span>
-      )}
-    </p>
   );
 }

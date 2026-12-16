@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useBadgesOn, useHydrated, useProgress, useVisitor } from "@/lib/visitor/hooks";
 import { useAccount } from "@/lib/visitor/account";
 import { VisitorSync } from "./VisitorSync";
-import { EventReminders } from "./EventReminders";
+import { NotificationBell, NotificationWatcher } from "./Notifications";
 import { Logo, SmiLogo } from "./Brand";
 import { BackButton } from "./OnboardingParts";
 import { useBack, useRecordTrail } from "@/lib/visitor/history";
@@ -138,6 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </svg>
           Start over
         </Link>
+        <NotificationBell />
         {/* Sign-in is always one tap away: Google or an email link, for the plan, the scrapbook and the postcard.
             A person icon on phones; on wider screens it says what it is, with the scrapbook count for students. */}
         <Link
@@ -179,7 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
       </header>
       <VisitorSync />
-      <EventReminders />
+      <NotificationWatcher />
       {fullBleed ? (
         <main>{children}</main>
       ) : (
