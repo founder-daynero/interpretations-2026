@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { CampusMap2D } from "@/components/CampusMap2D";
 import dynamic from "next/dynamic";
 import { LazyCampusScene as CampusScene, usePreload3D, useWebgl } from "@/components/map3d/lazy";
@@ -59,6 +59,24 @@ function MapInner() {
   // The "You are here" pill doubles as the way to change it (TRIZ 6), and opens by itself to ask when
   // the site is only guessing where you are (TRIZ 22).
   const [askHere, setAskHere] = useState(() => params.get("here") === "1");
+  // A small nudge the first time the map opens in a visit: it fades after a few seconds, or on the first touch.
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem("map-nudge") === "1";
+      sessionStorage.setItem("map-nudge", "1");
+    } catch {
+      /* private mode: the nudge just shows again */
+    }
+    if (seen) return;
+    const on = setTimeout(() => setNudge(true), 700);
+    const off = setTimeout(() => setNudge(false), 9000);
+    return () => {
+      clearTimeout(on);
+      clearTimeout(off);
+    };
+  }, []);
   const { stops, legs } = useMemo(() => routeGeometry(plan, from, c), [plan, from, c]);
   const hasWebgl = useWebgl();
   // The 3D campus first; the 2D plan beside it for a quick read of the whole route and its floors (and on
@@ -174,7 +192,9 @@ function MapInner() {
       title: guide.room && guide.roomConfirmed ? `Room ${guide.room}` : guide.title,
       detail: pin
         ? `${guide.title}. Its door is where the route ends.`
-        : `${guide.title}, ${floorName(guide.floor)}. Its door isn't pinned yet: look for the room number.`,
+        : guide.room
+          ? `${guide.title}, ${floorName(guide.floor)}. Its door isn't pinned yet: look for the room number.`
+          : `${guide.title}, ${floorName(guide.floor)}. Its room isn't set yet: ask a volunteer or follow the signs.`,
       badge: floorShort(guide.floor),
     });
     // The route cut into one stretch per step, so the step being read can be drawn on its own. Each step
@@ -329,7 +349,10 @@ function MapInner() {
   return (
     <div className="flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] flex-col">
       <h1 className="sr-only">Campus map</h1>
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-[#edf0e8] dark:bg-[#202b25]">
+      <div
+        className="relative min-h-0 flex-1 overflow-hidden bg-[#edf0e8] dark:bg-[#202b25]"
+        onPointerDownCapture={() => nudge && setNudge(false)}
+      >
         {mode === "3d" ? (
           <div className="absolute inset-0 isolate z-0" data-testid="map-3d">
             <CampusScene
@@ -472,6 +495,15 @@ function MapInner() {
             )}
           </div>
         </div>
+        {nudge && !askHere && !street && (
+          <p
+            role="status"
+            data-testid="map-nudge"
+            className="pointer-events-none absolute top-[3.75rem] left-3 z-10 animate-bounce rounded-full border-2 border-fixed-ink bg-yellow px-3.5 py-1.5 text-[13px] font-bold text-fixed-ink shadow-[2px_2px_0_#000]"
+          >
+            Click to start your journey!
+          </p>
+        )}
         {/* The courtyard's street view, pinned top right so it never drifts or hides behind a block as the
             camera moves. The floor rail sits under it. */}
         {hasWebgl && walkStops.length > 0 && (

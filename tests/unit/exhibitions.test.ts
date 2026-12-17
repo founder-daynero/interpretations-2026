@@ -8,10 +8,21 @@ describe("projectsFor", () => {
     expect(projectsFor(PROJECTS, "interlude").map((p) => p.n)).toEqual([36, 37, 38]);
   });
 
-  it("falls back to Interim for a show with no projects yet, never mixing in another show", () => {
+  it("sends Intersections to the ground floors of RTA and RANG, and never mixes in another show", () => {
     const shown = projectsFor(PROJECTS, "intersections");
-    expect(shown).toHaveLength(35);
-    expect(shown.every((p) => (p.exhibition ?? "interim") === "interim")).toBe(true);
+    expect(shown.map((p) => [p.buildingId, p.floor])).toEqual([
+      ["RTA", 0],
+      ["RANG", 0],
+    ]);
+    expect(shown.every((p) => p.exhibition === "intersections")).toBe(true);
+  });
+
+  it("no project belongs to two shows", () => {
+    const ids = (["interim", "intersections", "interlude"] as const).flatMap((e) =>
+      projectsFor(PROJECTS, e).map((p) => p.n),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBe(PROJECTS.length);
   });
 
   it("Interlude projects carry their briefs but no student details", () => {

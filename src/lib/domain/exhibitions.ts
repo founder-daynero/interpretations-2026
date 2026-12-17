@@ -155,16 +155,14 @@ export const isExhibition = (x: unknown): x is ExhibitionId =>
 export const exhibitionOf = (p: { exhibition?: ExhibitionId | null }): ExhibitionId => p.exhibition ?? "interim";
 
 /**
- * The projects a visitor's route is drawn from. Until a show's projects are in the catalog, Interim's
- * are used, so picking a show that isn't loaded yet still ends on a working map.
+ * The projects a visitor's route is drawn from: only the picked show's own, never another show's.
+ * (Interim's 35 used to stand in for a show with none of its own, which let them slip into the
+ * other two shows' lists and journeys.)
  */
 export function projectsFor<P extends { exhibition?: ExhibitionId | null }>(
   projects: P[],
   exhibition: ExhibitionId | null,
 ): P[] {
   if (!exhibition) return projects;
-  const mine = projects.filter((p) => exhibitionOf(p) === exhibition);
-  if (mine.length) return mine;
-  const interim = projects.filter((p) => exhibitionOf(p) === "interim");
-  return interim.length ? interim : projects;
+  return projects.filter((p) => exhibitionOf(p) === exhibition);
 }

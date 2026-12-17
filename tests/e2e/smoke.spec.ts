@@ -152,15 +152,18 @@ test("back goes to the previous step, by button or by the phone's back gesture",
   await expect(page.getByRole("heading", { name: /Who.s visiting/ })).toBeVisible();
 });
 
-test("screens below the main tabs have a back button", async ({ page }) => {
+test("the header has no back button: the logo is the way to the opening screen", async ({ page }) => {
   await page.goto("/projects");
   await page.getByRole("tab", { name: "All projects" }).click();
   // A tile opens in place; its full page is one more tap.
   await page.getByRole("button", { name: /Space Fish/ }).click();
   await page.getByRole("link", { name: "Poster and more" }).click();
   await expect(page).toHaveURL(/\/projects\/32$/);
-  await page.getByRole("banner").getByRole("button", { name: "Back" }).click();
-  await expect(page).toHaveURL(/\/projects$/);
+  const banner = page.getByRole("banner");
+  await expect(banner.getByRole("button", { name: "Back" })).toHaveCount(0);
+  await expect(banner.getByTestId("start-over")).toHaveCount(0);
+  await banner.getByRole("link", { name: /Interpretations 2026/ }).click();
+  await expect(page).toHaveURL(/\/start$/);
 });
 
 test("disciplines can be picked with the keyboard", async ({ page }) => {
@@ -291,9 +294,7 @@ test("every main section is one tap away in plain words", async ({ page }) => {
   await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Events"]);
 });
 
-test("every screen has a back button, and start over returns to the welcome without losing the plan", async ({
-  page,
-}) => {
+test("the logo returns to the welcome without losing the plan", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
@@ -302,23 +303,21 @@ test("every screen has a back button, and start over returns to the welcome with
   await page.getByRole("button", { name: "Show me a mix" }).click();
   await expect(page).toHaveURL(/\/map/);
   const banner = page.getByRole("banner");
-  // The tabs have one too: back goes to the screen before, here from Projects to the map.
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Projects" }).click();
   await expect(page).toHaveURL(/\/projects$/);
-  await banner.getByRole("button", { name: "Back" }).click();
-  await expect(page).toHaveURL(/\/map/);
+  await expect(banner.getByRole("button", { name: "Back" })).toHaveCount(0);
 
-  // Start over opens the welcome; its back (or "Back to my plan") leaves the plan as it was.
-  await banner.getByTestId("start-over").click();
+  // The logo opens the welcome; its back (or "Back to my plan") leaves the plan as it was.
+  await banner.getByTestId("logo-home").click();
   const welcome = page.getByRole("dialog", { name: "Welcome" });
   await expect(welcome.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
   await welcome.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page).toHaveURL(/\/map/);
+  await expect(page).toHaveURL(/\/projects$/);
   await page.goto("/");
   await expect(page.getByTestId("timeline").getByRole("listitem")).toHaveCount(7);
 });
 
-test("opened fresh, back on the plan goes to the welcome instead of leaving the guide", async ({ page }) => {
+test("opened fresh, the logo on the plan goes to the welcome", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: /^Interim/ }).click();
   await page.getByRole("button", { name: "Learner", exact: true }).click();
@@ -329,7 +328,7 @@ test("opened fresh, back on the plan goes to the welcome instead of leaving the 
   // A new tab on the plan, as from a bookmark: nothing earlier in this tab.
   const fresh = await page.context().newPage();
   await fresh.goto("/");
-  await fresh.getByRole("banner").getByRole("button", { name: "Back" }).click();
+  await fresh.getByRole("banner").getByTestId("logo-home").click();
   await expect(fresh).toHaveURL(/\/start$/);
   await expect(
     fresh.getByRole("dialog", { name: "Welcome" }).getByRole("button", { name: "Back to my plan" }),

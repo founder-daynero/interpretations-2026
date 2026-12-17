@@ -7,8 +7,7 @@ import { useAccount } from "@/lib/visitor/account";
 import { VisitorSync } from "./VisitorSync";
 import { NotificationBell, NotificationWatcher } from "./Notifications";
 import { Logo, SmiLogo } from "./Brand";
-import { BackButton } from "./OnboardingParts";
-import { useBack, useRecordTrail } from "@/lib/visitor/history";
+import { useRecordTrail } from "@/lib/visitor/history";
 
 const TABS = [
   {
@@ -50,9 +49,6 @@ const TABS = [
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   useRecordTrail();
-  // Back on every screen, tabs included: the last screen in this tab, or one level up when the guide
-  // was opened fresh from a QR code or link (the plan's level up is the welcome).
-  const { back } = useBack();
   const hydrated = useHydrated();
   const { points } = useProgress();
   // Points only show once a mascot is collected: picks and events alone earn some, which read as a bug.
@@ -68,11 +64,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-3 border-b border-line bg-bg px-[max(4.5vw,16px)] md:gap-4">
-        <BackButton onClick={back} className="size-10 md:size-11" />
+        {/* The logo is the way back to the opening screen (it replaces Start over and the header's Back).
+            Nothing is lost: the plan only changes once a new one is made. */}
         <Link
-          href="/"
+          href="/start"
+          data-testid="logo-home"
           className="mr-auto flex items-center gap-3 text-ink no-underline"
-          aria-label="Interpretations 2026, home"
+          aria-label="Interpretations 2026, back to the start"
         >
           <Logo className="w-[112px]" priority />
           <span className="eyebrow hidden whitespace-nowrap text-muted sm:inline lg:hidden xl:inline">
@@ -118,26 +116,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        {/* Back to the welcome to answer again. Nothing is lost: the plan only changes once a new one is made. */}
-        <Link
-          href="/start"
-          data-testid="start-over"
-          className="flex min-h-10 flex-none items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-semibold whitespace-nowrap text-ink no-underline hover:bg-yellow hover:text-fixed-ink md:min-h-11 md:px-3.5 md:text-[14px]"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-4 flex-none"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" />
-          </svg>
-          Start over
-        </Link>
         <NotificationBell />
         {/* Sign-in is always one tap away: Google or an email link, for the plan, the scrapbook and the postcard.
             A person icon on phones; on wider screens it says what it is, with the scrapbook count for students. */}
