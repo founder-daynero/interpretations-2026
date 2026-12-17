@@ -66,7 +66,9 @@ insert into public.projects (n, title, full_title, one_liner, building_id, room,
   (35, 'Listening, Sensing, Belonging', 'Listening, Sensing, Belonging', 'Immersive listening and spaces made together.', 'RAQS', '001', 0, true, true),
   (36, 'Artistic Liminality', 'Artistic Liminality in Representation: This Is (Not) It', 'How a frame tries to hold what is ambiguous, through deconstruction, scepticism and “neti neti”.', 'ROOH', '', 0, false, true),
   (37, 'Psychological Liminality', 'Psychological Liminality: At the Mind’s Edge', 'Photographs of the threshold states where self and other, certain and uncertain, blur.', 'RTA', '', 0, false, true),
-  (38, 'Liminality and the Void', 'Liminality and the Void', 'Stop-motion animation about the childhood objects we lose, and the void they leave.', 'ROOH', '', 0, false, true)
+  (38, 'Liminality and the Void', 'Liminality and the Void', 'Stop-motion animation about the childhood objects we lose, and the void they leave.', 'ROOH', '', 0, false, true),
+  (39, 'Intersections at RTA', 'Intersections, RTA ground floor', 'Intersections is on the ground floor of RTA.', 'RTA', '', 0, false, true),
+  (40, 'Intersections at RANG', 'Intersections, RANG ground floor', 'Intersections is on the ground floor of RANG.', 'RANG', '', 0, false, true)
 on conflict (n) do nothing;
 
 insert into public.project_clusters (project_n, cluster_id) values
