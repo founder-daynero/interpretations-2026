@@ -138,3 +138,9 @@ test("the map shows where you are, following your last badge", async ({ page }) 
   // The pin is a label in the 3D scene, which can take over 5 s to mount on CI's software renderer.
   await expect(page.getByTestId("you-are-here").first()).toBeVisible({ timeout: 15_000 });
 });
+
+test("Show on map stands a sign on the project's own spot", async ({ page }) => {
+  await page.goto("/map?to=p10");
+  await settled(page);
+  await expect(page.getByTestId("map-destination")).toContainText("Ghost of a Garden");
+});

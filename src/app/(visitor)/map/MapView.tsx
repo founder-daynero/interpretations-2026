@@ -84,7 +84,7 @@ function MapInner() {
   const [view, setView] = useState<"3d" | "2d">("3d");
   const ready3d = usePreload3D(hasWebgl === true);
   const mode = hasWebgl === null ? null : !hasWebgl || view === "2d" ? "2d" : ready3d ? "3d" : "loading";
-  const [box2d, setBox2d] = useState<{ x: number; z: number; w: number; h: number; key: number } | null>(null);
+  const [box2dChoice, setBox2d] = useState<{ x: number; z: number; w: number; h: number; key: number } | null>(null);
   const walks = useMemo(
     () => buildWalks(c.buildings, c.settings.metresPerUnit),
     [c.buildings, c.settings.metresPerUnit],
@@ -107,15 +107,22 @@ function MapInner() {
     if (target) {
       const q = projectPosition(target, c);
       // "Walk me there" shows the steps, so the building card stays closed.
-      return { focus: { x: q.x, z: q.z, distance: 26, key: 0 }, building: null };
+      // Close on the project's own spot, set a little above centre so the step cards don't cover it.
+      return {
+        focus: { x: q.x, z: q.z, distance: 30, key: 0, minTilt: 0.86, raise: 0.22, floor: target.floor },
+        // The flat plan: a box round the project, taller than wide so the cards leave it in view.
+        box: { x: q.x - 14, z: q.z - 14, w: 28, h: 45, key: 0 },
+        building: null,
+      };
     }
     const place = b ? c.buildings.find((x) => x.id === b) : undefined;
-    if (place) return { focus: { x: place.x, z: place.z, distance: 30, key: 0 }, building: place.id };
-    return { focus: null, building: null };
+    if (place) return { focus: { x: place.x, z: place.z, distance: 30, key: 0 }, box: null, building: place.id };
+    return { focus: null, box: null, building: null };
   }, [target, b, c]);
   const [focusChoice, setFocus] = useState<Focus | null>(null);
   const [buildingChoice, setBuilding] = useState<string | null | undefined>(undefined);
   const focus = focusChoice ?? initial.focus;
+  const box2d = box2dChoice ?? initial.box;
   const building = buildingChoice === undefined ? initial.building : buildingChoice;
 
   const flyTo = (x: number, z: number, distance = 22, minTilt?: number, raise?: number) =>
@@ -393,6 +400,11 @@ function MapInner() {
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
               paused={!!street}
               activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
+              destination={
+                target && guide?.id === target.id
+                  ? { ...projectPosition(target, c), floor: target.floor, label: target.title }
+                  : undefined
+              }
             />
           </div>
         ) : mode === "loading" ? (
