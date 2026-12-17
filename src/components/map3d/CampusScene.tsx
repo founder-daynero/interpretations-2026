@@ -738,20 +738,25 @@ export default function CampusScene(props: CampusSceneProps) {
         <meshStandardMaterial color={pal.court} />
       </mesh>
       {props.courtyardHint && (
-        <Html position={[COURTYARD.x, 1, COURTYARD.z]} center zIndexRange={[25, 15]} style={{ pointerEvents: "none" }}>
-          <div data-testid="map-nudge" role="status" className="flex -translate-y-1/2 flex-col items-center">
-            <span className="rounded-full border-2 border-fixed-ink bg-yellow px-3 py-1 text-[12px] font-bold whitespace-nowrap text-fixed-ink shadow-[2px_2px_0_#000]">
+        <Html position={[COURTYARD.x, 0.25, COURTYARD.z]} zIndexRange={[25, 15]} style={{ pointerEvents: "none" }}>
+          {/* Dressed like the route's "Into RTA" signs: it stands above the lawn on a stalk, and its arrow bobs
+              down towards the courtyard. */}
+          <div
+            data-testid="map-nudge"
+            role="status"
+            className="flex -translate-x-1/2 -translate-y-full flex-col items-center"
+          >
+            <span className="rounded-full border-2 border-white bg-[#0f1238] px-3 py-1 font-display text-[13px] whitespace-nowrap text-white shadow-[0_2px_8px_#0005]">
+              <span
+                aria-hidden
+                className="nudge-bob mr-1 inline-block text-[20px] leading-none font-bold text-[#fbed21]"
+              >
+                ↓
+              </span>
               Click to start your journey!
             </span>
-            <svg viewBox="0 0 24 24" className="nudge-bob -mt-0.5 size-9 drop-shadow-[1px_2px_0_#000]" aria-hidden>
-              <path
-                d="M12 21 3.5 10H9V3h6v7h5.5Z"
-                fill="#fbed21"
-                stroke="#000"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <span className="h-3 w-0.5 bg-[#0f1238]" />
+            <span className="size-2.5 translate-y-1/2 rounded-full border-2 border-[#0f1238] bg-[#fbed21]" />
           </div>
         </Html>
       )}
