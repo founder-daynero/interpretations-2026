@@ -146,7 +146,8 @@ test("Show on map stands a sign on the project's own spot", async ({ page }) => 
   const sign = (await page.getByTestId("map-3d").isVisible())
     ? page.getByTestId("map-destination")
     : page.getByTestId("map-pointer").filter({ hasText: "Ghost of a Garden" });
-  await expect(sign.first()).toBeVisible();
+  // The 3D scene loads lazily and draws slowly on CI's software renderer.
+  await expect(sign.first()).toBeVisible({ timeout: 20_000 });
 });
 
 test("the 3D map says to tap on the courtyard, and the hint opens its 360° walk", async ({ page }) => {

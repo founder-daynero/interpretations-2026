@@ -270,6 +270,23 @@ function BuildingBlock({
           </lineSegments>
         </>
       )}
+      {/* The walls tap too: an unseen box the height of the block, so a tap on the side of the model
+          (the roof is a thin strip when the camera is low) opens the building like a tap on the roof. */}
+      <mesh
+        position={[0, ((plate ?? full + lift) + 0.05) / 2, 0]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setHover(true);
+        }}
+        onPointerOut={() => setHover(false)}
+      >
+        <boxGeometry args={[b.w, (plate ?? full + lift) + 0.05, b.d]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </mesh>
       {/* Tap target over the whole footprint. */}
       <mesh
         position={[0, (plate ?? full + lift) + 0.05, 0]}
