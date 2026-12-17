@@ -7,9 +7,20 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
  * mode. Only runs on pages that use the session: the account page, the auth callback and the admin.
  * On the home page it only forwards sign-in links: Supabase sends a link to its Site URL (the home
  * page) when the requested return address isn't on its allow list.
+ *
+ * /site (the exhibition's website, proxied from next.config.ts) goes on to /site/: its page loads
+ * fonts/… and assets/… by relative path, which only resolve under /site/ with the slash. The browser
+ * keeps a #hash such as #intersections across the redirect. (A redirect in next.config.ts can't tell
+ * /site from /site/, so it would loop.)
  */
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
+  if (pathname === "/site") {
+    // A plain URL: NextURL would drop the trailing slash again and loop.
+    const site = new URL(request.url);
+    site.pathname = "/site/";
+    return NextResponse.redirect(site);
+  }
   if (pathname === "/") {
     if (!searchParams.has("code") && !searchParams.has("token_hash")) return NextResponse.next();
     const callback = request.nextUrl.clone();
@@ -35,5 +46,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/account/:path*", "/admin/:path*", "/auth/:path*"],
+  matcher: ["/", "/site", "/account/:path*", "/admin/:path*", "/auth/:path*"],
 };
