@@ -41,8 +41,28 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
+/**
+ * /site serves the exhibition's own website (the three shows, the projects and the studios), which is
+ * built and hosted separately on Vercel and proxied here so it lives on this domain. It is one static
+ * page with inline scripts and styles, Google Fonts, and its own Supabase project for the projects
+ * and facilitator photos. It gets its own policy, so the app's policy above stays as strict as it is.
+ */
+const SITE_ORIGIN = "https://interpretations-2026-silk.vercel.app";
+const SITE_SUPABASE = "https://afgctkbzyojxpfnhphia.supabase.co";
+const siteCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  `img-src 'self' data: blob: ${SITE_SUPABASE}`,
+  "font-src 'self' data: https://fonts.gstatic.com",
+  `connect-src 'self' ${SITE_SUPABASE}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const otherHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -50,12 +70,18 @@ const securityHeaders = [
   // The badge scanner uses the camera; nothing uses the microphone or location.
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" },
 ];
+const securityHeaders = [{ key: "Content-Security-Policy", value: csp }, ...otherHeaders];
+const siteHeaders = [{ key: "Content-Security-Policy", value: siteCsp }, ...otherHeaders];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      // Everything except /site and what's under it.
+      { source: "/((?!site(?:/|$)).*)", headers: securityHeaders },
+      { source: "/site/:path*", headers: siteHeaders },
+    ];
   },
   turbopack: {
     rules: {
@@ -70,6 +96,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/ingest/static/:path*", destination: `${posthogAssets}/static/:path*` },
       { source: "/ingest/:path*", destination: `${posthogHost}/:path*` },
+      // /site itself is sent on to /site/ by src/proxy.ts, so the page's relative paths resolve under it.
+      { source: "/site/", destination: `${SITE_ORIGIN}/` },
+      { source: "/site/:path+", destination: `${SITE_ORIGIN}/:path+` },
     ];
   },
   skipTrailingSlashRedirect: true,
