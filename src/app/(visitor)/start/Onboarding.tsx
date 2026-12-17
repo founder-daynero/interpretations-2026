@@ -50,15 +50,15 @@ const TIMES = [
  * Tapping one opens that show; the colour leaves the label at its angle.
  */
 const STRANDS: { id: ExhibitionId; who: string; angle: number; box: CSSProperties }[] = [
-  // Where each black tag sits on the poster image (1024 × 1095), as percentages, so the buttons cover them.
+  // Where each strand tag sits on the poster image (1024 × 1095), as percentages. The poster's own black tags are cut out of the image, so these buttons are the only tags.
   {
     id: "intersections",
     who: "Foundation (FSP), BVOC, PGDP",
     angle: 0,
-    box: { left: "11.5%", top: "78.6%", minWidth: "65.5%" },
+    box: { left: "11.5%", top: "78%", minWidth: "68%" },
   },
-  { id: "interim", who: "Year II & III", angle: 0, box: { left: "44.6%", top: "85.3%", minWidth: "37%" } },
-  { id: "interlude", who: "PG", angle: -4, box: { left: "66.4%", top: "92.6%", minWidth: "25%" } },
+  { id: "interim", who: "Year II & III", angle: 0, box: { left: "44.6%", top: "85.6%", minWidth: "40%" } },
+  { id: "interlude", who: "PG", angle: -4, box: { left: "66.4%", top: "93.2%", minWidth: "27%" } },
 ];
 
 /**
@@ -445,10 +445,10 @@ export function Onboarding() {
             {/* The save-the-date poster as one screen, on white, exactly as designed. Its three strand tags
                 are live buttons in each show's colours; tapping one opens that show. */}
             <section className="relative flex w-full max-w-[560px] flex-col pt-[clamp(8px,3vw,24px)] pb-10">
-              {leave.canGoBack && !CURATED_FLOW && (
+              {s.onboarded && leave.canGoBack && !CURATED_FLOW && (
                 <BackButton
                   onClick={leave.back}
-                  className="absolute top-[clamp(8px,3vw,24px)] right-0 z-10 size-10 md:size-11"
+                  className="absolute top-[clamp(8px,3vw,24px)] left-0 z-10 size-10 md:size-11"
                 />
               )}
               {/* The brand line texture drifts slowly behind the whole screen; the poster sits on top, and
@@ -490,14 +490,23 @@ export function Onboarding() {
                         <span className="relative font-condensed font-normal">{e.name}:</span>{" "}
                         <span className="relative font-condensed font-bold uppercase">{t.who}</span>
                         <span aria-hidden className="strand-arrow relative">
-                          →
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="size-[1.5em]"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="3.2"
+                            strokeLinecap="square"
+                          >
+                            <path d="M3 12h17M13 5l7 7-7 7" />
+                          </svg>
                         </span>
                       </button>
                     );
                   })}
                 </div>
               </div>
-              <p className="relative mt-6 max-w-[36ch] self-center text-center text-[15px] leading-[1.5] text-[#333] sm:text-[17px]">
+              <p className="relative mt-10 max-w-[36ch] self-center text-center text-[15px] leading-[1.5] text-[#333] sm:text-[17px]">
                 SMI Interpretations 2026 is a culminating exhibition bringing together diverse explorations in art and
                 design across three interconnected strands: Interim, featuring 30 artistic projects responding to the
                 curatorial theme, Out of One&rsquo;s Place; Interlude, contemplating the idea of Liminal Space; and
