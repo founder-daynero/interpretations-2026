@@ -214,7 +214,7 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
           <span
             aria-hidden
             data-testid="swipe-cue"
-            className="swipe-cue pointer-events-none absolute top-1/2 right-1 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full border-2 border-fixed-ink bg-yellow py-0.5 pr-1 pl-2 text-[11px] font-bold text-fixed-ink shadow-[1px_1px_0_#000]"
+            className="swipe-cue pointer-events-none absolute -top-3 right-3 z-10 flex items-center gap-0.5 rounded-full border-2 border-fixed-ink bg-yellow py-0.5 pr-1 pl-2 text-[11px] font-bold text-fixed-ink shadow-[1px_1px_0_#000]"
           >
             Swipe
             <svg
