@@ -1,8 +1,10 @@
 import { LIVE_HOST, SITE_URL } from "@/lib/env";
 
-const LOCAL = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?$/;
-// This project's Vercel preview addresses.
-const PREVIEW = /^interpretations-2026[a-z0-9-]*\.vercel\.app$/;
+// Local development only. 0.0.0.0 is left out on purpose: it is the container's internal address on the
+// college server, so a request that arrives with it falls back to the live site.
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+// This project's Vercel preview addresses (team scope founder-7126s-projects), believed only on Vercel.
+const PREVIEW = /^interpretations-2026-[a-z0-9-]*-founder-7126s-projects\.vercel\.app$/;
 
 function siteHost(): string | null {
   try {
@@ -15,7 +17,7 @@ function siteHost(): string | null {
 /** True for a host this app is really served from. Anything else in a Host header is a forgery. */
 export function isOwnHost(host: string): boolean {
   const h = host.toLowerCase();
-  return h === LIVE_HOST || h === siteHost() || LOCAL.test(h) || PREVIEW.test(h);
+  return h === LIVE_HOST || h === siteHost() || LOCAL.test(h) || (process.env.VERCEL === "1" && PREVIEW.test(h));
 }
 
 /**

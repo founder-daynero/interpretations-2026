@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
 const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
 const posthogAssets = posthogHost.replace(".i.posthog.com", "-assets.i.posthog.com");
@@ -75,7 +76,7 @@ const nextConfig: NextConfig = {
 };
 
 // Source maps upload only when SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT are set (on Vercel).
-export default withSentryConfig(nextConfig, {
+const withSentry = withSentryConfig(nextConfig, {
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
@@ -83,3 +84,15 @@ export default withSentryConfig(nextConfig, {
   widenClientFileUpload: true,
   tunnelRoute: "/monitoring",
 });
+
+/**
+ * The live builds (the college server's Docker image sets REQUIRE_SUPABASE_ENV=1, and Vercel production)
+ * must know the Supabase URL: the Content-Security-Policy above is built from it, and without it the site
+ * would silently run as the demo. Tests and local demo builds don't set it and still build.
+ */
+export default function config(phase: string) {
+  const live = process.env.REQUIRE_SUPABASE_ENV === "1" || process.env.VERCEL_ENV === "production";
+  if (phase === PHASE_PRODUCTION_BUILD && live && !supabase)
+    throw new Error("NEXT_PUBLIC_SUPABASE_URL is not set (or not a URL) for this production build.");
+  return withSentry;
+}

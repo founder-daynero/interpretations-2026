@@ -97,26 +97,33 @@ Also check: Authentication → Sign In / Providers → **Allow anonymous sign-in
 **Redirect URLs** include `https://interpretations2026.srishtimanipalinstitute.in/auth/callback**` (and no
 bare `*`). Google Cloud → OAuth client: the Supabase callback URL is authorised.
 
-**Realtime.** Free plan: 200 concurrent connections. Pro: 10,000 (Supabase Realtime limits page). Check the
-plan under Organization → Billing. Before this branch, every open tab held a connection for as long as it
-was open. Now (`src/lib/visitor/catalog-context.tsx`) a tab connects only while it is on screen. A phone that
-is locked or in a pocket, or a tab in the background, lets go of its connection, and reconnects and catches
-up once when it comes back. So the count is roughly "phones being looked at right now", not "phones that
-opened the site today". If the project is on the Free plan and more than about 150 people may be looking at
-the guide at once, upgrade for the show days or ask me to switch live updates to a 60-second refresh,
-which uses no Realtime connections at all.
+**Live updates and Realtime.** Free plan: 200 concurrent Realtime connections; Pro: 10,000 (Supabase
+Realtime limits page). The organisation is on **Free** and already over a usage limit, so the default is now
+**no Realtime at all**: open pages check `/catalog-version` (a fingerprint of the catalogue, served from this
+site's 30-second cache, so it never reaches the database) about once a minute while the page is on screen,
+and refresh only when it changed. The team dashboard already tells organisers "Visitors see it within a
+minute." Hidden pages don't check; a page that comes back after a minute or more checks straight away.
 
-Realtime is used in one place only: the catalogue provider (events, projects, gates and settings changes),
-mounted once per tab by the visitor layout and once on the team's Pin rooms page. There are no other
-subscriptions to pool.
+To go back to Realtime (changes within seconds), build with `NEXT_PUBLIC_LIVE_UPDATES=realtime`. In that mode
+a page holds its channel only while on screen, lets go 8 seconds after it is hidden (so a glance at a
+notification doesn't reconnect), closes the websocket itself when no channel is left, and waits for a leave
+to finish before joining again. Tested in Chromium: a 3-second hide keeps the connection; a 12-second hide
+leaves the channel and closes the socket at 8 s; showing the page again reopens it; rapid hide and show
+cycles never reuse a leaving channel. Only use it on Pro.
+
+The "exceeding usage limits" warning is worth reading in Organization → Usage: on Free the usual cause for
+this site is **storage egress** (5 GB), since the 360° walk videos are served from Supabase storage
+(the courtyard clips alone are about 37 MB each). Realtime was not the main cost.
 
 ## 4. Manual steps during deployment
 
 1. **Project folder**: done. Both `.env` copies were deleted from `hosting/`, and `.gitignore` now refuses
-   `hosting/.env*`, `hosting/*.env` and `hosting/*env*.txt`.
+   `hosting/**/.env*`, `hosting/**/*.env` and `hosting/**/*env*.txt`.
 2. **Hosting env** (college server and Vercel): set `NEXT_PUBLIC_SITE_URL` to the live domain, and make sure
    `NEXT_PUBLIC_SUPABASE_URL` is present **at build time**: the Content-Security-Policy reads it when the site
-   is built. A build without it would block every call to Supabase.
+   is built. The Docker build (`REQUIRE_SUPABASE_ENV=1`) and Vercel production builds now fail with a clear
+   error if it is missing, instead of shipping a demo-mode site. The `Dockerfile` already passes
+   `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SITE_URL` as build `ARG`s.
 3. If 360° clips, posters or mascots are ever served from a host other than Supabase storage, set
    `NEXT_PUBLIC_MEDIA_BASE` to that host before building, or the CSP blocks them. Today all 35 media URLs in the
    database are on Supabase storage.
@@ -129,10 +136,36 @@ subscriptions to pool.
    shows the live domain, and `curl -sI "https://interpretations2026.srishtimanipalinstitute.in/auth/callback?next=/%5Cevil.example"`
    redirects to the live domain.
 6. Rotate keys (section 2) and raise limits (section 3).
-7. Run `supabase/checks/live-schema-dump.sql` (read-only) in the SQL editor and paste the result into the thread,
-   so the journey lock-down SQL can be written for the live database.
+7. Run `supabase/migrations/20261217000001_lock_down_journeys.sql` in the SQL editor, then its checks (section 5).
+   It works with the code already live and with this branch, so it can go before or after the deploy.
 
-## 5. Read-only database dump (step 1 of the M-3 fix)
+## 5. Journey lock-down (M-3)
+
+Written against the live dump of 17 December (Postgres 17.12). `supabase/migrations/20261217000001_lock_down_journeys.sql`
+is one transaction; paste it into the SQL editor and run it. Then run the checks at the bottom of the file
+(commented out; every row should say `true`). It is safe to run twice.
+
+What the dump showed and what the SQL changes:
+
+| Live                                                                                                                                                | After                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `"journeys self"` FOR ALL: visitors insert, edit and delete their journeys directly                                                                 | `"journeys self read"`: SELECT own rows only. `"admin read journeys"` unchanged. INSERT, UPDATE, DELETE and TRUNCATE revoked from anon and authenticated.                                                                                                                                                                                        |
+| `save_journey` keeps repeated picks (the same project 35 times counts 35 times in footfall), no size limit, a new row on every call                 | Picks deduplicated in order; empty, over 35, or unknown projects refused; `why` and `prefs` must be JSON objects under 16 KB; a save within 10 s of the last, or after 50 saves that day, updates the active journey in place; saves for one visitor are serialised (row lock), so two quick saves can't collide on the one-active-journey index |
+| `save_journey`, `collect_badge`, `log_gate_scan`, `ensure_visitor`, `project_report`, `gate_report` executable by anon                              | Authenticated only. `journey_exposure` stays open to anon: the plan screen reads footfall before a visitor's session starts (`src/lib/visitor/sync.ts` `fetchExposure`).                                                                                                                                                                         |
+| `"shares self"` FOR ALL, unlimited rows                                                                                                             | Read and insert own rows only; at most 50 share records per visitor (extra ones are skipped quietly, the share itself still happens)                                                                                                                                                                                                             |
+| anon holds every privilege on every visitor and staff table; TRUNCATE (which skips row level security) granted to anon and authenticated everywhere | anon loses all privileges on visitor and staff tables (it keeps reading the catalogue); TRUNCATE, TRIGGER and REFERENCES revoked from anon and authenticated on every public table                                                                                                                                                               |
+
+Left alone on purpose: `is_admin`, `team_project` and `current_email` stay callable (they only describe the
+caller); `visitors` and `event_attendance` keep their own-row policies (the app writes them directly); the
+leftover `push_subscriptions` and `push_sent` tables (drop them with `remove-push.sql` after the show).
+
+Tested: on a local Postgres 16 with the repo migrations plus 18 new database tests (direct insert, edit and
+delete refused; duplicates dropped and counted once; in-place updates; empty, oversized and unknown picks
+refused; the 50-share cap), and on a copy built like the live database (only the first two migrations, the
+hand-run postcards SQL, then every privilege granted to anon and authenticated, as the dump shows), applied
+twice, with every post-run check true.
+
+## 6. Read-only database dump
 
 `supabase/checks/live-schema-dump.sql` is one `SELECT` that changes nothing (it was tested inside a
 `READ ONLY` transaction). It returns one cell, `live_schema`, with: every public table's RLS state; the columns,

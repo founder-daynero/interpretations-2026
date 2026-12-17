@@ -129,4 +129,49 @@ select pg_temp.check((select badges from public.project_report('2000-01-01', '21
 update public.settings set data = data || '{"metresPerUnit": 1.2}'::jsonb;
 select pg_temp.check((select (data ->> 'metresPerUnit')::numeric from public.settings) = 1.2, 'admin edits settings');
 reset role;
+
+-- Journeys are written only through save_journey (audit finding M-3).
+create or replace function pg_temp.fails(stmt text) returns boolean language plpgsql as $$
+begin
+  execute stmt;
+  return false;
+exception when others then
+  return true;
+end $$;
+set role anon;
+select pg_temp.check(not has_function_privilege('public.save_journey(text[], jsonb, jsonb)', 'execute'), 'anon cannot save journeys');
+select pg_temp.check(has_function_privilege('public.journey_exposure(date)', 'execute'), 'anon can read footfall');
+select pg_temp.check(not has_table_privilege('public.visitors', 'select'), 'anon has no access to visitors');
+reset role;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+select public.ensure_visitor();
+select pg_temp.check(pg_temp.fails($q$insert into public.journeys (visitor_id, picks) values ('00000000-0000-0000-0000-0000000000e1', array['p9'])$q$),
+  'visitor cannot insert a journey directly');
+select public.save_journey(array['p9', 'p9', 'p10', 'p9', 'p11'], '{}'::jsonb, null);
+select pg_temp.check((select picks from public.journeys where active) = array['p9', 'p10', 'p11'], 'duplicate picks are dropped, order kept');
+select pg_temp.check((select journeys from public.journey_exposure() where project_id = 'p9') = 1, 'a repeated pick counts once');
+select pg_temp.check(pg_temp.fails($q$update public.journeys set picks = array['p1'] where active$q$)
+  or (select picks from public.journeys where active) = array['p9', 'p10', 'p11'], 'visitor cannot edit a journey directly');
+select pg_temp.check(pg_temp.fails($q$delete from public.journeys$q$) or (select count(*) from public.journeys) = 1,
+  'visitor cannot delete journeys');
+select public.save_journey(array['p12'], '{}'::jsonb, null);
+select pg_temp.check((select count(*) from public.journeys) = 1, 'a save straight after the last updates it in place');
+select pg_temp.check((select picks from public.journeys where active) = array['p12'], 'the in-place save keeps the new picks');
+select pg_temp.check(pg_temp.fails($q$select public.save_journey(array[]::text[], '{}'::jsonb, null)$q$), 'an empty journey is refused');
+select pg_temp.check(pg_temp.fails($q$select public.save_journey(array['p1'], jsonb_build_object('x', repeat('a', 20000)), null)$q$),
+  'oversized notes are refused');
+select pg_temp.check(pg_temp.fails($q$select public.save_journey(array['nope'], '{}'::jsonb, null)$q$), 'unknown projects are refused');
+reset role;
+-- After the 10-second window a save retires the old journey and adds a new one.
+update public.journeys set created_at = now() - interval '1 minute' where visitor_id = '00000000-0000-0000-0000-0000000000e1';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+select public.save_journey(array['p13'], '{}'::jsonb, null);
+select pg_temp.check((select count(*) from public.journeys) = 2 and (select count(*) from public.journeys where active) = 1,
+  'a later save adds a journey and retires the old one');
+insert into public.shares (visitor_id, project_n) select '00000000-0000-0000-0000-0000000000e1', 1 from generate_series(1, 60);
+select pg_temp.check((select count(*) from public.shares) = 50, 'share records are capped at 50 per visitor');
+select pg_temp.check(pg_temp.fails($q$delete from public.shares$q$) or (select count(*) from public.shares) = 50, 'visitor cannot delete shares');
+reset role;
 \echo 'all database tests passed'

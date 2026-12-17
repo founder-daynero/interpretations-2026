@@ -53,6 +53,6 @@ supabase/.branches
 /media
 
 # Server env files kept outside the repo (the hosting folder). Never commit them.
-hosting/.env*
-hosting/*.env
-hosting/*env*.txt
+hosting/**/.env*
+hosting/**/*.env
+hosting/**/*env*.txt

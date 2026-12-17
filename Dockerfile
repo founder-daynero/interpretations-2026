@@ -33,6 +33,8 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     NEXT_PUBLIC_VAPID_PUBLIC_KEY=$NEXT_PUBLIC_VAPID_PUBLIC_KEY
 
 ENV NEXT_TELEMETRY_DISABLED=1
+# The live build must have the Supabase URL (next.config.ts refuses to build without it).
+ENV REQUIRE_SUPABASE_ENV=1
 
 RUN pnpm build
 
