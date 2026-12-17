@@ -9,6 +9,20 @@ const PROJECTS = projectsFor(ALL, "interim");
 const opts = { clusters: CLUSTERS, seed: "visitor-1" };
 
 describe("pickJourney", () => {
+  it("leans towards stops close to the last one when interests do not decide", () => {
+    // A stand-in walk: projects are "close" when their numbers are, and the visitor starts by project 1.
+    const walk = (p: { n: number }, prev: { n: number } | null) => Math.abs(p.n - (prev?.n ?? 1)) / 2;
+    const spread = (ids: string[]) => {
+      const ns = ids.map((id) => Number(id.slice(1))).sort((a, b) => a - b);
+      return ns[ns.length - 1] - ns[0];
+    };
+    const prefs = {};
+    const plain = pickJourney(PROJECTS, prefs, opts);
+    const near = pickJourney(PROJECTS, prefs, { ...opts, distance: walk });
+    expect(near.ids).toHaveLength(7);
+    expect(spread(near.ids)).toBeLessThan(spread(plain.ids));
+  });
+
   it("picks 7 distinct projects", () => {
     const { ids } = pickJourney(PROJECTS, { sound: "love", place: "like" }, opts);
     expect(ids).toHaveLength(7);

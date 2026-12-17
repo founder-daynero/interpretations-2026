@@ -818,3 +818,21 @@ a {
     animation: none;
   }
 }
+
+/* The swipe cue on the route's step cards nudges sideways, in the direction the cards move. */
+.swipe-cue {
+  animation: swipe-cue 1s ease-in-out infinite alternate;
+}
+@keyframes swipe-cue {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -6px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-cue {
+    animation: none;
+  }
+}

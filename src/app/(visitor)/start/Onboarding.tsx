@@ -224,12 +224,18 @@ export function Onboarding() {
     router.push(first ? `/map?to=${first}` : "/map");
   };
 
-  // Interlude has three classes, so there is nothing to choose between: its visitors skip the
-  // journey screen and get a route through all of them.
-  const routeAll = s.exhibition === "interlude";
+  // Interests are Interim's: it has 35 projects to choose between. Interlude has three classes and Intersections
+  // two spaces, so their visitors skip the journey screen and get a route through all of them.
+  const routeAll = s.exhibition === "interlude" || s.exhibition === "intersections";
   const pickInterests = () => (routeAll ? void go({}, undefined, c.projects.length) : setStep("interests"));
   // Sign-in is a step of its own, once: Google, an email link, or skip without giving an email.
   const toInterests = () => (s.signinDone ? pickInterests() : setStep("signin"));
+  // Landing on the interests step by link (or after an email sign-in) in a show with nothing to choose: go straight to the route.
+  const skipInterests = step === "interests" && routeAll && !busy;
+  useEffect(() => {
+    if (skipInterests) void go({}, undefined, c.projects.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skipInterests]);
 
   if ((step !== "welcome" && step !== "who") || busy)
     return (

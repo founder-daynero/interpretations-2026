@@ -133,6 +133,11 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
     },
   };
   const last = index === steps.length - 1;
+  // A cue that the cards swipe: a chip at the card's edge that nudges sideways, until the first swipe.
+  const [swiped, setSwiped] = useState(false);
+  useEffect(() => {
+    if (!first.current) setSwiped(true);
+  }, [index]);
   const step = (k: number) => onIndex(Math.max(0, Math.min(steps.length - 1, k)));
   // TRIZ 1 (segmentation) and 7 (nesting): where you're going on the left, how to get there on the right,
   // both always in view, so no tap is spent opening the steps.
@@ -148,63 +153,85 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
           <Progress n={steps.length} index={index} />
         </span>
       </div>
-      <ol
-        ref={track}
-        className="relative flex min-w-0 flex-1 cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain select-none [scrollbar-width:none] focus-visible:outline-2 active:cursor-grabbing"
-        tabIndex={0}
-        aria-label="Steps, swipe or use the arrow keys"
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-          // The arrows move one whole card; the browser's own nudge of the scroll would fight that.
-          e.preventDefault();
-          step(index + (e.key === "ArrowRight" ? 1 : -1));
-        }}
-        {...dragHandlers}
-      >
-        {steps.map((s, i) => (
-          <li
-            key={i}
-            data-i={i}
-            aria-current={i === index ? "step" : undefined}
-            className={`flex w-[92%] flex-none snap-start flex-col rounded-card border bg-bg px-2.5 py-1.5 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
-          >
-            {/* One compact row: badge, the step, and its buttons on the right. */}
-            <span className="flex items-center gap-2">
-              <span className="flex min-w-0 flex-1 items-center gap-2">
-                <Badge on={i === index}>{s.badge}</Badge>
-                <span className="min-w-0 flex-1">
-                  <span className="eyebrow block text-[9px] text-muted">
-                    Step {i + 1} of {steps.length}
+      <div className="relative flex min-w-0 flex-1">
+        <ol
+          ref={track}
+          className="relative flex min-w-0 flex-1 cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain select-none [scrollbar-width:none] focus-visible:outline-2 active:cursor-grabbing"
+          tabIndex={0}
+          aria-label="Steps, swipe or use the arrow keys"
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            // The arrows move one whole card; the browser's own nudge of the scroll would fight that.
+            e.preventDefault();
+            step(index + (e.key === "ArrowRight" ? 1 : -1));
+          }}
+          {...dragHandlers}
+        >
+          {steps.map((s, i) => (
+            <li
+              key={i}
+              data-i={i}
+              aria-current={i === index ? "step" : undefined}
+              className={`flex w-[92%] flex-none snap-start flex-col rounded-card border bg-bg px-2.5 py-1.5 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
+            >
+              {/* One compact row: badge, the step, and its buttons on the right. */}
+              <span className="flex items-center gap-2">
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  <Badge on={i === index}>{s.badge}</Badge>
+                  <span className="min-w-0 flex-1">
+                    <span className="eyebrow block text-[9px] text-muted">
+                      Step {i + 1} of {steps.length}
+                    </span>
+                    <b className="block truncate font-condensed text-[15px] leading-tight font-bold">{s.title}</b>
+                    <span className="block truncate text-[12px] leading-snug text-muted">{s.detail}</span>
                   </span>
-                  <b className="block truncate font-condensed text-[15px] leading-tight font-bold">{s.title}</b>
-                  <span className="block truncate text-[12px] leading-snug text-muted">{s.detail}</span>
                 </span>
+                {i === index && (onStreetView || (last && onArrive)) && (
+                  <span className="ml-auto flex flex-none flex-col gap-1">
+                    {onStreetView && (
+                      <button
+                        className="min-h-8 rounded-control bg-[#3bc0ce] px-2.5 text-[12px] font-semibold whitespace-nowrap text-fixed-ink"
+                        onClick={onStreetView}
+                      >
+                        See this step
+                      </button>
+                    )}
+                    {last && onArrive && (
+                      <button
+                        className="min-h-8 rounded-control bg-fixed-ink px-2.5 text-[12px] font-semibold whitespace-nowrap text-yellow"
+                        onClick={onArrive}
+                        data-testid="step-arrive"
+                      >
+                        I&apos;m here
+                      </button>
+                    )}
+                  </span>
+                )}
               </span>
-              {i === index && (onStreetView || (last && onArrive)) && (
-                <span className="ml-auto flex flex-none flex-col gap-1">
-                  {onStreetView && (
-                    <button
-                      className="min-h-8 rounded-control bg-[#3bc0ce] px-2.5 text-[12px] font-semibold whitespace-nowrap text-fixed-ink"
-                      onClick={onStreetView}
-                    >
-                      See this step
-                    </button>
-                  )}
-                  {last && onArrive && (
-                    <button
-                      className="min-h-8 rounded-control bg-fixed-ink px-2.5 text-[12px] font-semibold whitespace-nowrap text-yellow"
-                      onClick={onArrive}
-                      data-testid="step-arrive"
-                    >
-                      I&apos;m here
-                    </button>
-                  )}
-                </span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
+            </li>
+          ))}
+        </ol>
+        {!last && !swiped && (
+          <span
+            aria-hidden
+            data-testid="swipe-cue"
+            className="swipe-cue pointer-events-none absolute top-1/2 right-1 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full border-2 border-fixed-ink bg-yellow py-0.5 pr-1 pl-2 text-[11px] font-bold text-fixed-ink shadow-[1px_1px_0_#000]"
+          >
+            Swipe
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={3.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m9 5 7 7-7 7" />
+            </svg>
+          </span>
+        )}
+      </div>
     </section>
   );
 }

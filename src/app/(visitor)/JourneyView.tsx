@@ -179,9 +179,12 @@ function JourneyPanel() {
         </div>
       </div>
       <div className="flex flex-none flex-wrap gap-2">
-        <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-11 flex-1">
-          Change my interests
-        </ButtonLink>
+        {/* Interests are Interim's: the other two shows have no choosing to do. */}
+        {(!s.exhibition || s.exhibition === "interim") && (
+          <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-11 flex-1">
+            Change my interests
+          </ButtonLink>
+        )}
         <ButtonLink variant="ghost" href="/projects" className="min-h-11 flex-1">
           See all {c.projects.length} projects
         </ButtonLink>

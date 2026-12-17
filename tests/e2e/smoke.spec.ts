@@ -457,7 +457,7 @@ test("Interlude guests skip the journey screen and get a route through all three
   await expect(page).toHaveURL(/\/(map)?$/);
 });
 
-test("Intersections learners skip the scrapbook and go straight to the journeys", async ({ page }) => {
+test("Intersections learners skip the scrapbook and the interests, and go straight to the map", async ({ page }) => {
   await page.goto("/start");
   await page
     .getByRole("group", { name: "I’m here for" })
@@ -465,8 +465,9 @@ test("Intersections learners skip the scrapbook and go straight to the journeys"
     .click();
   await page.getByRole("group", { name: "I’m visiting as a" }).getByRole("button", { name: "Learner" }).click();
   await skipSignIn(page);
-  await expect(page).toHaveURL(/step=interests/);
+  await expect(page).toHaveURL(/\/map/);
   await expect(page.getByText(/scrapbook/i)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Choose your/ })).toHaveCount(0);
 });
 
 test("By journey lists each journey's projects", async ({ page }) => {
