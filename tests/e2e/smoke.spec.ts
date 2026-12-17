@@ -410,6 +410,9 @@ test("Interlude visitors see only Interlude's projects", async ({ page }) => {
   await expect(grid.getByRole("listitem")).toHaveCount(3);
   await expect(grid).toContainText("Psychological Liminality");
   await expect(grid).not.toContainText("Miniverse");
+  // Nor Interim's events: they belong to Interim's projects.
+  await page.goto("/live");
+  await expect(page.getByText("Life Touching Life")).toHaveCount(0);
 });
 
 test("Interlude guests skip the journey screen and get a route through all three", async ({ page }) => {

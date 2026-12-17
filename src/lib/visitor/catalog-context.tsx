@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import type { Catalog, CampusEvent, Project } from "@/lib/domain/types";
 import { doorPin } from "@/lib/streetview/doors";
 import { buildWalks } from "@/lib/streetview/walks";
-import { projectsFor } from "@/lib/domain/exhibitions";
+import { exhibitionOf, projectsFor } from "@/lib/domain/exhibitions";
 import { useLiveUpdates } from "./live-updates";
 import { visitorStore } from "./state";
 
@@ -72,12 +72,23 @@ export function CatalogProvider({
     // A confirmed room whose door was read off the footage routes to that door, pinned or not.
     const walks = buildWalks(catalog.buildings, catalog.settings.metresPerUnit);
     const all = catalog.projects.map((p) => (p.roomPin ? p : { ...p, roomPin: doorPin(p, walks) }));
-    const projects = forVisitor ? projectsFor(all, exhibition ?? "interim") : all;
+    const show = exhibition ?? "interim";
+    const projects = forVisitor ? projectsFor(all, show) : all;
+    // Events tied to another show's project stay out of this show's programme, map and plan. Events with
+    // no project (talks for everyone) stay. `eventById` below still finds every event, for shared links.
+    const byN = new Map(all.map((p) => [p.n, p]));
+    const events = forVisitor
+      ? catalog.events.filter((e) => {
+          const owner = e.projectN == null ? undefined : byN.get(e.projectN);
+          return !owner || exhibitionOf(owner) === show;
+        })
+      : catalog.events;
     return {
       ...catalog,
       projects,
+      events,
       byId: new Map(all.map((p) => [p.id, p])),
-      byN: new Map(all.map((p) => [p.n, p])),
+      byN,
       eventById: new Map(catalog.events.map((e) => [e.id, e])),
       buildingName: (id) => names.get(id) ?? id,
     };
