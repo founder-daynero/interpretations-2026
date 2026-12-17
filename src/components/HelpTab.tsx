@@ -1,11 +1,22 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { HAS_SUPABASE } from "@/lib/env";
+import { visitorStore } from "@/lib/visitor/state";
+import { cancelHelp, myHelp, requestHelp, type HelpColour } from "@/lib/visitor/sync";
+import { HELP_COLOURS } from "@/lib/help-colours";
+
+type Ask =
+  | { state: "sending" }
+  | { state: "sent"; code: string; colour: HelpColour; seen: boolean }
+  | { state: "offline" };
 
 /**
  * The help tab, pinned to the left edge (the maps keep their controls on the right) of every visitor screen (welcome, map, plan, projects,
  * events, postcards). Tapping it opens one full screen: go to the reception, where a crew member will
- * come and help. Staff screens (/admin) leave it out. It sits under the first-load splash and over
+ * come and help. The tap also alerts the crew's Help desk (/crew), and the visitor's phone shows a big
+ * 3-digit code on a colour, so the crew can pick them out of a crowd at the reception. Staff screens
+ * (/admin, /crew) leave it out. It sits under the first-load splash and over
  * everything else, the QR scanner and street view included.
  */
 export function HelpTab() {
@@ -14,6 +25,27 @@ export function HelpTab() {
   const tab = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const [ask, setAsk] = useState<Ask>({ state: "sending" });
+
+  // Each tap asks for help (a second tap within 30 minutes keeps the same code)…
+  const openHelp = () => {
+    setOpen(true);
+    if (!HAS_SUPABASE) return setAsk({ state: "offline" });
+    setAsk({ state: "sending" });
+    void requestHelp(location.pathname, visitorStore.get().exhibition).then((r) =>
+      setAsk(r ? { state: "sent", code: r.code, colour: r.colour, seen: false } : { state: "offline" }),
+    );
+  };
+  // …then the screen checks every 10 seconds whether a crew member has picked it up.
+  useEffect(() => {
+    if (!open || !HAS_SUPABASE) return;
+    const timer = setInterval(() => {
+      void myHelp().then((m) => {
+        if (m?.handled) setAsk((a) => (a.state === "sent" && a.code === m.code ? { ...a, seen: true } : a));
+      });
+    }, 10_000);
+    return () => clearInterval(timer);
+  }, [open]);
 
   // Focus moves to "Got it" when the screen opens, and back to the tab when it closes.
   useEffect(() => {
@@ -29,7 +61,7 @@ export function HelpTab() {
     if (wasOpen.current) tab.current?.focus();
   }, [open]);
 
-  if (path?.startsWith("/admin")) return null;
+  if (path?.startsWith("/admin") || path?.startsWith("/crew")) return null;
 
   return (
     <>
@@ -39,7 +71,7 @@ export function HelpTab() {
           type="button"
           data-testid="help-tab"
           aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
+          onClick={openHelp}
           className="help-tab fixed top-[44%] left-0 z-[85] flex -translate-y-1/2 flex-col items-center gap-1 rounded-r-[10px] border-2 border-l-0 border-fixed-ink bg-yellow py-2.5 pr-1 pl-1 font-condensed text-[13px] font-bold tracking-[0.08em] text-fixed-ink uppercase shadow-[0_6px_20px_#0004] md:gap-1.5 md:py-3 md:pr-1.5 md:pl-1.5 md:text-[15px]"
         >
           <span
@@ -65,6 +97,7 @@ export function HelpTab() {
               Go to the <span className="highlight text-fixed-ink">reception</span>
             </h1>
             <p className="max-w-[30ch] text-[20px] leading-snug">A crew member will be there to help you shortly.</p>
+            <HelpCode ask={ask} />
             <p className="max-w-[34ch] text-[15px] text-[#b3b3b3]">
               The reception is at the entrance, where Rooh and Raah meet.
             </p>
@@ -76,6 +109,18 @@ export function HelpTab() {
             >
               Got it
             </button>
+            {ask.state === "sent" && !ask.seen && (
+              <button
+                type="button"
+                onClick={() => {
+                  void cancelHelp();
+                  setOpen(false);
+                }}
+                className="min-h-11 text-[15px] font-semibold text-white underline underline-offset-[3px]"
+              >
+                I don&apos;t need help any more
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -83,10 +128,45 @@ export function HelpTab() {
   );
 }
 
+/** The help code, big, on its colour: the visitor holds this up so the crew can find them. */
+function HelpCode({ ask }: { ask: Ask }) {
+  if (ask.state === "offline")
+    return (
+      <p className="max-w-[34ch] text-[15px]" role="status">
+        Head to the reception and ask anyone in a crew T-shirt.
+      </p>
+    );
+  if (ask.state === "sending")
+    return (
+      <p className="text-[15px] text-[#b3b3b3]" role="status">
+        Letting the crew know…
+      </p>
+    );
+  const c = HELP_COLOURS[ask.colour];
+  return (
+    <div role="status" data-testid="help-code" className="flex w-full max-w-[340px] flex-col items-center gap-2">
+      <p className="font-condensed text-[15px] font-semibold tracking-[0.08em] text-yellow uppercase">
+        {ask.seen ? "A crew member has seen your request" : "The crew have been told · your help code"}
+      </p>
+      <div
+        className="w-full rounded-card border-4 border-white px-4 pt-3 pb-2"
+        style={{ background: c.bg, color: c.ink }}
+        aria-label={`Help code ${ask.code.split("").join(" ")}, ${c.name}`}
+      >
+        <span className="block font-display text-[clamp(88px,30vw,128px)] leading-none tracking-[0.06em]">
+          {ask.code}
+        </span>
+        <span className="mt-1.5 block font-condensed text-[17px] font-bold tracking-[0.1em] uppercase">{c.name}</span>
+      </div>
+      <p className="max-w-[32ch] text-[15px]">Hold this screen up at the reception so the crew can find you.</p>
+    </div>
+  );
+}
+
 /** A little crew member in the show's pink T-shirt, with a headset, waving and blinking, hearts rising. */
 function CrewMate() {
   return (
-    <svg viewBox="0 0 200 190" className="help-crew w-[min(220px,56vw)]" role="img" aria-label="A crew member waving">
+    <svg viewBox="0 0 200 190" className="help-crew w-[min(170px,42vw)]" role="img" aria-label="A crew member waving">
       {/* Hearts drifting up. */}
       <path
         className="help-heart"

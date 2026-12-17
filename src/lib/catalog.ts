@@ -84,27 +84,29 @@ async function loadFromDb(): Promise<LoadedCatalog> {
       active: g.active,
     })),
     projects: (projects.data as ProjectRow[])
-      .map((p): Project => ({
-        n: p.n,
-        id: p.id,
-        title: p.title,
-        fullTitle: p.full_title,
-        oneLiner: p.one_liner,
-        clusters:
-          oldDisciplines && seedProjectClusters.has(p.n)
-            ? seedProjectClusters.get(p.n)!
-            : asClusters((p.project_clusters ?? []).map((x) => x.cluster_id)),
-        buildingId: p.building_id,
-        room: p.room,
-        floor: p.floor,
-        roomConfirmed: p.room_confirmed,
-        stepFree: p.step_free,
-        mascotUrl: p.mascot_url,
-        posterUrl: p.poster_url,
-        roomPin: p.room_pin ?? null,
-        exhibition: isExhibition(p.exhibition) ? p.exhibition : "interim",
-        brief: p.brief ?? null,
-      }))
+      .map(
+        (p): Project => ({
+          n: p.n,
+          id: p.id,
+          title: p.title,
+          fullTitle: p.full_title,
+          oneLiner: p.one_liner,
+          clusters:
+            oldDisciplines && seedProjectClusters.has(p.n)
+              ? seedProjectClusters.get(p.n)!
+              : asClusters((p.project_clusters ?? []).map((x) => x.cluster_id)),
+          buildingId: p.building_id,
+          room: p.room,
+          floor: p.floor,
+          roomConfirmed: p.room_confirmed,
+          stepFree: p.step_free,
+          mascotUrl: p.mascot_url,
+          posterUrl: p.poster_url,
+          roomPin: p.room_pin ?? null,
+          exhibition: isExhibition(p.exhibition) ? p.exhibition : "interim",
+          brief: p.brief ?? null,
+        }),
+      )
       .concat(
         // A database without the exhibitions migration has only Interim's projects. Until it runs, the other
         // shows' classes come from the seed, so an Interlude visitor never gets Interim's projects instead.

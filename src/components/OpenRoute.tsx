@@ -19,7 +19,7 @@ export function OpenRoute({ exhibition, links = true }: { exhibition: Exhibition
       <p className="eyebrow" style={{ color: show.name_ink }}>
         {show.name} · your route
       </p>
-      <h2 className="my-1 text-[clamp(30px,6vw,44px)] leading-[0.95]" style={{ color: show.name_ink }}>
+      <h2 className="mt-1 mb-2 text-[clamp(30px,6vw,44px)] leading-[0.95]" style={{ color: show.name_ink }}>
         {note.title}
       </h2>
       <p className="max-w-[48ch] text-[16px]">{note.body}</p>

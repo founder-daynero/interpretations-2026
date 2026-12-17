@@ -126,3 +126,17 @@ test("the map shows where you are, following your last badge", async ({ page }) 
   // The pin is a label in the 3D scene, which can take over 5 s to mount on CI's software renderer.
   await expect(page.getByTestId("you-are-here").first()).toBeVisible({ timeout: 15_000 });
 });
+
+test("the 3D map says to tap on the courtyard, and the hint opens its 360° walk", async ({ page }) => {
+  await page.goto("/map");
+  await settled(page);
+  // Only the 3D campus has the lawn to tap; the flat plan has no hint.
+  if (!(await page.getByTestId("map-3d").isVisible())) {
+    await expect(page.getByTestId("tap-courtyard")).toHaveCount(0);
+    return;
+  }
+  const hint = page.getByRole("button", { name: /Tap on the courtyard/ });
+  await expect(hint).toBeVisible();
+  await hint.click();
+  await expect(page.getByRole("dialog", { name: "Street view" })).toBeVisible();
+});

@@ -459,6 +459,19 @@ test("the help tab is on every screen and sends visitors to the reception", asyn
   await expect(page.getByTestId("help-tab")).toHaveCount(0);
 });
 
+test("without the live database the help screen still sends visitors to the reception", async ({ page }) => {
+  await page.goto("/projects");
+  await page.getByTestId("help-tab").click();
+  await expect(page.getByRole("status")).toContainText("ask anyone in a crew T-shirt");
+});
+
+test("the crew help desk asks for the crew code and has no help tab of its own", async ({ page }) => {
+  await page.goto("/crew");
+  await expect(page.getByRole("heading", { name: "Crew help desk" })).toBeVisible();
+  await expect(page.getByLabel("Crew code")).toBeVisible();
+  await expect(page.getByTestId("help-tab")).toHaveCount(0);
+});
+
 test("By journey lists each journey's projects", async ({ page }) => {
   await page.goto("/projects");
   await page.getByRole("tab", { name: "By journey" }).click();

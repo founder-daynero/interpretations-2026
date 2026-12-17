@@ -484,6 +484,23 @@ function MapInner() {
             360°
           </button>
         )}
+        {/* On the 3D campus, a hint that the courtyard lawn can be tapped for its 360° walk; the hint is a
+            button too, for anyone who'd rather not hunt for the lawn. */}
+        {mode === "3d" && walkStops.length > 0 && !selected && (
+          <button
+            onClick={openCourtyard}
+            data-testid="tap-courtyard"
+            className="courtyard-hint absolute top-[68px] left-3 z-10 flex min-h-10 items-center gap-2 rounded-full border-2 border-fixed-ink bg-[#3bc0ce] py-1 pr-3.5 pl-1.5 text-[14px] font-semibold text-fixed-ink shadow-[0_2px_0_#000] transition-transform duration-150 ease-out active:scale-95"
+          >
+            <span
+              aria-hidden
+              className="grid size-7 place-items-center rounded-full bg-fixed-ink text-[11px] font-bold text-[#3bc0ce]"
+            >
+              360°
+            </span>
+            Tap on the courtyard
+          </button>
+        )}
         {/* TRIZ 7 (nested doll): the floor rail opens inside a building, or when a route step goes indoors,
             where floors mean something; over the whole campus and the courtyard it did nothing. */}
         {/* 3D or 2D, under the 360 button. Phones without WebGL only have the plan, so no switch. */}

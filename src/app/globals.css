@@ -813,3 +813,26 @@ a {
     animation: none;
   }
 }
+
+/* The "Tap on the courtyard" hint on the 3D map (MapView.tsx) nudges now and then so it is noticed. */
+@keyframes courtyard-hint {
+  0%,
+  82%,
+  100% {
+    transform: translateY(0);
+  }
+  88% {
+    transform: translateY(-4px);
+  }
+  94% {
+    transform: translateY(0);
+  }
+}
+.courtyard-hint {
+  animation: courtyard-hint 4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .courtyard-hint {
+    animation: none;
+  }
+}

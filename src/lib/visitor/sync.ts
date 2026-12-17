@@ -95,3 +95,19 @@ export async function recordShare(projectN: number, channel: string): Promise<vo
  */
 export const myPostcard = (seen: string[], exhibition: string | null, interests: string[]) =>
   rpc<string>("my_postcard", { p_seen: seen, p_exhibition: exhibition, p_interests: interests });
+
+/** The visitor's help request: the code and colour the crew look for. Null offline or in demo mode. */
+export type HelpColour = "pink" | "green" | "purple" | "yellow" | "blue";
+export async function requestHelp(page: string, exhibition: string | null) {
+  const rows = await rpc<{ code: string; colour: HelpColour; created_at: string }[]>("request_help", {
+    p_page: page.slice(0, 200),
+    p_exhibition: exhibition,
+  });
+  return rows?.[0] ?? null;
+}
+export const cancelHelp = () => rpc("cancel_help", {});
+/** Whether a crew member has picked up the visitor's request. */
+export async function myHelp() {
+  const rows = await rpc<{ code: string; handled: boolean }[]>("my_help", {});
+  return rows?.[0] ?? null;
+}
