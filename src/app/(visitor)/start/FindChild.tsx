@@ -58,7 +58,7 @@ export function FindChild({
     <button
       type="button"
       onClick={() => setView({ kind: "result", person: p })}
-      className={`${cardClass(false)} mb-[9px] min-h-14 flex-col items-start px-4 py-3`}
+      className={`${cardClass(false)} mb-2 min-h-12 flex-col items-start px-3.5 py-2.5 sm:mb-[9px] sm:min-h-14 sm:px-4 sm:py-3`}
     >
       <b className="font-semibold">{p.name}</b>
       <span className="text-sm text-muted">
@@ -190,7 +190,7 @@ export function FindChild({
           onChange={(e) => setQ(e.target.value)}
           placeholder="First name and surname"
           enterKeyHint="search"
-          className="min-h-12 min-w-0 flex-1 rounded-card border border-line bg-bg px-3 text-[17px] text-ink placeholder:text-muted"
+          className="min-h-11 min-w-0 flex-1 rounded-card border border-line bg-bg px-3 text-[16px] sm:min-h-12 sm:text-[17px] text-ink placeholder:text-muted"
         />
         <button className={primaryBtn}>Find</button>
       </form>

@@ -8,7 +8,7 @@ import { useCatalog } from "@/lib/visitor/catalog-context";
 import { badgesOn, useActions, useVisitor } from "@/lib/visitor/hooks";
 import { PERSONAS, type PersonaId, type VisitorGroup } from "@/lib/visitor/personas";
 import { visitorStore } from "@/lib/visitor/state";
-import { BackButton, Frame, Label, Title, textBtn } from "@/components/OnboardingParts";
+import { BackButton, Frame, Label, ShowTexture, ShowTintContext, Title, textBtn } from "@/components/OnboardingParts";
 import { backOr, useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
 import { SignInStep } from "./SignInStep";
@@ -18,7 +18,7 @@ import { JOURNEY_LENGTH } from "@/lib/domain/curation";
 import { EXHIBITIONS, EXHIBITION_BY_ID, type ExhibitionId } from "@/lib/domain/exhibitions";
 
 const onBlueBtn =
-  "inline-flex min-h-11 items-center justify-center rounded-control border-2 font-condensed text-[17px] uppercase tracking-[0.05em] px-[18px] font-semibold";
+  "inline-flex min-h-11 items-center justify-center rounded-control border-2 font-condensed text-[15px] uppercase tracking-[0.05em] px-4 font-semibold sm:text-[17px] sm:px-[18px]";
 
 /**
  * The welcome screens are always the brand's black panel, whatever the phone's colour scheme. The
@@ -147,10 +147,17 @@ export function Onboarding() {
           type="button"
           aria-label={`Switch to ${e.name}`}
           onClick={(ev) => pickShow(e.id, ev)}
-          className="rounded-control px-3 pt-1.5 pb-1 font-display text-[20px] leading-none ring-1 ring-white/30 transition-transform duration-150 ease-out active:scale-[.96] md:text-[24px]"
+          className="relative isolate min-h-11 overflow-hidden rounded-control px-3 pt-1.5 pb-1 font-display text-[20px] leading-none ring-1 ring-white/30 transition-transform duration-150 ease-out active:scale-[.96] md:text-[24px]"
           style={{ background: e.bg, color: e.name_ink }}
         >
-          {e.name}
+          {/* Each show's own poster texture, as on its card in the picker, with a wash so the name reads. */}
+          <ShowTexture tint={e} />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{ background: `radial-gradient(ellipse 80% 70% at center, ${e.bg}d9 30%, ${e.bg}33 100%)` }}
+          />
+          <span className="relative">{e.name}</span>
         </button>
       ))}
     </nav>
@@ -204,93 +211,95 @@ export function Onboarding() {
 
   if ((step !== "welcome" && step !== "who") || busy)
     return (
-      <div
-        ref={panel}
-        className="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto bg-bg"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Welcome"
-      >
-        {busy ? (
-          <Frame label="Your route">
-            <p className="font-display text-3xl">Planning your route…</p>
-          </Frame>
-        ) : step === "scrapbook" ? (
-          <ScrapbookIntro
-            onBack={back}
-            onChoose={(on) => {
-              visitorStore.set((st) => ({ ...st, badges: on }));
-              toInterests();
-            }}
-          />
-        ) : step === "child" ? (
-          <FindChild
-            onBack={back}
-            onExplore={toInterests}
-            onPick={(projectId) => {
-              setPersona("srishti-parent");
-              setChild(projectId);
-              toInterests();
-            }}
-          />
-        ) : step === "signin" ? (
-          <SignInStep
-            badges={hasScrapbook && badgesOn(s)}
-            next="/start?step=interests"
-            onBack={back}
-            onDone={pickInterests}
-          />
-        ) : (
-          <Frame label="What to see" step={1} steps={2} onBack={back}>
-            <div className="mb-8">
-              <Title lead="Choose your" word="journey." />
-            </div>
-            {child && (
-              <p className="mb-6 rounded-card border border-line bg-panel px-4 py-3 text-sm">
-                <b>{c.byId.get(child)?.title ?? "Your child’s project"}</b> is your first stop. Pick what else
-                you&apos;d like to see.
-              </p>
-            )}
-            <InterestPicker
-              initial={s.prefs}
-              title={persona?.q ?? "What do you want to see?"}
-              onDone={(p) => void go(p, child ?? undefined)}
-              {...(CURATED_FLOW && {
-                cta: "Show my curated plan",
-                mixCta: "Show my curated plan",
-                before: (
-                  <div className="mb-8">
-                    <Label id="time-q" title="How long do you have?" hint="We’ll fit the plan to it." />
-                    <div role="radiogroup" aria-labelledby="time-q" className="grid grid-cols-4 gap-2">
-                      {TIMES.map((t) => (
-                        <button
-                          key={t.minutes}
-                          type="button"
-                          role="radio"
-                          aria-checked={minutes === t.minutes}
-                          onClick={() => setMinutes(t.minutes)}
-                          className={`min-h-12 rounded-card border px-1 font-condensed text-[17px] font-semibold whitespace-nowrap transition-[background-color,transform] duration-150 ease-out active:scale-[.97] ${
-                            minutes === t.minutes
-                              ? "border-fixed-ink bg-yellow text-fixed-ink"
-                              : "border-line bg-bg text-ink"
-                          }`}
-                        >
-                          {t.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ),
-              })}
+      <ShowTintContext.Provider value={show}>
+        <div
+          ref={panel}
+          className="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto bg-bg"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Welcome"
+        >
+          {busy ? (
+            <Frame label="Your route">
+              <p className="font-display text-3xl">Planning your route…</p>
+            </Frame>
+          ) : step === "scrapbook" ? (
+            <ScrapbookIntro
+              onBack={back}
+              onChoose={(on) => {
+                visitorStore.set((st) => ({ ...st, badges: on }));
+                toInterests();
+              }}
             />
-            {persona?.group === "guest" && !child && (
-              <button className={`${textBtn} mt-4`} onClick={() => setStep("child")}>
-                Know someone exhibiting? Find their project by name
-              </button>
-            )}
-          </Frame>
-        )}
-      </div>
+          ) : step === "child" ? (
+            <FindChild
+              onBack={back}
+              onExplore={toInterests}
+              onPick={(projectId) => {
+                setPersona("srishti-parent");
+                setChild(projectId);
+                toInterests();
+              }}
+            />
+          ) : step === "signin" ? (
+            <SignInStep
+              badges={hasScrapbook && badgesOn(s)}
+              next="/start?step=interests"
+              onBack={back}
+              onDone={pickInterests}
+            />
+          ) : (
+            <Frame label="What to see" step={1} steps={2} onBack={back}>
+              <div className="mb-8">
+                <Title lead="Choose your" word="journey." />
+              </div>
+              {child && (
+                <p className="mb-6 rounded-card border border-line bg-panel px-4 py-3 text-sm">
+                  <b>{c.byId.get(child)?.title ?? "Your child’s project"}</b> is your first stop. Pick what else
+                  you&apos;d like to see.
+                </p>
+              )}
+              <InterestPicker
+                initial={s.prefs}
+                title={persona?.q ?? "What do you want to see?"}
+                onDone={(p) => void go(p, child ?? undefined)}
+                {...(CURATED_FLOW && {
+                  cta: "Show my curated plan",
+                  mixCta: "Show my curated plan",
+                  before: (
+                    <div className="mb-8">
+                      <Label id="time-q" title="How long do you have?" hint="We’ll fit the plan to it." />
+                      <div role="radiogroup" aria-labelledby="time-q" className="grid grid-cols-4 gap-2">
+                        {TIMES.map((t) => (
+                          <button
+                            key={t.minutes}
+                            type="button"
+                            role="radio"
+                            aria-checked={minutes === t.minutes}
+                            onClick={() => setMinutes(t.minutes)}
+                            className={`min-h-11 rounded-card border px-1 font-condensed text-[15px] font-semibold sm:min-h-12 sm:text-[17px] whitespace-nowrap transition-[background-color,transform] duration-150 ease-out active:scale-[.97] ${
+                              minutes === t.minutes
+                                ? "border-fixed-ink bg-yellow text-fixed-ink"
+                                : "border-line bg-bg text-ink"
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ),
+                })}
+              />
+              {persona?.group === "guest" && !child && (
+                <button className={`${textBtn} mt-4`} onClick={() => setStep("child")}>
+                  Know someone exhibiting? Find their project by name
+                </button>
+              )}
+            </Frame>
+          )}
+        </div>
+      </ShowTintContext.Provider>
     );
 
   const skipLinks = (
@@ -351,7 +360,7 @@ export function Onboarding() {
         />
       )}
       <div
-        className={`relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-5 text-center px-[max(4vw,16px)] pt-[clamp(20px,4vw,48px)] ${step === "who" ? "pb-28" : "pb-[clamp(20px,4vw,48px)]"}`}
+        className={`relative mx-auto flex min-h-full max-w-[980px] flex-col items-center gap-4 text-center sm:gap-5 px-[max(4vw,16px)] pt-[clamp(20px,4vw,48px)] ${step === "who" ? "pb-28" : "pb-[clamp(20px,4vw,48px)]"}`}
       >
         <div className="relative flex w-full items-center justify-center gap-3">
           {step === "who" ? (
@@ -405,7 +414,7 @@ export function Onboarding() {
             <h1 className="text-[clamp(40px,8vw,88px)]">
               Which <span className="highlight">exhibition?</span>
             </h1>
-            <p className="max-w-[44ch] text-[18px]">
+            <p className="max-w-[44ch] text-[16px] sm:text-[18px]">
               Three shows share the campus this year. Pick the one you came for and we&apos;ll map a route through it.
             </p>
             <div className="grid w-full gap-3 lg:grid-cols-3" role="group" aria-label="I’m here for">
@@ -416,7 +425,7 @@ export function Onboarding() {
                     type="button"
                     aria-label={`${e.name}: ${e.theme}`}
                     onClick={(ev) => pickShow(e.id, ev)}
-                    className="relative flex min-h-[112px] flex-col items-center justify-center overflow-hidden rounded-card p-4 text-center transition-transform duration-150 ease-out active:scale-[.98] sm:p-5 lg:min-h-[180px]"
+                    className="relative flex min-h-[88px] flex-col items-center justify-center overflow-hidden rounded-card p-3 text-center transition-transform duration-150 ease-out active:scale-[.98] sm:min-h-[112px] sm:p-5 lg:min-h-[180px]"
                     style={{ background: e.bg, color: e.ink }}
                   >
                     <span
@@ -433,12 +442,12 @@ export function Onboarding() {
                       }}
                     />
                     <span
-                      className="relative font-display text-[44px] lg:text-[clamp(44px,4.4vw,58px)] leading-[0.9]"
+                      className="relative font-display text-[36px] leading-[0.9] sm:text-[44px] lg:text-[clamp(44px,4.4vw,58px)]"
                       style={{ color: e.name_ink }}
                     >
                       {e.name}
                     </span>
-                    <span className="relative mt-3 font-condensed text-[17px] leading-tight font-semibold">
+                    <span className="relative mt-2 font-condensed text-[15px] leading-tight font-semibold sm:mt-3 sm:text-[17px]">
                       {e.theme}
                     </span>
                   </button>
@@ -482,7 +491,7 @@ export function Onboarding() {
             <h1 className="text-[clamp(40px,8vw,88px)]">
               Who&apos;s <span className="highlight">visiting?</span>
             </h1>
-            <p className="max-w-[44ch] text-[18px]">
+            <p className="max-w-[44ch] text-[16px] sm:text-[18px]">
               Tell us who you are and what you want to see, and we&apos;ll map a route
               {show ? ` through ${show.name}` : ""}.
             </p>
@@ -490,7 +499,7 @@ export function Onboarding() {
               {GROUPS.map((g) => (
                 <button
                   key={g.id}
-                  className={`${onBlueBtn} min-h-14 border-yellow bg-yellow whitespace-nowrap text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]`}
+                  className={`${onBlueBtn} min-h-12 border-yellow sm:min-h-14 bg-yellow whitespace-nowrap text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]`}
                   onClick={() => {
                     setPersona(g.persona);
                     // Interim learners first see what the digital scrapbook is, and choose whether to

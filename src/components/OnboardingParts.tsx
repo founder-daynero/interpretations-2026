@@ -4,13 +4,33 @@
  * is), condensed headlines with one tilted yellow word, thin-bordered option cards that turn yellow
  * when picked, and a footer bar that keeps the next step in reach.
  */
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Logo } from "@/components/Brand";
 
+/**
+ * The show the visitor picked, when there is one: every step after "Which exhibition?" then sits on
+ * that show's colour and poster texture, as its card in the picker does, with the step itself on a
+ * light sheet so forms and lists stay readable.
+ */
+export type ShowTint = { bg: string; texture: string; texture_blend: "normal" | "screen" };
+export const ShowTintContext = createContext<ShowTint | undefined>(undefined);
+
+/** The show's poster texture filling its parent, drifting slowly, with the same blend as on its card. */
+export function ShowTexture({ tint, fixed = false }: { tint: ShowTint; fixed?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`pointer-events-none bg-cover bg-center ${fixed ? "lines-drift fixed -inset-[6%]" : "absolute inset-0"}`}
+      style={{ backgroundImage: `url(${tint.texture})`, mixBlendMode: tint.texture_blend }}
+    />
+  );
+}
+
+// Phone first: 44 px tall with 15 px type (the smallest comfortable tap target), a little larger from tablet up.
 export const primaryBtn =
-  "inline-flex min-h-[50px] items-center justify-center gap-2.5 rounded-card bg-blue px-6 font-semibold text-on-blue disabled:cursor-default disabled:opacity-40";
+  "inline-flex min-h-11 items-center justify-center gap-2.5 rounded-card bg-blue px-5 text-[15px] font-semibold text-on-blue disabled:cursor-default disabled:opacity-40 sm:min-h-[50px] sm:px-6 sm:text-base";
 export const secondaryBtn =
-  "inline-flex min-h-12 items-center justify-center rounded-card border border-line bg-panel px-[18px] font-semibold";
+  "inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-panel px-4 text-[15px] font-semibold sm:min-h-12 sm:px-[18px] sm:text-base";
 export const textBtn = "min-h-11 self-start text-sm underline underline-offset-4";
 
 /** The page frame: logo, the step label and progress dashes, then the step itself. */
@@ -27,13 +47,38 @@ export function Frame({
   onBack?: () => void;
   children: ReactNode;
 }) {
+  const tint = useContext(ShowTintContext);
+  if (tint)
+    // On a show's colour and texture: the header sits on the texture, the step on a light sheet.
+    return (
+      <div className="relative isolate min-h-full overflow-hidden text-ink" style={{ background: tint.bg }}>
+        <ShowTexture tint={tint} fixed />
+        <header className="relative">
+          <div className="mx-auto flex h-16 max-w-[680px] items-center gap-3 px-[max(4.5vw,16px)] md:h-[88px] md:gap-5">
+            {onBack && (
+              <BackButton
+                onClick={onBack}
+                className="!border-white/60 bg-black/15 !text-white hover:!border-yellow hover:!bg-yellow hover:!text-fixed-ink"
+              />
+            )}
+            <Logo tone="dark" className="w-[104px] md:w-[150px]" />
+          </div>
+        </header>
+        <div className="relative mx-2.5 mb-8 max-w-[720px] rounded-[22px] bg-bg pb-2 shadow-[0_8px_28px_rgba(0,0,0,0.22)] sm:mx-auto md:rounded-[28px]">
+          <div className="mx-auto flex max-w-[680px] flex-col px-[max(4.5vw,16px)] pt-5 md:pt-8">
+            <StepLabel label={label} step={step} steps={steps} />
+            {children}
+          </div>
+        </div>
+      </div>
+    );
   return (
     <div className="min-h-full bg-bg text-ink">
       <header className="border-b border-line">
         {/* Same width as the content below, so the back button and logo line up with the page's left edge. */}
-        <div className="mx-auto flex h-[72px] max-w-[680px] items-center gap-3 px-[max(4.5vw,16px)] md:h-[88px] md:gap-5">
+        <div className="mx-auto flex h-16 max-w-[680px] items-center gap-3 px-[max(4.5vw,16px)] md:h-[88px] md:gap-5">
           {onBack && <BackButton onClick={onBack} />}
-          <Logo className="w-[112px] md:w-[150px]" />
+          <Logo className="w-[104px] md:w-[150px]" />
           <p className="ml-auto hidden text-right text-[11px] leading-relaxed tracking-[0.12em] uppercase sm:block">
             Srishti Manipal Institute
             <br />
@@ -41,19 +86,25 @@ export function Frame({
           </p>
         </div>
       </header>
-      <div className="mx-auto flex max-w-[680px] flex-col px-[max(4.5vw,16px)] pt-6 md:pt-9">
-        <div className="mb-6 flex items-center justify-between">
-          <p className="text-[12px] font-bold tracking-[0.13em] uppercase">{label}</p>
-          {step !== undefined && (
-            <span className="flex gap-[5px]" aria-label={`Step ${step + 1} of ${steps}`}>
-              {Array.from({ length: steps }, (_, i) => (
-                <i key={i} className={`h-[3px] w-[25px] ${i === step ? "bg-ink" : "bg-line"}`} />
-              ))}
-            </span>
-          )}
-        </div>
+      <div className="mx-auto flex max-w-[680px] flex-col px-[max(4.5vw,16px)] pt-5 md:pt-9">
+        <StepLabel label={label} step={step} steps={steps} />
         {children}
       </div>
+    </div>
+  );
+}
+
+function StepLabel({ label, step, steps }: { label: string; step?: number; steps: number }) {
+  return (
+    <div className="mb-5 flex items-center justify-between md:mb-6">
+      <p className="text-[12px] font-bold tracking-[0.13em] uppercase">{label}</p>
+      {step !== undefined && (
+        <span className="flex gap-[5px]" aria-label={`Step ${step + 1} of ${steps}`}>
+          {Array.from({ length: steps }, (_, i) => (
+            <i key={i} className={`h-[3px] w-[25px] ${i === step ? "bg-ink" : "bg-line"}`} />
+          ))}
+        </span>
+      )}
     </div>
   );
 }
@@ -86,7 +137,7 @@ export function BackButton({ onClick, className = "" }: { onClick: () => void; c
 /** A big condensed headline: the first part plain, the last word on a tilted yellow block. */
 export function Title({ lead, word }: { lead: string; word: string }) {
   return (
-    <h1 className="text-[clamp(48px,9vw,80px)] leading-[0.98]">
+    <h1 className="text-[clamp(40px,9vw,80px)] leading-[0.98]">
       {lead}
       <br />
       {/* Pulled left by its own padding, so its letters line up with the line above. */}
@@ -105,7 +156,7 @@ export function Intro({ children }: { children: ReactNode }) {
 export function Label({ title, hint, id }: { title: string; hint?: string; id?: string }) {
   return (
     <div className="mb-3.5">
-      <h2 id={id} className="mb-2 font-condensed text-[27px] leading-none font-bold normal-case">
+      <h2 id={id} className="mb-2 font-condensed text-[23px] leading-none font-bold normal-case sm:text-[27px]">
         {title}
       </h2>
       {hint && <span className="text-sm text-muted">{hint}</span>}
@@ -154,7 +205,7 @@ export function Choice({
       aria-pressed={role ? undefined : pressed}
       aria-checked={role ? pressed : undefined}
       onClick={onClick}
-      className={`${cardClass(pressed)} mb-[9px] min-h-16 flex-col items-start gap-0.5 px-4 py-3.5`}
+      className={`${cardClass(pressed)} mb-2 min-h-14 flex-col items-start gap-0.5 px-3.5 py-2.5 sm:mb-[9px] sm:min-h-16 sm:px-4 sm:py-3.5`}
     >
       <b className="font-semibold">{title}</b>
       {line && <small className={`text-[13px] ${pressed ? "text-fixed-ink/75" : "text-muted"}`}>{line}</small>}
@@ -165,7 +216,7 @@ export function Choice({
 /** The bar along the bottom: a status line and the next step. */
 export function Footer({ status, children }: { status: ReactNode; children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 mt-8 flex items-center justify-between gap-3.5 border-t border-line bg-bg py-[18px] pb-[calc(18px+env(safe-area-inset-bottom,0px))]">
+    <div className="sticky bottom-0 z-10 mt-6 flex items-center justify-between gap-3 border-t border-line bg-bg py-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] sm:mt-8 sm:gap-3.5 sm:py-[18px] sm:pb-[calc(18px+env(safe-area-inset-bottom,0px))]">
       <span className="text-sm text-muted" aria-live="polite">
         {status}
       </span>

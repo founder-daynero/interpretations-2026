@@ -592,7 +592,7 @@ function NextCard({
         {project && first && !atStop && (
           <button
             data-testid="at-stop"
-            className="flex min-h-12 w-full items-center justify-center gap-2.5 rounded-control border-2 border-fixed-ink bg-[#e52e82] px-3 text-[16px] font-bold text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]"
+            className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-control border-2 border-fixed-ink bg-[#e52e82] px-3 text-[15px] sm:min-h-12 sm:text-[16px] font-bold text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]"
             onClick={() => {
               setHere(buildingId);
               // Students collecting badges get a reminder to find this class's mascot tag.
@@ -604,7 +604,7 @@ function NextCard({
           </button>
         )}
         {project && first && atStop && (
-          <div className="flex min-h-12 items-center gap-2 rounded-control border-2 border-fixed-ink bg-white/70 px-3">
+          <div className="flex min-h-11 items-center gap-2 rounded-control border-2 border-fixed-ink bg-white/70 px-3 sm:min-h-12">
             <span className="flex flex-1 items-center gap-2 text-[15px] font-bold">
               <span className="here-dot relative inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
               You&apos;re here

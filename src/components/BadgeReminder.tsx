@@ -50,7 +50,7 @@ export function BadgeReminder({ project, onClose }: { project: Project; onClose:
         <div className="mt-4 grid gap-2">
           <QrScanButton
             label="Scan the QR code"
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-control bg-fixed-ink px-4 text-[16px] font-semibold text-yellow"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-fixed-ink px-4 text-[15px] sm:min-h-12 sm:text-[16px] font-semibold text-yellow"
           />
           <NfcScan />
           <Button variant="ghost" onClick={onClose} autoFocus className="w-full">

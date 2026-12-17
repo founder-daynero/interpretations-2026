@@ -101,11 +101,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-semibold whitespace-nowrap no-underline transition-colors duration-300 lg:min-h-11 lg:flex-row lg:gap-2 lg:px-4 lg:text-[14px] ${on ? "text-fixed-ink lg:bg-yellow" : ""}`}
+                className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] sm:min-h-12 sm:text-[12px] font-semibold whitespace-nowrap no-underline transition-colors duration-300 lg:min-h-11 lg:flex-row lg:gap-2 lg:px-4 lg:text-[14px] ${on ? "text-fixed-ink lg:bg-yellow" : ""}`}
               >
                 <svg
                   viewBox="0 0 24 24"
-                  className="size-5 flex-none"
+                  className="size-[18px] flex-none sm:size-5"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={1.7}
