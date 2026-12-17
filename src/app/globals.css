@@ -800,3 +800,21 @@ a {
   translate: 3px 3px;
   box-shadow: 1px 1px 0 #000;
 }
+
+/* The map's nudge arrow: bobs towards the courtyard until the visitor taps. */
+.nudge-bob {
+  animation: nudge-bob 0.9s ease-in-out infinite alternate;
+}
+@keyframes nudge-bob {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nudge-bob {
+    animation: none;
+  }
+}

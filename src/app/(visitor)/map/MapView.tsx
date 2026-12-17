@@ -59,7 +59,7 @@ function MapInner() {
   // The "You are here" pill doubles as the way to change it (TRIZ 6), and opens by itself to ask when
   // the site is only guessing where you are (TRIZ 22).
   const [askHere, setAskHere] = useState(() => params.get("here") === "1");
-  // A small nudge the first time the map opens in a visit: it fades after a few seconds, or on the first touch.
+  // A nudge (an arrow over the courtyard) the first time the map opens in a visit: it goes after a few seconds, or on the first touch.
   const [nudge, setNudge] = useState(false);
   useEffect(() => {
     let seen = false;
@@ -368,6 +368,7 @@ function MapInner() {
               walkStops={directions?.onRoute}
               onSelectStop={(s) => setStreet(s)}
               onSelectCourtyard={openCourtyard}
+              courtyardHint={nudge && !askHere && !street}
               focus={focus}
               selectedBuilding={building}
               onSelectBuilding={(id) => setBuilding(id || null)}
@@ -495,15 +496,6 @@ function MapInner() {
             )}
           </div>
         </div>
-        {nudge && !askHere && !street && (
-          <p
-            role="status"
-            data-testid="map-nudge"
-            className="pointer-events-none absolute top-[3.75rem] left-3 z-10 animate-bounce rounded-full border-2 border-fixed-ink bg-yellow px-3.5 py-1.5 text-[13px] font-bold text-fixed-ink shadow-[2px_2px_0_#000]"
-          >
-            Click to start your journey!
-          </p>
-        )}
         {/* The courtyard's street view, pinned top right so it never drifts or hides behind a block as the
             camera moves. The floor rail sits under it. */}
         {hasWebgl && walkStops.length > 0 && (

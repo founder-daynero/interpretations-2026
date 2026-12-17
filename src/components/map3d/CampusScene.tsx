@@ -586,6 +586,8 @@ export interface CampusSceneProps {
   onSelectStop?: (s: Stop) => void;
   /** Tapping the courtyard (or its label) opens street view there. */
   onSelectCourtyard?: () => void;
+  /** A small animated arrow over the courtyard, nudging a first-time visitor to tap it. Nothing in the scene moves. */
+  courtyardHint?: boolean;
   /** Stop drawing while something covers the map (street view): a phone can't run two 3D scenes at once. */
   paused?: boolean;
   focus: Focus | null;
@@ -735,6 +737,24 @@ export default function CampusScene(props: CampusSceneProps) {
         <circleGeometry args={[1, 64]} />
         <meshStandardMaterial color={pal.court} />
       </mesh>
+      {props.courtyardHint && (
+        <Html position={[COURTYARD.x, 1, COURTYARD.z]} center zIndexRange={[25, 15]} style={{ pointerEvents: "none" }}>
+          <div data-testid="map-nudge" role="status" className="flex -translate-y-1/2 flex-col items-center">
+            <span className="rounded-full border-2 border-fixed-ink bg-yellow px-3 py-1 text-[12px] font-bold whitespace-nowrap text-fixed-ink shadow-[2px_2px_0_#000]">
+              Click to start your journey!
+            </span>
+            <svg viewBox="0 0 24 24" className="nudge-bob -mt-0.5 size-9 drop-shadow-[1px_2px_0_#000]" aria-hidden>
+              <path
+                d="M12 21 3.5 10H9V3h6v7h5.5Z"
+                fill="#fbed21"
+                stroke="#000"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+        </Html>
+      )}
       <Scenery pal={pal} trees={trees} />
       {LANDMARKS.map((l) => (
         <group key={l.id}>
