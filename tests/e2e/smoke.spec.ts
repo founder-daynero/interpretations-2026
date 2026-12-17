@@ -272,7 +272,8 @@ test("every screen has a back button, and start over returns to the welcome with
   await banner.getByRole("button", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/map/);
 
-  // Start over opens the welcome; its back (or "Back to my plan") leaves the plan as it was.
+  // The logo and title start over: they open the welcome, and its back (or "Back to my plan") leaves the plan as it was.
+  await expect(banner.getByRole("link", { name: "Start over", exact: true })).toHaveCount(0);
   await banner.getByTestId("start-over").click();
   const welcome = page.getByRole("dialog", { name: "Welcome" });
   await expect(welcome.getByRole("heading", { name: /Which exhibition/ })).toBeVisible();
