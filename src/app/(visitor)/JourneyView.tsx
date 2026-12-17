@@ -513,14 +513,14 @@ function NextCard({
     // Every card in the carousel is as tall as the tallest, with its buttons along the bottom, so a
     // swipe never leaves an empty band under a shorter card.
     <div
-      className="flex h-full flex-col rounded-card border border-fixed-ink bg-coral p-4 text-fixed-ink select-none"
+      className="flex h-full flex-col rounded-card border border-white/25 bg-fixed-ink p-4 text-white select-none"
       data-testid={first ? "next-stop" : "later-stop"}
     >
       {/* The number box is as tall as the eyebrow and one line of title beside it. */}
       <div className="flex items-start gap-3">
         {/* Filled with the stop's cluster colour, as its pin is on the map. */}
         <span
-          className="grid size-11 flex-none place-items-center rounded-full border-2 border-fixed-ink font-display text-[22px] leading-none"
+          className="grid size-11 flex-none place-items-center rounded-full border-2 border-white font-display text-[22px] leading-none"
           style={{ background: colour, color: inkOn(colour) }}
         >
           {project ? n : formatHHMM(stop.arrive)}
@@ -539,7 +539,7 @@ function NextCard({
       {/* Where it is, up front: the building in bold, then the floor and room. */}
       {(project || stop.kind === "event") && (
         <p
-          className="mt-3 flex items-start gap-2 rounded-control border-2 border-fixed-ink bg-white/70 px-3 py-2 text-[15px] leading-5 text-fixed-ink"
+          className="mt-3 flex items-start gap-2 rounded-control border-2 border-white bg-white/10 px-3 py-2 text-[15px] leading-5 text-white"
           data-testid="stop-location"
         >
           <svg viewBox="0 0 24 24" className="mt-px size-5 flex-none" fill="currentColor" aria-hidden>
@@ -559,7 +559,7 @@ function NextCard({
         </p>
       )}
       <p className={`mt-3 text-[15px] leading-[1.4] ${open ? "" : "line-clamp-2"}`}>{line}</p>
-      <div id={`stop-more-${stopKey(stop)}`} hidden={!open} className="mt-3 border-t border-fixed-ink/30 pt-3">
+      <div id={`stop-more-${stopKey(stop)}`} hidden={!open} className="mt-3 border-t border-white/30 pt-3">
         <p className="text-[14px] leading-5">
           {project
             ? `Project ${project.n}, ${c.buildingName(project.buildingId)}${project.roomConfirmed ? `, ${roomPhrase(project.room)}` : ""}${project.roomConfirmed ? `, ${floorName(project.floor)}` : ""}.`
@@ -580,7 +580,7 @@ function NextCard({
           ).map((label) => (
             <span
               key={label}
-              className="border border-fixed-ink px-2 py-0.5 font-condensed text-[13px] font-semibold tracking-[0.04em] uppercase"
+              className="border border-white px-2 py-0.5 font-condensed text-[13px] font-semibold tracking-[0.04em] uppercase"
             >
               {label}
             </span>
@@ -595,7 +595,7 @@ function NextCard({
         {project && first && !atStop && (
           <button
             data-testid="at-stop"
-            className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-control border-2 border-fixed-ink bg-[#e52e82] px-3 text-[15px] sm:min-h-12 sm:text-[16px] font-bold text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]"
+            className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-control border-2 border-white bg-[#e52e82] px-3 text-[15px] sm:min-h-12 sm:text-[16px] font-bold text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]"
             onClick={() => {
               setHere(buildingId);
               // Students collecting badges get a reminder to find this class's mascot tag.
@@ -607,14 +607,14 @@ function NextCard({
           </button>
         )}
         {project && first && atStop && (
-          <div className="flex min-h-11 items-center gap-2 rounded-control border-2 border-fixed-ink bg-white/70 px-3 sm:min-h-12">
+          <div className="flex min-h-11 items-center gap-2 rounded-control border-2 border-white bg-white/10 px-3 sm:min-h-12">
             <span className="flex flex-1 items-center gap-2 text-[15px] font-bold">
               <span className="here-dot relative inline-block size-3 flex-none rounded-full bg-[#e52e82]" aria-hidden />
               You&apos;re here
             </span>
             {badges && !s.collected.includes(project.id) && (
               <button
-                className="-my-1 min-h-10 flex-none rounded-control border-2 border-fixed-ink bg-[#e52e82] px-3 text-[14px] font-bold text-fixed-ink"
+                className="-my-1 min-h-10 flex-none rounded-control border-2 border-white bg-[#e52e82] px-3 text-[14px] font-bold text-fixed-ink"
                 onClick={() => onRemind(project.id)}
               >
                 Collect the badge
@@ -625,17 +625,21 @@ function NextCard({
         <div className="grid grid-cols-2 gap-2">
           <ButtonLink
             variant="dark"
-            className="px-2"
+            className="!bg-yellow px-2 !text-fixed-ink"
             href={project ? `/map?to=${project.id}` : buildingId ? `/map?b=${buildingId}` : "/map"}
           >
             Show on map
           </ButtonLink>
           {project ? (
-            <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href={`/projects/${project.n}`}>
+            <ButtonLink
+              variant="dark"
+              className="!border-white !bg-transparent px-2 !text-white"
+              href={`/projects/${project.n}`}
+            >
               About it
             </ButtonLink>
           ) : (
-            <ButtonLink variant="dark" className="!bg-transparent px-2 !text-fixed-ink" href="/live">
+            <ButtonLink variant="dark" className="!border-white !bg-transparent px-2 !text-white" href="/live">
               All events
             </ButtonLink>
           )}
@@ -673,15 +677,15 @@ function MarkDone({ onDone }: { onDone: () => void }) {
       data-testid="mark-done"
       aria-live="polite"
       disabled={marked}
-      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-control border-2 border-fixed-ink px-3 text-[15px] font-semibold transition-colors duration-200 ${
-        marked ? "mark-done-pop bg-[#278d73] text-white" : "bg-transparent text-fixed-ink"
+      className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-control border-2 border-white px-3 text-[15px] font-semibold transition-colors duration-200 ${
+        marked ? "mark-done-pop bg-[#278d73] text-white" : "bg-transparent text-white"
       }`}
       onClick={() => setMarked(true)}
     >
       <span
         aria-hidden
         className={`grid size-5 flex-none place-items-center rounded-full border-2 text-[12px] leading-none ${
-          marked ? "border-white bg-white text-[#278d73]" : "border-fixed-ink"
+          marked ? "border-white bg-white text-[#278d73]" : "border-white"
         }`}
       >
         {marked ? "✓" : ""}
