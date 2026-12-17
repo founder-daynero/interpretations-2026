@@ -12,6 +12,7 @@ import { BackButton, Frame, Label, ShowTintContext, Title, textBtn } from "@/com
 import { backOr, useBack } from "@/lib/visitor/history";
 import { FindChild } from "./FindChild";
 import { ShowHeroArt, ShowWordmark, notePreview } from "./ShowHero";
+import { StrandTransition, type StrandMove } from "./StrandTransition";
 import { SignInStep } from "./SignInStep";
 import { ScrapbookIntro } from "./ScrapbookIntro";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
@@ -44,6 +45,41 @@ const TIMES = [
   { minutes: 90, label: "90 min" },
   { minutes: 120, label: "120 min +" },
 ];
+
+/**
+ * The three strands as the save-the-date poster lists them: tilted labels, staggered left to right.
+ * Tapping one opens that show; the colour leaves the label at its angle.
+ */
+const STRANDS: { id: ExhibitionId; who: string; angle: number; align: string }[] = [
+  { id: "intersections", who: "Foundation (FSP), BVOC, PGDP", angle: -1.5, align: "self-start" },
+  { id: "interim", who: "Year II & III", angle: -1, align: "self-center sm:ml-16" },
+  { id: "interlude", who: "PG", angle: -4, align: "self-end" },
+];
+
+/**
+ * The poster's centre, on black: the Interpretations line texture in white, a tilted yellow frame, the
+ * logo over a dark panel, the dates above and "SMI Projects Exhibition" on its yellow tag.
+ */
+function Poster() {
+  return (
+    <div className="relative mx-auto aspect-[1.08] w-[min(560px,94vw)]">
+      <span
+        aria-hidden
+        className="lines-drift absolute inset-0 -rotate-[3deg] bg-cover bg-center opacity-70"
+        style={{ backgroundImage: "url(/brand/interpretations-texture-white.svg)" }}
+      />
+      <span aria-hidden className="absolute inset-[7%] rotate-[2.5deg] border-2 border-yellow" />
+      <span aria-hidden className="absolute inset-x-[16%] inset-y-[22%] -rotate-[1deg] bg-black/85" />
+      <p className="absolute top-[3%] right-[12%] -rotate-[3deg] font-condensed text-[clamp(14px,3.6vw,20px)] font-bold text-white">
+        18–19 Dec <span className="mx-1 opacity-70">|</span> 10 AM – 4 PM
+      </p>
+      <Logo tone="dark" className="absolute top-1/2 left-1/2 w-[78%] -translate-x-1/2 -translate-y-1/2" priority />
+      <p className="absolute bottom-[16%] left-[12%] bg-yellow px-2 py-1 font-condensed text-[clamp(12px,3.2vw,17px)] font-bold text-fixed-ink">
+        SMI Projects Exhibition
+      </p>
+    </div>
+  );
+}
 
 /**
  * The welcome flow, four taps to the map: which of the three shows you came for (the Interpretations
@@ -143,10 +179,12 @@ export function Onboarding() {
    */
   // The concept note opens at four lines; each show starts closed again.
   const [noteOpen, setNoteOpen] = useState(false);
-  const [drop, setDrop] = useState<{ x: number; y: number; r: number; bg: string } | null>(null);
-  const pickShow = (id: ExhibitionId, e: MouseEvent<HTMLButtonElement>) => {
-    // The show changes once the drop has covered the screen, so the page under it doesn't flick
-    // to the new colour early when switching from one show to another.
+  // The move into a show: the colour leaves the tapped label at its angle (see StrandTransition).
+  const [move, setMove] = useState<(StrandMove & { open: () => void }) | null>(null);
+  const variant: StrandMove["variant"] =
+    (["wipe", "grow", "slices"] as const).find((v) => v === params.get("t")) ?? "wipe";
+  const pickShow = (id: ExhibitionId, e: MouseEvent<HTMLButtonElement>, angle = 0) => {
+    // The show changes once the colour has covered the screen, so the page under it doesn't flick early.
     const open = () => {
       setNoteOpen(false);
       setExhibition(id);
@@ -154,24 +192,30 @@ export function Onboarding() {
     };
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) return open();
-    // From one show to another, no splash: the colour cross-fades and the new show's artwork rises in.
+    // From one show to another, no cover: the colour cross-fades and the new show's artwork rises in.
     if (step === "who") {
       open();
       panel.current?.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    const box = e.currentTarget.getBoundingClientRect();
-    const tapped = e.clientX || e.clientY;
-    const x = tapped ? e.clientX : box.left + box.width / 2;
-    const y = tapped ? e.clientY : box.top + box.height / 2;
-    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 8;
-    setDrop({ x, y, r, bg: EXHIBITION_BY_ID.get(id)!.bg });
-    setTimeout(open, 720);
-    setTimeout(() => setDrop(null), 1600);
+    // The label's own box, not its tilted bounding box: centre from the bounds, size from the layout.
+    const el = e.currentTarget;
+    const bounds = el.getBoundingClientRect();
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const cx = bounds.left + bounds.width / 2;
+    const cy = bounds.top + bounds.height / 2;
+    setMove({
+      bg: EXHIBITION_BY_ID.get(id)!.bg,
+      rect: { x: cx - w / 2, y: cy - h / 2, w, h },
+      angle,
+      variant,
+      open,
+    });
   };
-  /** All three shows along the bottom as ghost buttons, the one you're in marked: one tap to move between them. */
+  /** All three shows along the bottom, small and in their own colours and textures, the one you're in ringed. */
   const switcher = show && (
-    <nav aria-label="Switch exhibition" className="flex flex-wrap items-center justify-center gap-2">
+    <nav aria-label="Switch exhibition" className="flex flex-wrap items-center justify-center gap-1.5">
       {EXHIBITIONS.map((e) => {
         const on = e.id === show.id;
         return (
@@ -181,33 +225,24 @@ export function Onboarding() {
             aria-label={on ? `${e.name}, the exhibition you're viewing` : `Switch to ${e.name}`}
             aria-current={on ? "true" : undefined}
             onClick={(ev) => !on && pickShow(e.id, ev)}
-            className={`min-h-11 rounded-control border-2 px-3 pt-1.5 pb-1 font-display text-[19px] leading-none transition-[background-color,border-color,color,transform] duration-500 ease-out active:scale-[.96] md:text-[22px] ${
-              on
-                ? "border-white bg-white/15 text-yellow"
-                : "border-white/55 bg-transparent text-white hover:border-white"
+            className={`relative isolate min-h-9 overflow-hidden rounded-[6px] px-2.5 pt-1 pb-0.5 font-display text-[16px] leading-none transition-[box-shadow,opacity,transform] duration-500 ease-out active:scale-[.96] md:text-[18px] ${
+              on ? "shadow-[0_0_0_2px_#fff]" : "opacity-85 shadow-[0_0_0_1px_rgba(255,255,255,0.35)] hover:opacity-100"
             }`}
+            style={{ background: e.bg, color: e.name_ink }}
           >
-            {e.name}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 bg-cover bg-center"
+              style={{ backgroundImage: `url(${e.texture})`, mixBlendMode: e.texture_blend }}
+            />
+            <span aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `${e.bg}99` }} />
+            <span className="relative">{e.name}</span>
           </button>
         );
       })}
     </nav>
   );
-  const ink = drop && (
-    <div aria-hidden>
-      <i className="ink-ring" style={{ left: drop.x, top: drop.y }} />
-      <i
-        className="ink-blob"
-        style={{
-          left: drop.x - drop.r,
-          top: drop.y - drop.r,
-          width: drop.r * 2,
-          height: drop.r * 2,
-          background: drop.bg,
-        }}
-      />
-    </div>
-  );
+  const ink = move && <StrandTransition move={move} onCovered={move.open} onDone={() => setMove(null)} />;
 
   /**
    * Builds the journey and opens the map, on the child's project if there is one. The gate is left as
@@ -397,12 +432,17 @@ export function Onboarding() {
               key={`title-${show.id}`}
               className="rise-in relative flex min-h-[46svh] flex-col items-center justify-center gap-1 pt-6"
             >
-              <p className="font-condensed text-[15px] font-semibold tracking-[0.06em] sm:text-[18px]">
-                18–19 December <span className="mx-2 opacity-80">|</span> 10 AM – 4 PM
+              {/* As on the show posters: the dates, the split name, then who is showing. */}
+              <p className="mb-1 font-condensed text-[15px] font-semibold tracking-[0.04em] sm:text-[18px]">
+                18–19 December <span className="mx-2">I</span> 10 AM – 4 PM
               </p>
-              <ShowWordmark show={show} className="mt-1" />
-              <p className="font-condensed text-[15px] font-semibold tracking-[0.12em] sm:text-[18px]">
-                SMI Projects Exhibition {show.cohort}
+              <ShowWordmark show={show} />
+              <p className="mt-2 font-condensed text-[16px] leading-snug font-semibold tracking-[0.04em] sm:text-[20px]">
+                {show.hero.cohort_lines.map((line, i) => (
+                  <span key={i} className="block">
+                    {line}
+                  </span>
+                ))}
               </p>
             </div>
             {/* The concept note on plain ground, whole sentences only until Read more. */}
@@ -438,7 +478,7 @@ export function Onboarding() {
               {GROUPS.map((g) => (
                 <button
                   key={g.id}
-                  className={`${onBlueBtn} min-h-12 rounded-[3px] border-white bg-white whitespace-nowrap text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97] sm:min-h-14`}
+                  className={`${onBlueBtn} min-h-12 rounded-[3px] border-yellow bg-yellow whitespace-nowrap text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97] sm:min-h-14`}
                   onClick={() => {
                     setPersona(g.persona);
                     // Interim learners first see what the digital scrapbook is, and choose whether to
@@ -455,8 +495,8 @@ export function Onboarding() {
           </>
         ) : (
           <>
-            {/* First screen: the institute, the Interpretations logo and what the three shows are. */}
-            <section className="relative flex min-h-[100svh] w-full flex-col items-center justify-center gap-5 py-12">
+            {/* First screen: the poster. The institute's logo, then the Interpretations logo on its line texture. */}
+            <section className="relative flex min-h-[100svh] w-full flex-col items-center justify-center gap-6 py-10">
               {leave.canGoBack && !CURATED_FLOW && (
                 <BackButton onClick={leave.back} className={`${backBtn} !top-[clamp(16px,4vw,40px)]`} />
               )}
@@ -466,75 +506,57 @@ export function Onboarding() {
                 alt="Srishti Manipal Institute of Art, Design and Technology, Bengaluru"
                 width={750}
                 height={140}
-                className="h-auto w-[min(280px,72vw)]"
+                className="h-auto w-[min(300px,74vw)] self-start sm:self-center"
               />
-              <Logo tone="dark" className="mt-4 w-[min(440px,82vw)]" priority />
-              <p className="eyebrow flex flex-col items-center text-yellow sm:flex-row sm:gap-[0.6em]">
-                <span>SMI Projects Exhibition</span>
-                <span>
-                  <span className="hidden sm:inline">· </span>18–19 December · 10 AM – 4 PM
-                </span>
-              </p>
-              <p className="max-w-[40ch] text-[15px] leading-[1.55] sm:text-[17px]">
-                SMI Interpretations 2026 is a culminating exhibition bringing together diverse explorations in art and
-                design across three interconnected strands: Interim, featuring 30 artistic projects responding to the
-                curatorial theme, Out of One&rsquo;s Place; Interlude, contemplating the idea of Liminal Space; and
-                Intersections, exploring Land and Water Ecologies. We invite you eagerly to experience, engage and
-                interpret!
-              </p>
+              <Poster />
               <button
                 type="button"
                 onClick={() => pick.current?.scrollIntoView({ behavior: "smooth" })}
-                className="mt-4 flex min-h-11 flex-col items-center gap-2 font-condensed text-[13px] font-semibold tracking-[0.2em] text-yellow uppercase transition-opacity duration-300"
+                className="flex min-h-11 flex-col items-center gap-2 font-condensed text-[13px] font-semibold tracking-[0.2em] text-yellow uppercase transition-opacity duration-300"
                 style={{ opacity: 1 - scrolled * 2 }}
               >
                 Pick your exhibition
                 <span aria-hidden className="scroll-cue relative block h-10 w-px overflow-hidden bg-yellow/30" />
               </button>
             </section>
-            {/* Second screen: the three shows rise in one after another as it scrolls into view. */}
+            {/* Second screen: the three strands as the poster's tilted labels, rising in at their own angles. */}
             <section
               ref={pick}
               id="pick"
-              className="relative flex min-h-[100svh] w-full flex-col items-center justify-center gap-4 py-12 sm:gap-5"
+              className="relative flex min-h-[100svh] w-full max-w-[560px] flex-col justify-center gap-3 py-12"
             >
-              <h1 className={`reveal text-[clamp(30px,6vw,52px)] ${pickIn ? "is-in" : ""}`}>Which exhibition?</h1>
-              <div className="grid w-full gap-3 lg:grid-cols-3" role="group" aria-label="I’m here for">
-                {EXHIBITIONS.map((e, i) => (
-                  <button
-                    key={e.id}
-                    type="button"
-                    aria-label={`${e.name}: ${e.theme}`}
-                    onClick={(ev) => pickShow(e.id, ev)}
-                    className={`reveal relative flex min-h-[88px] flex-col items-center justify-center overflow-hidden rounded-card p-3 text-center active:scale-[.98] sm:min-h-[112px] sm:p-5 lg:min-h-[180px] ${pickIn ? "is-in" : ""}`}
-                    style={{ background: e.bg, color: e.ink, "--i": i + 1 } as CSSProperties}
-                  >
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-0 bg-cover bg-center"
-                      style={{ backgroundImage: `url(${e.texture})`, mixBlendMode: e.texture_blend }}
-                    />
-                    {/* A soft wash of the card colour behind the words, so they stay readable on the texture. */}
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-0"
-                      style={{
-                        background: `radial-gradient(ellipse 58% 52% at center, ${e.bg}e6 35%, ${e.bg}00 100%)`,
-                      }}
-                    />
-                    <span
-                      className="relative font-display text-[36px] leading-[0.9] sm:text-[44px] lg:text-[clamp(44px,4.4vw,58px)]"
-                      style={{ color: e.name_ink }}
+              <h1 className={`reveal mb-3 self-center text-[clamp(28px,6vw,44px)] ${pickIn ? "is-in" : ""}`}>
+                Which exhibition?
+              </h1>
+              <div role="group" aria-label="I’m here for" className="flex flex-col gap-3">
+                {STRANDS.map((t, i) => {
+                  const e = EXHIBITION_BY_ID.get(t.id)!;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-label={`${e.name}: ${t.who}`}
+                      onClick={(ev) => pickShow(t.id, ev, t.angle)}
+                      className={`reveal strand-label group ${t.align} ${pickIn ? "is-in" : ""}`}
+                      style={{ "--i": i + 1, "--a": `${t.angle}deg`, "--show": e.bg } as CSSProperties}
                     >
-                      {e.name}
-                    </span>
-                    <span className="relative mt-2 font-condensed text-[15px] leading-tight font-semibold sm:mt-3 sm:text-[17px]">
-                      {e.theme}
-                    </span>
-                  </button>
-                ))}
+                      <span className="font-condensed font-normal">{e.name}:</span>{" "}
+                      <span className="font-condensed font-bold uppercase">{t.who}</span>
+                    </button>
+                  );
+                })}
               </div>
-              <div className={`reveal ${pickIn ? "is-in" : ""}`} style={{ "--i": 4 } as CSSProperties}>
+              <p
+                className={`reveal mt-8 max-w-[40ch] self-center text-center text-[15px] leading-[1.55] sm:text-[17px] ${pickIn ? "is-in" : ""}`}
+                style={{ "--i": 4 } as CSSProperties}
+              >
+                SMI Interpretations 2026 is a culminating exhibition bringing together diverse explorations in art and
+                design across three interconnected strands: Interim, featuring 30 artistic projects responding to the
+                curatorial theme, Out of One&rsquo;s Place; Interlude, contemplating the idea of Liminal Space; and
+                Intersections, exploring Land and Water Ecologies. We invite you eagerly to experience, engage and
+                interpret!
+              </p>
+              <div className={`reveal self-center ${pickIn ? "is-in" : ""}`} style={{ "--i": 5 } as CSSProperties}>
                 {skipLinks}
               </div>
             </section>

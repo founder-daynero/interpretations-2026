@@ -747,3 +747,46 @@ a {
     animation: none;
   }
 }
+
+/*
+ * The strand labels on the welcome, after the poster's black tags: white on the black page, tilted, and
+ * rising in at their own angle. The show colour slides in from the left on hover or press.
+ */
+.strand-label {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 0.35em 0.6em 0.25em;
+  background: #fff;
+  color: #000;
+  font-size: clamp(17px, 4.6vw, 24px);
+  line-height: 1.1;
+  text-align: left;
+  min-height: 44px;
+  transform: rotate(var(--a)) translateY(32px);
+}
+.strand-label.is-in {
+  transform: rotate(var(--a));
+}
+.strand-label::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--show);
+  transform: translateX(-101%);
+  transition: transform 0.35s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.strand-label:hover,
+.strand-label:focus-visible {
+  color: #fff;
+}
+.strand-label:hover::before,
+.strand-label:focus-visible::before {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .strand-label {
+    transform: rotate(var(--a));
+  }
+}

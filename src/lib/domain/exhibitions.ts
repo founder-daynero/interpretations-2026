@@ -33,11 +33,17 @@ export interface Exhibition {
    * blend that lays it on the show colour.
    */
   hero: {
+    /** Who is showing, line by line, as the show's poster sets it under the name. */
+    cohort_lines: string[];
     letters: string;
+    /** Paints the lettering solid in this colour, as on the show's poster (else the file's own colour). */
+    letters_color?: string;
     letters_blend: "multiply" | "normal";
     letters_opacity: number;
     pattern: string;
-    pattern_blend: "screen" | "normal" | "soft-light";
+    /** Paints a one-colour line texture in this colour, laid over the lettering as on the poster. */
+    pattern_color?: string;
+    pattern_blend: "screen" | "normal" | "soft-light" | "multiply";
     pattern_opacity: number;
   };
   /**
@@ -63,12 +69,16 @@ export const EXHIBITIONS: Exhibition[] = [
     texture: "/brand/textures/interim.webp",
     texture_blend: "normal",
     hero: {
+      // Colours sampled from the Interim poster in the guidelines: crimson lettering, plum lines over it.
+      cohort_lines: ["B.Des Year II and III"],
       letters: "/brand/hero/interim-letters.webp",
-      letters_blend: "multiply",
-      letters_opacity: 0.32,
+      letters_color: "#C6063E",
+      letters_blend: "normal",
+      letters_opacity: 1,
       pattern: "/brand/hero/interim-pattern.webp",
-      pattern_blend: "screen",
-      pattern_opacity: 0.45,
+      pattern_color: "#6E0F45",
+      pattern_blend: "normal",
+      pattern_opacity: 0.55,
     },
     concept: [
       "Interim 2026 comes in a moment when around us, the ground is shifting in various ways. Economic uncertainty weighs over jobs and livelihoods, and a failing monsoon under a strengthening El Niño reminds us how fragile our relationship with land, water and weather has become. In 2026, we also celebrate 30 years of Srishti.",
@@ -89,9 +99,12 @@ export const EXHIBITIONS: Exhibition[] = [
     texture: "/brand/textures/intersections.webp",
     texture_blend: "normal",
     hero: {
+      // The poster's own spelling has "Bacher"; set here as Bachelor.
+      cohort_lines: ["Foundation Studies Program (FSP)", "Bachelor of Vocation (BVOC)", "PGDP"],
       letters: "/brand/hero/intersections-letters.webp",
-      letters_blend: "multiply",
-      letters_opacity: 0.6,
+      letters_color: "#187E66",
+      letters_blend: "normal",
+      letters_opacity: 1,
       pattern: "/brand/hero/intersections-pattern.webp",
       pattern_blend: "normal",
       pattern_opacity: 0.9,
@@ -116,9 +129,11 @@ export const EXHIBITIONS: Exhibition[] = [
     texture: "/brand/textures/interlude.webp",
     texture_blend: "screen",
     hero: {
+      cohort_lines: ["Master Year I"],
       letters: "/brand/hero/interlude-letters.webp",
-      letters_blend: "multiply",
-      letters_opacity: 0.6,
+      letters_color: "#4E3CA2",
+      letters_blend: "normal",
+      letters_opacity: 1,
       pattern: "/brand/hero/interlude-pattern.webp",
       pattern_blend: "screen",
       pattern_opacity: 0.8,
