@@ -2,7 +2,6 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { InterestPicker } from "@/components/InterestPicker";
-import { Logo } from "@/components/Brand";
 import type { Preferences } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { badgesOn, useActions, useVisitor } from "@/lib/visitor/hooks";
@@ -50,36 +49,17 @@ const TIMES = [
  * The three strands as the save-the-date poster lists them: tilted labels, staggered left to right.
  * Tapping one opens that show; the colour leaves the label at its angle.
  */
-const STRANDS: { id: ExhibitionId; who: string; angle: number; align: string }[] = [
-  { id: "intersections", who: "Foundation (FSP), BVOC, PGDP", angle: -1.5, align: "self-start" },
-  { id: "interim", who: "Year II & III", angle: -1, align: "self-center sm:ml-16" },
-  { id: "interlude", who: "PG", angle: -4, align: "self-end" },
+const STRANDS: { id: ExhibitionId; who: string; angle: number; box: CSSProperties }[] = [
+  // Where each black tag sits on the poster image (1024 × 1095), as percentages, so the buttons cover them.
+  {
+    id: "intersections",
+    who: "Foundation (FSP), BVOC, PGDP",
+    angle: 0,
+    box: { left: "11.5%", top: "78.6%", minWidth: "65.5%" },
+  },
+  { id: "interim", who: "Year II & III", angle: 0, box: { left: "44.6%", top: "85.3%", minWidth: "37%" } },
+  { id: "interlude", who: "PG", angle: -4, box: { left: "66.4%", top: "92.6%", minWidth: "25%" } },
 ];
-
-/**
- * The poster's centre, on black: the Interpretations line texture in white, a tilted yellow frame, the
- * logo over a dark panel, the dates above and "SMI Projects Exhibition" on its yellow tag.
- */
-function Poster() {
-  return (
-    <div className="relative mx-auto aspect-[1.08] w-[min(560px,94vw)]">
-      <span
-        aria-hidden
-        className="lines-drift absolute inset-0 -rotate-[3deg] bg-cover bg-center opacity-70"
-        style={{ backgroundImage: "url(/brand/interpretations-texture-white.svg)" }}
-      />
-      <span aria-hidden className="absolute inset-[7%] rotate-[2.5deg] border-2 border-yellow" />
-      <span aria-hidden className="absolute inset-x-[16%] inset-y-[22%] -rotate-[1deg] bg-black/85" />
-      <p className="absolute top-[3%] right-[12%] -rotate-[3deg] font-condensed text-[clamp(14px,3.6vw,20px)] font-bold text-white">
-        18–19 Dec <span className="mx-1 opacity-70">|</span> 10 AM – 4 PM
-      </p>
-      <Logo tone="dark" className="absolute top-1/2 left-1/2 w-[78%] -translate-x-1/2 -translate-y-1/2" priority />
-      <p className="absolute bottom-[16%] left-[12%] bg-yellow px-2 py-1 font-condensed text-[clamp(12px,3.2vw,17px)] font-bold text-fixed-ink">
-        SMI Projects Exhibition
-      </p>
-    </div>
-  );
-}
 
 /**
  * The welcome flow, four taps to the map: which of the three shows you came for (the Interpretations
@@ -141,30 +121,6 @@ export function Onboarding() {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     panel.current?.scrollTo(0, 0);
-  }, [step]);
-  // The welcome is two screens: the introduction, then the three shows, which rise in as the second
-  // screen scrolls into view. The background lines slide with the scroll, leading the eye down.
-  const pick = useRef<HTMLElement>(null);
-  const [pickIn, setPickIn] = useState(false);
-  const [scrolled, setScrolled] = useState(0);
-  useEffect(() => {
-    if (step !== "welcome") return;
-    const root = panel.current;
-    const target = pick.current;
-    if (!root || !target) return;
-    const seen = new IntersectionObserver(([e]) => e.isIntersecting && setPickIn(true), { root, threshold: 0.2 });
-    seen.observe(target);
-    let frame = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setScrolled(Math.min(1, root.scrollTop / Math.max(1, root.clientHeight))));
-    };
-    root.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      seen.disconnect();
-      root.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(frame);
-    };
   }, [step]);
   const persona = s.persona ? PERSONAS[s.persona] : null;
 
@@ -403,21 +359,12 @@ export function Onboarding() {
   return (
     <div
       ref={panel}
-      className="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto bg-fixed-ink text-white transition-[background-color] duration-700 ease-out"
+      className={`fixed inset-0 z-50 overflow-x-hidden overflow-y-auto transition-[background-color] duration-700 ease-out ${step === "welcome" ? "bg-white text-fixed-ink" : "bg-fixed-ink text-white"}`}
       style={tint ? { ...panelColours, background: tint.bg } : panelColours}
       role="dialog"
       aria-modal="true"
       aria-label="Welcome"
     >
-      {!tint && (
-        <div
-          aria-hidden
-          className="pointer-events-none fixed inset-0 overflow-hidden"
-          style={{ transform: `translateY(${-scrolled * 18}vh)`, transition: "transform 120ms linear" }}
-        >
-          <div className="brand-lines lines-drift absolute top-[-10%] right-[-35%] h-[75vh] w-[130vw] max-w-[1100px] rotate-[-8deg] text-yellow opacity-30 md:right-[-10%]" />
-        </div>
-      )}
       <div
         className={`relative mx-auto flex min-h-full max-w-[980px] flex-col items-center text-center px-[max(4vw,16px)] ${step === "who" ? "pb-28" : ""}`}
       >
@@ -495,70 +442,69 @@ export function Onboarding() {
           </>
         ) : (
           <>
-            {/* First screen: the poster. The institute's logo, then the Interpretations logo on its line texture. */}
-            <section className="relative flex min-h-[100svh] w-full flex-col items-center justify-center gap-6 py-10">
+            {/* The save-the-date poster as one screen, on white, exactly as designed. Its three strand tags
+                are live buttons in each show's colours; tapping one opens that show. */}
+            <section className="relative flex w-full max-w-[560px] flex-col pt-[clamp(8px,3vw,24px)] pb-10">
               {leave.canGoBack && !CURATED_FLOW && (
-                <BackButton onClick={leave.back} className={`${backBtn} !top-[clamp(16px,4vw,40px)]`} />
+                <BackButton
+                  onClick={leave.back}
+                  className="absolute top-[clamp(8px,3vw,24px)] right-0 z-10 size-10 md:size-11"
+                />
               )}
-              {/* eslint-disable-next-line @next/next/no-img-element -- a small static brand file */}
-              <img
-                src="/brand/smi-logo-on-dark.png"
-                alt="Srishti Manipal Institute of Art, Design and Technology, Bengaluru"
-                width={750}
-                height={140}
-                className="h-auto w-[min(300px,74vw)] self-start sm:self-center"
-              />
-              <Poster />
-              <button
-                type="button"
-                onClick={() => pick.current?.scrollIntoView({ behavior: "smooth" })}
-                className="flex min-h-11 flex-col items-center gap-2 font-condensed text-[13px] font-semibold tracking-[0.2em] text-yellow uppercase transition-opacity duration-300"
-                style={{ opacity: 1 - scrolled * 2 }}
-              >
-                Pick your exhibition
-                <span aria-hidden className="scroll-cue relative block h-10 w-px overflow-hidden bg-yellow/30" />
-              </button>
-            </section>
-            {/* Second screen: the three strands as the poster's tilted labels, rising in at their own angles. */}
-            <section
-              ref={pick}
-              id="pick"
-              className="relative flex min-h-[100svh] w-full max-w-[560px] flex-col justify-center gap-3 py-12"
-            >
-              <h1 className={`reveal mb-3 self-center text-[clamp(28px,6vw,44px)] ${pickIn ? "is-in" : ""}`}>
-                Which exhibition?
-              </h1>
-              <div role="group" aria-label="I’m here for" className="flex flex-col gap-3">
-                {STRANDS.map((t, i) => {
-                  const e = EXHIBITION_BY_ID.get(t.id)!;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      aria-label={`${e.name}: ${t.who}`}
-                      onClick={(ev) => pickShow(t.id, ev, t.angle)}
-                      className={`reveal strand-label group ${t.align} ${pickIn ? "is-in" : ""}`}
-                      style={{ "--i": i + 1, "--a": `${t.angle}deg`, "--show": e.bg } as CSSProperties}
-                    >
-                      <span className="font-condensed font-normal">{e.name}:</span>{" "}
-                      <span className="font-condensed font-bold uppercase">{t.who}</span>
-                    </button>
-                  );
-                })}
+              {/* The brand line texture drifts slowly behind the whole screen; the poster sits on top, and
+                  its white is transparent so the lines show through. Tone is a placeholder until Swara approves it. */}
+              <div aria-hidden className="brand-lines lines-drift fixed -inset-[6%] text-black opacity-[0.07]" />
+              {/* The poster carries the visible lettering; this names the step for screen readers. */}
+              <h1 className="sr-only">Which exhibition are you here for?</h1>
+              <div className="relative w-full [container-type:inline-size]">
+                {/* eslint-disable-next-line @next/next/no-img-element -- the poster artwork, one static file */}
+                <img
+                  src="/brand/welcome-poster.webp"
+                  alt="Srishti Manipal Institute presents Interpretations 2026, SMI Projects Exhibition, 18–19 December, 10 AM to 4 PM"
+                  width={1024}
+                  height={1095}
+                  className="relative block h-auto w-full"
+                />
+                <div role="group" aria-label="I’m here for">
+                  {STRANDS.map((t, i) => {
+                    const e = EXHIBITION_BY_ID.get(t.id)!;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        aria-label={`${e.name}: ${t.who}`}
+                        onClick={(ev) => pickShow(t.id, ev, t.angle)}
+                        className="strand-label rise-in absolute"
+                        style={
+                          {
+                            ...t.box,
+                            "--d": `${0.2 + i * 0.12}s`,
+                            "--a": `${t.angle}deg`,
+                            "--show": e.bg,
+                            "--name": e.name_ink,
+                            "--tex": `url(${e.texture})`,
+                            "--tex-blend": e.texture_blend,
+                          } as CSSProperties
+                        }
+                      >
+                        <span className="relative font-condensed font-normal">{e.name}:</span>{" "}
+                        <span className="relative font-condensed font-bold uppercase">{t.who}</span>
+                        <span aria-hidden className="strand-arrow relative">
+                          →
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <p
-                className={`reveal mt-8 max-w-[40ch] self-center text-center text-[15px] leading-[1.55] sm:text-[17px] ${pickIn ? "is-in" : ""}`}
-                style={{ "--i": 4 } as CSSProperties}
-              >
+              <p className="relative mt-6 max-w-[36ch] self-center text-center text-[15px] leading-[1.5] text-[#333] sm:text-[17px]">
                 SMI Interpretations 2026 is a culminating exhibition bringing together diverse explorations in art and
                 design across three interconnected strands: Interim, featuring 30 artistic projects responding to the
                 curatorial theme, Out of One&rsquo;s Place; Interlude, contemplating the idea of Liminal Space; and
                 Intersections, exploring Land and Water Ecologies. We invite you eagerly to experience, engage and
                 interpret!
               </p>
-              <div className={`reveal self-center ${pickIn ? "is-in" : ""}`} style={{ "--i": 5 } as CSSProperties}>
-                {skipLinks}
-              </div>
+              <div className="relative mt-4 self-center">{skipLinks}</div>
             </section>
           </>
         )}
