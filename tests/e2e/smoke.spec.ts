@@ -287,8 +287,8 @@ test("a first-time visitor can skip every question and still get a plan", async 
 test("every main section is one tap away in plain words", async ({ page }) => {
   await page.goto("/projects");
   const nav = page.getByRole("navigation", { name: "Sections" });
-  // Badges are off for this exhibition: four tabs for everyone.
-  await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Events"]);
+  // Every Interim visitor collects badges, so the Scrapbook is a tab for everyone.
+  await expect(nav.getByRole("link")).toHaveText(["Map", "My plan", "Projects", "Scrapbook", "Events"]);
 });
 
 test("every screen has a back button, and start over returns to the welcome without losing the plan", async ({
@@ -360,7 +360,7 @@ test("sign-in is in the header on every screen", async ({ page }) => {
   await page.goto("/projects");
   await page.getByRole("banner").getByTestId("sign-in").click();
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Save your scrapbook" })).toBeVisible();
 });
 
 test("all seven journeys show on the picker with their icons", async ({ page }) => {
@@ -368,7 +368,7 @@ test("all seven journeys show on the picker with their icons", async ({ page }) 
   await expect(page.getByRole("list", { name: "Journeys" }).getByRole("listitem")).toHaveCount(7);
 });
 
-test("with badges off, My plan opens the postcard on the site and still links to sign-in", async ({ page }) => {
+test("My plan opens the postcard on the site and still links to sign-in", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("button", { name: "Skip, just show me the map" }).click();
   await expect(page).toHaveURL(/\/map$/);
@@ -382,7 +382,7 @@ test("with badges off, My plan opens the postcard on the site and still links to
   await page.goBack();
   await page.getByTestId("postcard-link").getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Save your scrapbook" })).toBeVisible();
 });
 
 test("the welcome asks which of the three exhibitions, then Guest or Learner", async ({ page }) => {

@@ -39,7 +39,7 @@ export interface VisitorState {
   /** Which show the visitor came for (Interim, Intersections or Interlude); null until picked or skipped. */
   exhibition: ExhibitionId | null;
   /**
-   * Badge collecting is opt-in: null follows the default (on for students, or once a badge is tapped),
+   * Badge collecting: null follows the default (on for every Interim visitor),
    * true or false is the visitor's own choice.
    */
   badges: boolean | null;
