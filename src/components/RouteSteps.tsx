@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface StepView {
   title: string;
@@ -134,10 +134,9 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
   };
   const last = index === steps.length - 1;
   // A cue that the cards swipe: a chip at the card's edge that nudges sideways, until the first swipe.
+  const [initial] = useState(index);
   const [swiped, setSwiped] = useState(false);
-  useEffect(() => {
-    if (!first.current) setSwiped(true);
-  }, [index]);
+  if (!swiped && index !== initial) setSwiped(true);
   const step = (k: number) => onIndex(Math.max(0, Math.min(steps.length - 1, k)));
   // TRIZ 1 (segmentation) and 7 (nesting): where you're going on the left, how to get there on the right,
   // both always in view, so no tap is spent opening the steps.

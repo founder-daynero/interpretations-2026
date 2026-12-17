@@ -233,7 +233,9 @@ export function Onboarding() {
   // Landing on the interests step by link (or after an email sign-in) in a show with nothing to choose: go straight to the route.
   const skipInterests = step === "interests" && routeAll && !busy;
   useEffect(() => {
-    if (skipInterests) void go({}, undefined, c.projects.length);
+    if (!skipInterests) return;
+    const t = setTimeout(() => void go({}, undefined, c.projects.length), 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skipInterests]);
 
