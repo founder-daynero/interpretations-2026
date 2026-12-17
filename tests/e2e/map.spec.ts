@@ -35,10 +35,9 @@ test("the destination sits beside the steps, which swipe without opening anythin
   await page.goto("/map?to=p10");
   await settled(page);
   await expect(page.getByTestId("step-destination")).toContainText("Ghost of a Garden");
-  const current = page.getByTestId("route-steps").locator('li[aria-current="step"]');
-  await expect(current).toContainText("Step 1 of");
+  await expect(page.getByTestId("step-destination")).toContainText("1 of");
   await page.getByRole("list", { name: /Steps, swipe/ }).press("ArrowRight");
-  await expect(current).toContainText("Step 2 of");
+  await expect(page.getByTestId("step-destination")).toContainText("2 of");
   await expect(page.getByRole("button", { name: "See this step" })).toBeVisible();
 });
 

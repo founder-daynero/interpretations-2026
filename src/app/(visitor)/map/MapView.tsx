@@ -195,7 +195,16 @@ function MapInner() {
         l.kind === "lift"
           ? `Stairs or lift in ${c.buildingName(l.buildingId)}`
           : `About ${Math.max(5, Math.round((l.units * metres) / 5) * 5)} m${l.buildingId === OUTDOORS ? "" : `, ${floorName(l.floor)}`}`,
-      badge: l.kind === "lift" ? "↕" : floorShort(l.floor),
+      icon:
+        l.kind === "lift"
+          ? (l.toFloor ?? 0) > l.floor
+            ? "↑"
+            : "↓"
+          : (i ? legs[i - 1].buildingId : startStop.walk.buildingId) !== l.buildingId
+            ? l.buildingId === OUTDOORS
+              ? "←"
+              : "→"
+            : "↑",
     }));
     views.push({
       title: guide.room && guide.roomConfirmed ? `Room ${guide.room}` : guide.title,
@@ -204,7 +213,7 @@ function MapInner() {
         : guide.room
           ? `${guide.title}, ${floorName(guide.floor)}. Its door isn't pinned yet: look for the room number.`
           : `${guide.title}, ${floorName(guide.floor)}. Its room isn't set yet: ask a volunteer or follow the signs.`,
-      badge: floorShort(guide.floor),
+      icon: "pin",
     });
     // The route cut into one stretch per step, so the step being read can be drawn on its own. Each step
     // ends at the point of the drawn line nearest where its leg ends, searching forwards only.
@@ -588,6 +597,7 @@ function MapInner() {
               steps={directions.views}
               index={stepIndex}
               onIndex={goToStep}
+              colour={guideColour}
               to={guide!.title}
               minutes={directions.minutes}
               onStreetView={walkStops.length ? streetAtStep : undefined}
