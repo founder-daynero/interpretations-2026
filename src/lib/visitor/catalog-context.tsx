@@ -41,10 +41,14 @@ export function CatalogProvider({
   const [version, setVersion] = useState(0);
 
   // Live updates: when organisers change events, rooms, gates or settings, re-fetch the server catalogue.
+  // The live connection is held only while the page is on screen: a phone in a pocket or a background
+  // tab lets go of it (Supabase caps concurrent Realtime connections per plan, and with the last channel
+  // gone the socket closes). Coming back on screen catches up once, then listens again.
   useEffect(() => {
     const db = supabaseBrowser();
     if (!db) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let channel: ReturnType<typeof db.channel> | null = null;
     const refresh = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -52,16 +56,33 @@ export function CatalogProvider({
         setVersion((v) => v + 1);
       }, 1500);
     };
-    const channel = db
-      .channel("catalog")
-      .on("postgres_changes", { event: "*", schema: "public", table: "events" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "gates" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, refresh)
-      .subscribe();
+    const listen = () => {
+      if (channel) return;
+      channel = db
+        .channel("catalog")
+        .on("postgres_changes", { event: "*", schema: "public", table: "events" }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "gates" }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, refresh)
+        .subscribe();
+    };
+    const stop = () => {
+      if (!channel) return;
+      void db.removeChannel(channel);
+      channel = null;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        if (!channel) refresh(); // changes made while away
+        listen();
+      } else stop();
+    };
+    if (document.visibilityState === "visible") listen();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       clearTimeout(timer);
-      db.removeChannel(channel);
+      stop();
     };
   }, [router]);
 

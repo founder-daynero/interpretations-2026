@@ -1,7 +1,4 @@
-import { SITE_URL } from "@/lib/env";
-
-/** The college server, where the printed tags point. */
-const LIVE_HOST = "interpretations2026.srishtimanipalinstitute.in";
+import { LIVE_HOST, SITE_URL } from "@/lib/env";
 
 /**
  * Turns the text of a scanned QR code into a path on this site, or null if it isn't one of our tags.

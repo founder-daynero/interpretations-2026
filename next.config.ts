@@ -4,8 +4,58 @@ import type { NextConfig } from "next";
 const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
 const posthogAssets = posthogHost.replace(".i.posthog.com", "-assets.i.posthog.com");
 
+/** The origin of a URL from the environment, or null if it isn't set or isn't a URL. */
+const originOf = (url: string | undefined) => {
+  try {
+    return url ? new URL(url).origin : null;
+  } catch {
+    return null;
+  }
+};
+
+// Every origin the browser talks to. Supabase serves the API, auth, Realtime (wss://), the 360°
+// walk videos and the posters and mascots in storage. PostHog and Sentry go through this site
+// (/ingest and /monitoring), and next/font serves the fonts from this site too.
+const supabase = originOf(process.env.NEXT_PUBLIC_SUPABASE_URL);
+const media = originOf(process.env.NEXT_PUBLIC_MEDIA_BASE);
+const supabaseWs = supabase?.replace(/^http/, "ws") ?? null;
+const dev = process.env.NODE_ENV !== "production";
+const list = (...xs: (string | null | false)[]) => xs.filter(Boolean).join(" ");
+
+const csp = [
+  "default-src 'self'",
+  // Next's inline bootstrap scripts and the splash script need 'unsafe-inline' (a nonce would make every
+  // page render per request). Dev mode also needs eval for React's debugging tools.
+  `script-src ${list("'self'", "'unsafe-inline'", dev && "'unsafe-eval'")}`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src ${list("'self'", "data:", "blob:", supabase, media)}`,
+  `media-src ${list("'self'", "blob:", supabase, media)}`,
+  "font-src 'self' data:",
+  `connect-src ${list("'self'", supabase, supabaseWs, media, dev && "ws:")}`,
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // The badge scanner uses the camera; nothing uses the microphone or location.
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()" },
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   turbopack: {
     rules: {
       "*.css": {
