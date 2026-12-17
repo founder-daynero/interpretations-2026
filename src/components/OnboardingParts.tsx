@@ -134,16 +134,13 @@ export function BackButton({ onClick, className = "" }: { onClick: () => void; c
   );
 }
 
-/** A big condensed headline: the first part plain, the last word on a tilted yellow block. */
+/** A big condensed headline over two lines, in plain type. */
 export function Title({ lead, word }: { lead: string; word: string }) {
   return (
     <h1 className="text-[clamp(40px,9vw,80px)] leading-[0.98]">
       {lead}
       <br />
-      {/* Pulled left by its own padding, so its letters line up with the line above. */}
-      <span className="-ml-[0.08em] inline-block -rotate-1 bg-yellow px-[0.08em] leading-[1.06] text-fixed-ink">
-        {word}
-      </span>
+      {word}
     </h1>
   );
 }
