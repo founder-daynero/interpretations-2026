@@ -419,7 +419,15 @@ function MapInner() {
               interactive
               legs={shownLegs}
               legColours={shownColours}
-              pointers={pointers}
+              pointers={
+                target && guide?.id === target.id
+                  ? [
+                      ...pointers,
+                      // The flat plan's sign on the project's own spot ("Show on map"), as 3D has its own.
+                      { ...projectPosition(target, c), kind: "door", dir: "in", text: target.title },
+                    ]
+                  : pointers
+              }
               floor={floor}
               focus={box2d}
               activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}

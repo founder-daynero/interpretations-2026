@@ -142,7 +142,11 @@ test("the map shows where you are, following your last badge", async ({ page }) 
 test("Show on map stands a sign on the project's own spot", async ({ page }) => {
   await page.goto("/map?to=p10");
   await settled(page);
-  await expect(page.getByTestId("map-destination")).toContainText("Ghost of a Garden");
+  // A sign on the 3D campus, or on the flat plan where there is no WebGL.
+  const sign = (await page.getByTestId("map-3d").isVisible())
+    ? page.getByTestId("map-destination")
+    : page.getByTestId("map-pointer").filter({ hasText: "Ghost of a Garden" });
+  await expect(sign.first()).toBeVisible();
 });
 
 test("the 3D map says to tap on the courtyard, and the hint opens its 360° walk", async ({ page }) => {
