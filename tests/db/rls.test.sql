@@ -124,7 +124,7 @@ set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad', 'admin@example.com');
 update public.gates set confirmed = false where id = 'rang';
 select pg_temp.check((select not confirmed from public.gates where id = 'rang'), 'admin edits a gate');
-select pg_temp.check((select count(*) from public.badge_tags) = 38, 'admin reads badge tags');
+select pg_temp.check((select count(*) from public.badge_tags) = 40, 'admin reads badge tags');
 select pg_temp.check((select badges from public.project_report('2000-01-01', '2100-01-01') where n = 1) = 1, 'admin report counts badges');
 update public.settings set data = data || '{"metresPerUnit": 1.2}'::jsonb;
 select pg_temp.check((select (data ->> 'metresPerUnit')::numeric from public.settings) = 1.2, 'admin edits settings');
