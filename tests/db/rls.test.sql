@@ -129,4 +129,100 @@ select pg_temp.check((select badges from public.project_report('2000-01-01', '21
 update public.settings set data = data || '{"metresPerUnit": 1.2}'::jsonb;
 select pg_temp.check((select (data ->> 'metresPerUnit')::numeric from public.settings) = 1.2, 'admin edits settings');
 reset role;
+
+-- Journeys are written only through save_journey (audit finding M-3).
+create or replace function pg_temp.fails(stmt text) returns boolean language plpgsql as $$
+begin
+  execute stmt;
+  return false;
+exception when others then
+  return true;
+end $$;
+set role anon;
+select pg_temp.check(not has_function_privilege('public.save_journey(text[], jsonb, jsonb)', 'execute'), 'anon cannot save journeys');
+select pg_temp.check(has_function_privilege('public.journey_exposure(date)', 'execute'), 'anon can read footfall');
+select pg_temp.check(not has_table_privilege('public.visitors', 'select'), 'anon has no access to visitors');
+reset role;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+select public.ensure_visitor();
+select pg_temp.check(pg_temp.fails($q$insert into public.journeys (visitor_id, picks) values ('00000000-0000-0000-0000-0000000000e1', array['p9'])$q$),
+  'visitor cannot insert a journey directly');
+select public.save_journey(array['p9', 'p9', 'p10', 'p9', 'p11'], '{}'::jsonb, null);
+select pg_temp.check((select picks from public.journeys where active) = array['p9', 'p10', 'p11'], 'duplicate picks are dropped, order kept');
+select pg_temp.check((select journeys from public.journey_exposure() where project_id = 'p9') = 1, 'a repeated pick counts once');
+select pg_temp.check(pg_temp.fails($q$update public.journeys set picks = array['p1'] where active$q$)
+  or (select picks from public.journeys where active) = array['p9', 'p10', 'p11'], 'visitor cannot edit a journey directly');
+select pg_temp.check(pg_temp.fails($q$delete from public.journeys$q$) or (select count(*) from public.journeys) = 1,
+  'visitor cannot delete journeys');
+select public.save_journey(array['p12'], '{}'::jsonb, null);
+select pg_temp.check((select count(*) from public.journeys) = 1, 'a save straight after the last updates it in place');
+select pg_temp.check((select picks from public.journeys where active) = array['p12'], 'the in-place save keeps the new picks');
+select pg_temp.check(pg_temp.fails($q$select public.save_journey(array[]::text[], '{}'::jsonb, null)$q$), 'an empty journey is refused');
+select pg_temp.check(pg_temp.fails($q$select public.save_journey(array['p1'], jsonb_build_object('x', repeat('a', 20000)), null)$q$),
+  'oversized notes are refused');
+select pg_temp.check(pg_temp.fails($q$select public.save_journey(array['nope'], '{}'::jsonb, null)$q$), 'unknown projects are refused');
+reset role;
+-- After the 10-second window a save retires the old journey and adds a new one.
+update public.journeys set created_at = now() - interval '1 minute' where visitor_id = '00000000-0000-0000-0000-0000000000e1';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000e1');
+select public.save_journey(array['p13'], '{}'::jsonb, null);
+select pg_temp.check((select count(*) from public.journeys) = 2 and (select count(*) from public.journeys where active) = 1,
+  'a later save adds a journey and retires the old one');
+insert into public.shares (visitor_id, project_n) select '00000000-0000-0000-0000-0000000000e1', 1 from generate_series(1, 60);
+select pg_temp.check((select count(*) from public.shares) = 50, 'share records are capped at 50 per visitor');
+select pg_temp.check(pg_temp.fails($q$delete from public.shares$q$) or (select count(*) from public.shares) = 50, 'visitor cannot delete shares');
+reset role;
+
+-- Help requests: a visitor asks, the crew sees a code, a second tap keeps the same code.
+set role anon;
+select pg_temp.check(not has_function_privilege('public.request_help(text, text)', 'execute'), 'anon cannot ask for help without a session');
+select pg_temp.check(not has_table_privilege('public.help_requests', 'select'), 'anon cannot read help requests');
+reset role;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+select set_config('test.help1', (select code from public.request_help('/map', 'interim')), false);
+select pg_temp.check(current_setting('test.help1') ~ '^[0-9]{3}$', 'a help request gets a 3-digit code');
+select pg_temp.check((select code from public.request_help('/projects', 'interim')) = current_setting('test.help1'),
+  'a second tap keeps the same code');
+select pg_temp.check(pg_temp.fails($q$select * from public.help_requests$q$), 'a visitor cannot read the help table');
+select pg_temp.check(pg_temp.fails($q$select * from public.help_queue()$q$), 'a visitor cannot read the help queue');
+select pg_temp.check((select not handled from public.my_help()), 'the visitor sees their request is still open');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f2');
+select public.request_help('/live', 'interlude');
+select pg_temp.check((select count(*) from public.my_help()) = 1, 'another visitor sees only their own request');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f9', 'team12@example.com');
+select pg_temp.check((select count(*) from public.help_queue() where handled_at is null) = 2, 'the crew sees both open requests');
+select pg_temp.check((select page from public.help_queue() where code = current_setting('test.help1')) = '/projects',
+  'the crew sees the screen the visitor asked from');
+select public.handle_help((select id from public.help_queue() where code = current_setting('test.help1')));
+select pg_temp.check((select count(*) from public.help_queue() where handled_at is null) = 1, 'a handled request leaves the open list');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.check((select handled from public.my_help()), 'the visitor sees the crew picked it up');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f2');
+select public.cancel_help();
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f9', 'team12@example.com');
+select pg_temp.check((select count(*) from public.help_queue() where handled_at is null) = 0, 'a visitor can cancel their own request');
+reset role;
+-- The crew code unlocks the Help desk on a phone with no account.
+insert into public.crew_access (id, code_hash) values (true, encode(sha256(convert_to('CREW-2026', 'UTF8')), 'hex'))
+on conflict (id) do update set code_hash = excluded.code_hash;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+select public.request_help('/map', 'interim');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
+select pg_temp.check(pg_temp.fails($q$select * from public.help_queue()$q$), 'a phone without the crew code cannot read the queue');
+select pg_temp.check(not public.crew_unlock('wrong'), 'a wrong crew code is refused');
+select pg_temp.check(public.crew_unlock(' crew-2026 '), 'the crew code unlocks, whatever the case and spaces');
+select pg_temp.check((select count(*) from public.help_queue() where handled_at is null) = 1, 'an unlocked crew phone sees the queue');
+select public.handle_help((select id from public.help_queue() where handled_at is null));
+select pg_temp.check((select handled_by from public.help_queue() order by handled_at desc limit 1) = 'crew', 'a crew phone can mark a request handled');
+select pg_temp.check(not has_table_privilege('public.crew_access', 'select'), 'nobody can read the crew code hash');
+select public.crew_lock();
+select pg_temp.check(pg_temp.fails($q$select * from public.help_queue()$q$), 'signing out locks the queue again');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c3');
+select public.crew_unlock('a'), public.crew_unlock('b'), public.crew_unlock('c'), public.crew_unlock('d'), public.crew_unlock('e');
+select pg_temp.check(pg_temp.fails($q$select public.crew_unlock('CREW-2026')$q$), 'five wrong tries lock a phone out');
+reset role;
 \echo 'all database tests passed'

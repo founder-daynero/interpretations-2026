@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectsFor } from "@/lib/domain/exhibitions";
+import { hasJourneys, openRoute, projectsFor } from "@/lib/domain/exhibitions";
 import { PROJECTS } from "@/lib/domain/seed";
 
 describe("projectsFor", () => {
@@ -23,6 +23,15 @@ describe("projectsFor", () => {
     );
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBe(PROJECTS.length);
+  });
+
+  it("only Interim has journeys; Intersections has an open route instead", () => {
+    expect(hasJourneys("interim")).toBe(true);
+    expect(hasJourneys(null)).toBe(true);
+    expect(hasJourneys("interlude")).toBe(false);
+    expect(hasJourneys("intersections")).toBe(false);
+    expect(openRoute("intersections")?.body).toMatch(/ground floor of Rta and Rang/);
+    expect(openRoute("interlude")).toBeUndefined();
   });
 
   it("Interlude projects carry their briefs but no student details", () => {

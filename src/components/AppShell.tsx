@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { points } = useProgress();
   // Points only show once a mascot is collected: picks and events alone earn some, which read as a bug.
   const collected = useVisitor().collected.length;
-  // Badges are opt-in (students by default): for everyone else the tab and the save pill stay out of the way.
+  // Badges are on for every Interim visitor; anyone who says "No thanks" (and the other shows) gets no tab or save pill.
   const badges = useBadgesOn();
   const account = useAccount();
   const tabs = badges ? TABS : TABS.filter((t) => t.href !== "/scrapbook");
@@ -118,7 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <NotificationBell />
         {/* Sign-in is always one tap away: Google or an email link, for the plan, the scrapbook and the postcard.
-            A person icon on phones; on wider screens it says what it is, with the scrapbook count for students. */}
+            A person icon on phones; on wider screens it says what it is, with the scrapbook count. */}
         <Link
           href="/account"
           data-testid="sign-in"

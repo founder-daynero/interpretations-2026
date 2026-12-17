@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Anton } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
+import { LIVE_ORIGIN } from "@/lib/env";
 import { THEME_COLOR } from "@/lib/theme";
+import { HelpTab } from "@/components/HelpTab";
 
 // The brand fonts from the Visual Identity Guidelines (see docs/design.md):
 // - Abolition for headlines. The supplied file is the trial build ("Abolition Test"), which has
@@ -26,6 +28,9 @@ const acumin = localFont({
 });
 
 export const metadata: Metadata = {
+  // Relative og:image and other metadata URLs resolve against the live site. Without this, Next uses
+  // http://localhost:3000 off Vercel, which broke every shared postcard's preview picture.
+  metadataBase: new URL(LIVE_ORIGIN),
   title: { default: "Interpretations 2026", template: "%s · Interpretations 2026" },
   description: "Your guide to Interpretations 2026: Interim, Intersections and Interlude, 18 and 19 December 2026.",
   applicationName: "Interpretations 2026",
@@ -45,7 +50,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${abolition.variable} ${anton.variable} ${acumin.variable} h-full antialiased`}
     >
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        {/* Help is one tap away on every screen: it sends the visitor to the reception. */}
+        <HelpTab />
+      </body>
     </html>
   );
 }

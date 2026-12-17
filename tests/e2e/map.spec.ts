@@ -144,3 +144,17 @@ test("Show on map stands a sign on the project's own spot", async ({ page }) => 
   await settled(page);
   await expect(page.getByTestId("map-destination")).toContainText("Ghost of a Garden");
 });
+
+test("the 3D map says to tap on the courtyard, and the hint opens its 360° walk", async ({ page }) => {
+  await page.goto("/map");
+  await settled(page);
+  // Only the 3D campus has the lawn to tap; the flat plan has no hint.
+  if (!(await page.getByTestId("map-3d").isVisible())) {
+    await expect(page.getByTestId("tap-courtyard")).toHaveCount(0);
+    return;
+  }
+  const hint = page.getByRole("button", { name: /Tap on the courtyard/ });
+  await expect(hint).toBeVisible();
+  await hint.click();
+  await expect(page.getByRole("dialog", { name: "Street view" })).toBeVisible();
+});

@@ -91,7 +91,7 @@ export const EXHIBITIONS: Exhibition[] = [
     name: "Intersections",
     cohort: "FSP, BVOC, PGDP",
     theme: "Journeys across land and water",
-    where: ["Rang & Rta: ground & 1st floors"],
+    where: ["Rta & Rang: ground floor"],
     buildings: ["RANG", "RTA"],
     bg: "#278D73",
     name_ink: "#E6C328",
@@ -155,9 +155,9 @@ export const isExhibition = (x: unknown): x is ExhibitionId =>
 export const exhibitionOf = (p: { exhibition?: ExhibitionId | null }): ExhibitionId => p.exhibition ?? "interim";
 
 /**
- * The projects a visitor's route is drawn from: only the picked show's own, never another show's.
- * (Interim's 35 used to stand in for a show with none of its own, which let them slip into the
- * other two shows' lists and journeys.)
+ * The projects a visitor sees and their route is drawn from: only the chosen show's, never another
+ * show's. A show with no projects in the catalog (Intersections has no curated route) gets none, and
+ * the app tells its visitors where the show is instead (see `openRoute`).
  */
 export function projectsFor<P extends { exhibition?: ExhibitionId | null }>(
   projects: P[],
@@ -166,3 +166,23 @@ export function projectsFor<P extends { exhibition?: ExhibitionId | null }>(
   if (!exhibition) return projects;
   return projects.filter((p) => exhibitionOf(p) === exhibition);
 }
+
+/**
+ * Only Interim sorts its projects into journeys ("Choose your journey"). Interlude and Intersections
+ * have no such categories, so their visitors skip that screen and never see journey filters.
+ */
+export const hasJourneys = (exhibition: ExhibitionId | null | undefined): boolean =>
+  !exhibition || exhibition === "interim";
+
+/**
+ * A show with no curated route: visitors walk it at their own pace, and the plan, map and projects
+ * screens say where it is instead of listing stops.
+ */
+export const OPEN_ROUTE: Partial<Record<ExhibitionId, { title: string; body: string }>> = {
+  intersections: {
+    title: "Walk the ground floor of Rta and Rang",
+    body: "Intersections has no curated map. The show runs along the ground floor of Rta and Rang: walk through at your own pace and stop wherever you like.",
+  },
+};
+export const openRoute = (exhibition: ExhibitionId | null | undefined) =>
+  exhibition ? OPEN_ROUTE[exhibition] : undefined;

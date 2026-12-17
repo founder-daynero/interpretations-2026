@@ -1,6 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { CLUSTER_IDS, type Catalog, type ClusterId, type Settings } from "@/lib/domain/types";
+import { createHash } from "node:crypto";
+import { CLUSTER_IDS, type Catalog, type ClusterId, type Project, type Settings } from "@/lib/domain/types";
 import { asClips } from "@/lib/domain/clips";
 import { isExhibition } from "@/lib/domain/exhibitions";
 import { SEED_CATALOG } from "@/lib/domain/seed";
@@ -47,6 +48,9 @@ async function loadFromDb(): Promise<LoadedCatalog> {
   const oldDisciplines = !CLUSTER_IDS.every((id) => rowIds.has(id));
   const seedProjectClusters = new Map(SEED_CATALOG.projects.map((p) => [p.n, p.clusters]));
   const seedEventClusters = new Map(SEED_CATALOG.events.map((e) => [e.title, e.clusters]));
+  const projectRows = projects.data as ProjectRow[];
+  const noShowColumn = projectRows.length > 0 && !projectRows.some((p) => "exhibition" in p);
+  const dbProjectNs = new Set(projectRows.map((p) => p.n));
 
   return {
     source: "db",
@@ -79,27 +83,37 @@ async function loadFromDb(): Promise<LoadedCatalog> {
       confirmed: g.confirmed,
       active: g.active,
     })),
-    projects: (projects.data as ProjectRow[]).map((p) => ({
-      n: p.n,
-      id: p.id,
-      title: p.title,
-      fullTitle: p.full_title,
-      oneLiner: p.one_liner,
-      clusters:
-        oldDisciplines && seedProjectClusters.has(p.n)
-          ? seedProjectClusters.get(p.n)!
-          : asClusters((p.project_clusters ?? []).map((x) => x.cluster_id)),
-      buildingId: p.building_id,
-      room: p.room,
-      floor: p.floor,
-      roomConfirmed: p.room_confirmed,
-      stepFree: p.step_free,
-      mascotUrl: p.mascot_url,
-      posterUrl: p.poster_url,
-      roomPin: p.room_pin ?? null,
-      exhibition: isExhibition(p.exhibition) ? p.exhibition : "interim",
-      brief: p.brief ?? null,
-    })),
+    projects: (projects.data as ProjectRow[])
+      .map(
+        (p): Project => ({
+          n: p.n,
+          id: p.id,
+          title: p.title,
+          fullTitle: p.full_title,
+          oneLiner: p.one_liner,
+          clusters:
+            oldDisciplines && seedProjectClusters.has(p.n)
+              ? seedProjectClusters.get(p.n)!
+              : asClusters((p.project_clusters ?? []).map((x) => x.cluster_id)),
+          buildingId: p.building_id,
+          room: p.room,
+          floor: p.floor,
+          roomConfirmed: p.room_confirmed,
+          stepFree: p.step_free,
+          mascotUrl: p.mascot_url,
+          posterUrl: p.poster_url,
+          roomPin: p.room_pin ?? null,
+          exhibition: isExhibition(p.exhibition) ? p.exhibition : "interim",
+          brief: p.brief ?? null,
+        }),
+      )
+      .concat(
+        // A database without the exhibitions migration has only Interim's projects. Until it runs, the other
+        // shows' classes come from the seed, so an Interlude visitor never gets Interim's projects instead.
+        noShowColumn
+          ? SEED_CATALOG.projects.filter((p) => p.exhibition && p.exhibition !== "interim" && !dbProjectNs.has(p.n))
+          : [],
+      ),
     events: (events.data as EventRow[]).map((e) => ({
       id: e.id,
       title: e.title,
@@ -141,4 +155,23 @@ export async function getCatalog(): Promise<LoadedCatalog> {
     console.error(e);
     return { ...SEED_CATALOG, source: "seed" };
   }
+}
+
+/** JSON with object keys and array items in a fixed order, so the database's row order can't change it. */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).sort().join(",")}]`;
+  if (v && typeof v === "object")
+    return `{${Object.keys(v)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(v) ?? "null";
+}
+
+/**
+ * A short fingerprint of the catalogue: it changes whenever anything visitors see changes, and only
+ * then (rows that come back in a different order give the same fingerprint).
+ */
+export function catalogVersion(c: LoadedCatalog): string {
+  return createHash("sha1").update(canonical(c)).digest("hex").slice(0, 16);
 }

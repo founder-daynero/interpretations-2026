@@ -1,11 +1,21 @@
 "use client";
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import type { Catalog, CampusEvent, Project } from "@/lib/domain/types";
-import { supabaseBrowser } from "@/lib/supabase/browser";
 import { doorPin } from "@/lib/streetview/doors";
 import { buildWalks } from "@/lib/streetview/walks";
 import { projectsFor } from "@/lib/domain/exhibitions";
+import { useLiveUpdates } from "./live-updates";
 import { visitorStore } from "./state";
 
 export interface ClientCatalog extends Catalog {
@@ -20,10 +30,13 @@ const Ctx = createContext<ClientCatalog | null>(null);
 
 export function CatalogProvider({
   catalog,
+  catalogVersion,
   forVisitor = false,
   children,
 }: {
   catalog: Catalog & { source: "db" | "seed" };
+  /** The catalogue's fingerprint when the page was made, so the first check can tell if it changed since. */
+  catalogVersion?: string;
   /**
    * In the visitor app, `projects` holds only the show the visitor picked (Interim until they pick),
    * so lists, counts, the map and routes stay within one show. `byId` and `byN` still find every
@@ -40,30 +53,18 @@ export function CatalogProvider({
   const router = useRouter();
   const [version, setVersion] = useState(0);
 
-  // Live updates: when organisers change events, rooms, gates or settings, re-fetch the server catalogue.
-  useEffect(() => {
-    const db = supabaseBrowser();
-    if (!db) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        router.refresh();
-        setVersion((v) => v + 1);
-      }, 1500);
-    };
-    const channel = db
-      .channel("catalog")
-      .on("postgres_changes", { event: "*", schema: "public", table: "events" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "gates" }, refresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "settings" }, refresh)
-      .subscribe();
-    return () => {
-      clearTimeout(timer);
-      db.removeChannel(channel);
-    };
+  // Live updates: when organisers change events, rooms, gates or settings, re-fetch the server catalogue
+  // (see live-updates.ts: a once-a-minute check by default, or Supabase Realtime).
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const refresh = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      router.refresh();
+      setVersion((v) => v + 1);
+    }, 1500);
   }, [router]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  useLiveUpdates(refresh, catalogVersion);
 
   const value = useMemo<ClientCatalog>(() => {
     void version;

@@ -7,6 +7,8 @@ import { floorName, roomLabel, roomPhrase } from "@/lib/domain/campus";
 import type { Cluster, ClusterId, Project } from "@/lib/domain/types";
 import { useCatalog } from "@/lib/visitor/catalog-context";
 import { useVisitor } from "@/lib/visitor/hooks";
+import { hasJourneys, openRoute } from "@/lib/domain/exhibitions";
+import { OpenRoute } from "@/components/OpenRoute";
 
 /**
  * Every project, filtered by discipline. The chips start on the disciplines the visitor picked at the
@@ -44,8 +46,8 @@ export function ProjectList() {
     return m;
   }, [c.projects]);
   const shown = useMemo(
-    () => filterProjects(c.projects, c.clusters, chosen, query),
-    [c.projects, c.clusters, chosen, query],
+    () => filterProjects(c.projects, c.clusters, hasJourneys(s.exhibition) ? chosen : new Set(), query),
+    [c.projects, c.clusters, chosen, query, s.exhibition],
   );
 
   // Escape closes an open tile.
@@ -57,31 +59,46 @@ export function ProjectList() {
   }, [open]);
 
   const filtering = chosen.size > 0 || query.trim() !== "";
+  // Only Interim sorts its projects into journeys: the other shows get a plain list, no journey filters.
+  const journeys = hasJourneys(s.exhibition);
+  if (openRoute(s.exhibition) && c.projects.length === 0)
+    return (
+      <div>
+        <h1 className="text-[clamp(42px,7vw,68px)]">Projects</h1>
+        <div className="mt-4 max-w-2xl">
+          <OpenRoute exhibition={s.exhibition} />
+        </div>
+      </div>
+    );
   return (
     <div>
       <h1 className="text-[clamp(42px,7vw,68px)]">Projects</h1>
       <p className="mt-2 max-w-[52ch] text-muted">
-        Filter and find, or browse the projects by journey. Tap a project to read about it.
+        {journeys
+          ? "Filter and find, or browse the projects by journey. Tap a project to read about it."
+          : "Find a project, or tap one to read about it."}
       </p>
-      <div role="tablist" aria-label="View" className="mt-4 inline-flex rounded-full border border-line p-1">
-        {(
-          [
-            ["all", "All projects"],
-            ["clusters", "By journey"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={view === id}
-            onClick={() => setView(id)}
-            className={`min-h-10 rounded-full px-4 text-[14px] font-semibold ${view === id ? "bg-yellow text-fixed-ink" : "text-ink"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {view === "clusters" ? (
+      {journeys && (
+        <div role="tablist" aria-label="View" className="mt-4 inline-flex rounded-full border border-line p-1">
+          {(
+            [
+              ["all", "All projects"],
+              ["clusters", "By journey"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={view === id}
+              onClick={() => setView(id)}
+              className={`min-h-10 rounded-full px-4 text-[14px] font-semibold ${view === id ? "bg-yellow text-fixed-ink" : "text-ink"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {journeys && view === "clusters" ? (
         <ClusterStrands picks={s.picks} />
       ) : (
         <>
@@ -96,34 +113,36 @@ export function ProjectList() {
                 className="min-w-0 flex-1 bg-transparent text-[16px] outline-none"
               />
             </label>
-            <ul
-              aria-label="Filter by journey"
-              className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap"
-            >
-              {c.clusters
-                .filter((k) => counts.get(k.id))
-                .map((k) => {
-                  const on = chosen.has(k.id);
-                  return (
-                    <li key={k.id} className="flex-none">
-                      <button
-                        type="button"
-                        aria-pressed={on}
-                        title={k.official}
-                        onClick={() => toggle(k.id)}
-                        style={on ? { background: k.color, color: inkOn(k.color) } : undefined}
-                        className={`flex min-h-10 items-center gap-1.5 rounded-control border px-2.5 text-[14px] font-semibold whitespace-nowrap transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.96] ${
-                          on ? "border-fixed-ink" : "border-line text-ink hover:border-ink"
-                        }`}
-                      >
-                        <ClusterIcon id={k.id} className={`size-6 ${on ? "ring-1 ring-current" : ""}`} />
-                        {k.name}
-                        <span className={on ? "opacity-75" : "text-muted"}>{counts.get(k.id)}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-            </ul>
+            {journeys && (
+              <ul
+                aria-label="Filter by journey"
+                className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap"
+              >
+                {c.clusters
+                  .filter((k) => counts.get(k.id))
+                  .map((k) => {
+                    const on = chosen.has(k.id);
+                    return (
+                      <li key={k.id} className="flex-none">
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          title={k.official}
+                          onClick={() => toggle(k.id)}
+                          style={on ? { background: k.color, color: inkOn(k.color) } : undefined}
+                          className={`flex min-h-10 items-center gap-1.5 rounded-control border px-2.5 text-[14px] font-semibold whitespace-nowrap transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.96] ${
+                            on ? "border-fixed-ink" : "border-line text-ink hover:border-ink"
+                          }`}
+                        >
+                          <ClusterIcon id={k.id} className={`size-6 ${on ? "ring-1 ring-current" : ""}`} />
+                          {k.name}
+                          <span className={on ? "opacity-75" : "text-muted"}>{counts.get(k.id)}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+              </ul>
+            )}
             <p className="mt-1.5 flex items-center gap-3 text-[13px] text-muted" aria-live="polite">
               <span>
                 {shown.length} of {c.projects.length} projects

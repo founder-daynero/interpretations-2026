@@ -16,6 +16,8 @@ import { replacingScreen } from "@/lib/visitor/history";
 import { BadgeReminder } from "@/components/BadgeReminder";
 import { QrScanButton } from "@/components/QrScan";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
+import { hasJourneys, openRoute } from "@/lib/domain/exhibitions";
+import { OpenRoute } from "@/components/OpenRoute";
 
 /**
  * The home screen: where you are and a way to the map, the next stop as one card with its actions
@@ -23,6 +25,7 @@ import { CURATED_FLOW } from "@/lib/visitor/flow";
  */
 export function JourneyView() {
   const s = useVisitor();
+  const c = useCatalog();
   const hydrated = useHydrated();
   const router = useRouter();
 
@@ -34,6 +37,14 @@ export function JourneyView() {
   }, [hydrated, s.onboarded, router]);
 
   if (!hydrated || !s.onboarded) return <p className="p-5 text-muted">Loading your plan…</p>;
+  // A show with no curated route (Intersections): where to walk, in place of a list of stops.
+  if (openRoute(s.exhibition) && c.projects.length === 0)
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 p-3 pb-28 md:p-4">
+        <OpenRoute exhibition={s.exhibition} />
+        <LiveFirst />
+      </div>
+    );
   return (
     <div className="mx-auto flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] w-full max-w-2xl flex-col">
       <JourneyHere />
@@ -179,8 +190,8 @@ function JourneyPanel() {
         </div>
       </div>
       <div className="flex flex-none flex-wrap gap-2">
-        {/* Interests are Interim's: the other two shows have no choosing to do. */}
-        {(!s.exhibition || s.exhibition === "interim") && (
+        {/* Only Interim has journeys to choose; the other shows route through all their classes. */}
+        {hasJourneys(s.exhibition) && (
           <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-11 flex-1">
             Change my interests
           </ButtonLink>
@@ -598,7 +609,7 @@ function NextCard({
             className="flex min-h-11 w-full items-center justify-center gap-2.5 rounded-control border-2 border-white bg-[#e52e82] px-3 text-[15px] sm:min-h-12 sm:text-[16px] font-bold text-fixed-ink transition-transform duration-150 ease-out active:scale-[.97]"
             onClick={() => {
               setHere(buildingId);
-              // Students collecting badges get a reminder to find this class's mascot tag.
+              // Visitors collecting badges get a reminder to find this class's mascot tag.
               if (badges && !s.collected.includes(project.id)) onRemind(project.id);
             }}
           >
