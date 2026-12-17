@@ -94,6 +94,19 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
 });
 
+test("tapping a building on the map goes straight to its ground floor in 360 view", async ({ page }) => {
+  await page.goto("/map");
+  await settled(page);
+  const views = page.getByRole("group", { name: "Map view" });
+  if (await views.isVisible()) await views.getByRole("button", { name: "2D", exact: true }).click();
+  await page.getByRole("group", { name: "Floor" }).getByRole("button", { name: "Ground floor" }).click();
+  // The tap bubbles up to the building; no floor picker comes between.
+  await page.getByTestId("rooms-RAS").dispatchEvent("click");
+  const sv = page.getByRole("dialog", { name: "Street view" });
+  await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
+  await expect(page.getByTestId("floor-chips")).toHaveCount(0);
+});
+
 test("the 2D map opens each block into its rooms on the floor you pick", async ({ page }) => {
   await page.goto("/map?to=p10");
   await settled(page);

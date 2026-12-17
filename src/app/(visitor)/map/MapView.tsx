@@ -132,6 +132,15 @@ function MapInner() {
    * Open street view: in a building if given (on floor `f`, else its ground floor), else at the footage
    * nearest to you.
    */
+  // Tapping a building goes straight to its ground floor in 360 view. A building with no footage keeps the card.
+  const pickBuilding = (id: string) => {
+    if (!id) return setBuilding(null);
+    const stop = nearestStop(walkStops, from, id, 0) ?? nearestStop(walkStops, from, id);
+    if (stop) {
+      setBuilding(null);
+      setStreet(stop);
+    } else setBuilding(id);
+  };
   const openStreet = (buildingId?: string, f?: number) => {
     const towards = buildingId ? c.buildings.find((b) => b.id === buildingId) : undefined;
     const s =
@@ -371,7 +380,7 @@ function MapInner() {
               courtyardHint={nudge && !askHere && !street}
               focus={focus}
               selectedBuilding={building}
-              onSelectBuilding={(id) => setBuilding(id || null)}
+              onSelectBuilding={pickBuilding}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
               paused={!!street}
               activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
@@ -393,7 +402,7 @@ function MapInner() {
               floor={floor}
               focus={box2d}
               activeLeg={showSteps && stepsOpen ? directions?.segments[stepIndex] : undefined}
-              onSelectBuilding={setBuilding}
+              onSelectBuilding={pickBuilding}
               onSelectProject={(id) => router.push(`/projects/${c.byId.get(id)?.n}`)}
             />
           </div>
@@ -616,7 +625,7 @@ function MapInner() {
             <li className="flex items-center gap-1.5">
               <i className="inline-block size-2.5 rounded-full bg-[#3bc0ce]" /> Street view
             </li>
-            <li>Tap a building for its floors and projects</li>
+            <li>Tap a building to step inside at its ground floor</li>
           </ul>
         )}
         {selected && (
