@@ -6,6 +6,13 @@ export const SUPABASE_ANON_KEY =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "";
 export const HAS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
+/**
+ * The live site, where the printed QR codes and NFC tags point. Link previews (og:image) always use
+ * it, so a shared postcard shows its picture whatever NEXT_PUBLIC_SITE_URL the build was given.
+ */
+export const LIVE_ORIGIN = "https://interpretations2026.srishtimanipalinstitute.in";
+export const LIVE_HOST = new URL(LIVE_ORIGIN).host;
+
 /** Absolute site URL used in NFC tag links and QR codes. */
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ??

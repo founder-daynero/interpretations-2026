@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anton } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
+import { LIVE_ORIGIN } from "@/lib/env";
 import { THEME_COLOR } from "@/lib/theme";
 
 // The brand fonts from the Visual Identity Guidelines (see docs/design.md):
@@ -26,6 +27,9 @@ const acumin = localFont({
 });
 
 export const metadata: Metadata = {
+  // Relative og:image and other metadata URLs resolve against the live site. Without this, Next uses
+  // http://localhost:3000 off Vercel, which broke every shared postcard's preview picture.
+  metadataBase: new URL(LIVE_ORIGIN),
   title: { default: "Interpretations 2026", template: "%s · Interpretations 2026" },
   description: "Your guide to Interpretations 2026: Interim, Intersections and Interlude, 18 and 19 December 2026.",
   applicationName: "Interpretations 2026",

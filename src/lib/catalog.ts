@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import { createHash } from "node:crypto";
 import { CLUSTER_IDS, type Catalog, type ClusterId, type Settings } from "@/lib/domain/types";
 import { asClips } from "@/lib/domain/clips";
 import { isExhibition } from "@/lib/domain/exhibitions";
@@ -141,4 +142,23 @@ export async function getCatalog(): Promise<LoadedCatalog> {
     console.error(e);
     return { ...SEED_CATALOG, source: "seed" };
   }
+}
+
+/** JSON with object keys and array items in a fixed order, so the database's row order can't change it. */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).sort().join(",")}]`;
+  if (v && typeof v === "object")
+    return `{${Object.keys(v)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(v) ?? "null";
+}
+
+/**
+ * A short fingerprint of the catalogue: it changes whenever anything visitors see changes, and only
+ * then (rows that come back in a different order give the same fingerprint).
+ */
+export function catalogVersion(c: LoadedCatalog): string {
+  return createHash("sha1").update(canonical(c)).digest("hex").slice(0, 16);
 }
