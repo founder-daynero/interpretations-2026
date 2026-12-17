@@ -15,6 +15,8 @@ export default async function StaffLayout({ children }: LayoutProps<"/admin">) {
     { href: "/admin/events", label: "Events" },
     { href: "/admin/projects", label: staff.role === "admin" ? "Projects and rooms" : "Our project" },
     { href: "/admin/pins", label: "Pin rooms" },
+    // The crew's Help desk: team members are let in without the crew code.
+    { href: "/crew", label: "Help desk" },
     ...(staff.role === "admin"
       ? [
           { href: "/admin/campus", label: "Campus and settings" },

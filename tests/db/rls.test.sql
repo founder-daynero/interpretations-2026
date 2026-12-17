@@ -174,4 +174,55 @@ insert into public.shares (visitor_id, project_n) select '00000000-0000-0000-000
 select pg_temp.check((select count(*) from public.shares) = 50, 'share records are capped at 50 per visitor');
 select pg_temp.check(pg_temp.fails($q$delete from public.shares$q$) or (select count(*) from public.shares) = 50, 'visitor cannot delete shares');
 reset role;
+
+-- Help requests: a visitor asks, the crew sees a code, a second tap keeps the same code.
+set role anon;
+select pg_temp.check(not has_function_privilege('public.request_help(text, text)', 'execute'), 'anon cannot ask for help without a session');
+select pg_temp.check(not has_table_privilege('public.help_requests', 'select'), 'anon cannot read help requests');
+reset role;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+select set_config('test.help1', (select code from public.request_help('/map', 'interim')), false);
+select pg_temp.check(current_setting('test.help1') ~ '^[0-9]{3}$', 'a help request gets a 3-digit code');
+select pg_temp.check((select code from public.request_help('/projects', 'interim')) = current_setting('test.help1'),
+  'a second tap keeps the same code');
+select pg_temp.check(pg_temp.fails($q$select * from public.help_requests$q$), 'a visitor cannot read the help table');
+select pg_temp.check(pg_temp.fails($q$select * from public.help_queue()$q$), 'a visitor cannot read the help queue');
+select pg_temp.check((select not handled from public.my_help()), 'the visitor sees their request is still open');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f2');
+select public.request_help('/live', 'interlude');
+select pg_temp.check((select count(*) from public.my_help()) = 1, 'another visitor sees only their own request');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f9', 'team12@example.com');
+select pg_temp.check((select count(*) from public.help_queue() where handled_at is null) = 2, 'the crew sees both open requests');
+select pg_temp.check((select page from public.help_queue() where code = current_setting('test.help1')) = '/projects',
+  'the crew sees the screen the visitor asked from');
+select public.handle_help((select id from public.help_queue() where code = current_setting('test.help1')));
+select pg_temp.check((select count(*) from public.help_queue() where handled_at is null) = 1, 'a handled request leaves the open list');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.check((select handled from public.my_help()), 'the visitor sees the crew picked it up');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f2');
+select public.cancel_help();
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000f9', 'team12@example.com');
+select pg_temp.check((select count(*) from public.help_queue() where handled_at is null) = 0, 'a visitor can cancel their own request');
+reset role;
+-- The crew code unlocks the Help desk on a phone with no account.
+insert into public.crew_access (id, code_hash) values (true, encode(sha256(convert_to('CREW-2026', 'UTF8')), 'hex'))
+on conflict (id) do update set code_hash = excluded.code_hash;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
+select public.request_help('/map', 'interim');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c2');
+select pg_temp.check(pg_temp.fails($q$select * from public.help_queue()$q$), 'a phone without the crew code cannot read the queue');
+select pg_temp.check(not public.crew_unlock('wrong'), 'a wrong crew code is refused');
+select pg_temp.check(public.crew_unlock(' crew-2026 '), 'the crew code unlocks, whatever the case and spaces');
+select pg_temp.check((select count(*) from public.help_queue() where handled_at is null) = 1, 'an unlocked crew phone sees the queue');
+select public.handle_help((select id from public.help_queue() where handled_at is null));
+select pg_temp.check((select handled_by from public.help_queue() order by handled_at desc limit 1) = 'crew', 'a crew phone can mark a request handled');
+select pg_temp.check(not has_table_privilege('public.crew_access', 'select'), 'nobody can read the crew code hash');
+select public.crew_lock();
+select pg_temp.check(pg_temp.fails($q$select * from public.help_queue()$q$), 'signing out locks the queue again');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c3');
+select public.crew_unlock('a'), public.crew_unlock('b'), public.crew_unlock('c'), public.crew_unlock('d'), public.crew_unlock('e');
+select pg_temp.check(pg_temp.fails($q$select public.crew_unlock('CREW-2026')$q$), 'five wrong tries lock a phone out');
+reset role;
 \echo 'all database tests passed'

@@ -164,7 +164,8 @@ export function useActions() {
         notes: [],
         onboarded: true,
       }));
-      void saveJourney(picks.ids, picks.why, prefs);
+      // A show with no curated route (Intersections) has no stops to save.
+      if (picks.ids.length) void saveJourney(picks.ids, picks.why, prefs);
       const v = Object.values(prefs);
       track({
         name: "journey_built",
