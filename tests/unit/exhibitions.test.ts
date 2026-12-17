@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectsFor } from "@/lib/domain/exhibitions";
+import { hasJourneys, openRoute, projectsFor } from "@/lib/domain/exhibitions";
 import { PROJECTS } from "@/lib/domain/seed";
 
 describe("projectsFor", () => {
@@ -8,10 +8,18 @@ describe("projectsFor", () => {
     expect(projectsFor(PROJECTS, "interlude").map((p) => p.n)).toEqual([36, 37, 38]);
   });
 
-  it("falls back to Interim for a show with no projects yet, never mixing in another show", () => {
-    const shown = projectsFor(PROJECTS, "intersections");
-    expect(shown).toHaveLength(35);
-    expect(shown.every((p) => (p.exhibition ?? "interim") === "interim")).toBe(true);
+  it("never shows another show's projects, even for a show with none of its own", () => {
+    expect(projectsFor(PROJECTS, "intersections")).toEqual([]);
+    expect(projectsFor(PROJECTS, "interlude").every((p) => p.exhibition === "interlude")).toBe(true);
+  });
+
+  it("only Interim has journeys; Intersections has an open route instead", () => {
+    expect(hasJourneys("interim")).toBe(true);
+    expect(hasJourneys(null)).toBe(true);
+    expect(hasJourneys("interlude")).toBe(false);
+    expect(hasJourneys("intersections")).toBe(false);
+    expect(openRoute("intersections")?.body).toMatch(/ground floor of Rta and Rang/);
+    expect(openRoute("interlude")).toBeUndefined();
   });
 
   it("Interlude projects carry their briefs but no student details", () => {

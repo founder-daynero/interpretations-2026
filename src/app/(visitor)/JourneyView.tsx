@@ -16,6 +16,8 @@ import { replacingScreen } from "@/lib/visitor/history";
 import { BadgeReminder } from "@/components/BadgeReminder";
 import { QrScanButton } from "@/components/QrScan";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
+import { hasJourneys, openRoute } from "@/lib/domain/exhibitions";
+import { OpenRoute } from "@/components/OpenRoute";
 
 /**
  * The home screen: where you are and a way to the map, the next stop as one card with its actions
@@ -34,6 +36,14 @@ export function JourneyView() {
   }, [hydrated, s.onboarded, router]);
 
   if (!hydrated || !s.onboarded) return <p className="p-5 text-muted">Loading your plan…</p>;
+  // A show with no curated route (Intersections): where to walk, in place of a list of stops.
+  if (openRoute(s.exhibition))
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 p-3 pb-28 md:p-4">
+        <OpenRoute exhibition={s.exhibition} />
+        <LiveFirst />
+      </div>
+    );
   return (
     <div className="mx-auto flex h-[calc(100dvh-var(--header-h)-var(--tabbar-h))] min-h-[480px] w-full max-w-2xl flex-col">
       <JourneyHere />
@@ -179,9 +189,12 @@ function JourneyPanel() {
         </div>
       </div>
       <div className="flex flex-none flex-wrap gap-2">
-        <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-11 flex-1">
-          Change my interests
-        </ButtonLink>
+        {/* Only Interim has journeys to choose; the other shows route through all their classes. */}
+        {hasJourneys(s.exhibition) && (
+          <ButtonLink variant="ghost" href="/start?step=interests" className="min-h-11 flex-1">
+            Change my interests
+          </ButtonLink>
+        )}
         <ButtonLink variant="ghost" href="/projects" className="min-h-11 flex-1">
           See all {c.projects.length} projects
         </ButtonLink>

@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { LIVE_ORIGIN } from "@/lib/env";
 import { THEME_COLOR } from "@/lib/theme";
+import { HelpTab } from "@/components/HelpTab";
 
 // The brand fonts from the Visual Identity Guidelines (see docs/design.md):
 // - Abolition for headlines. The supplied file is the trial build ("Abolition Test"), which has
@@ -49,7 +50,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${abolition.variable} ${anton.variable} ${acumin.variable} h-full antialiased`}
     >
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        {/* Help is one tap away on every screen: it sends the visitor to the reception. */}
+        <HelpTab />
+      </body>
     </html>
   );
 }

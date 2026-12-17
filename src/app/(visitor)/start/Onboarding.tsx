@@ -10,12 +10,11 @@ import { PERSONAS, type PersonaId, type VisitorGroup } from "@/lib/visitor/perso
 import { visitorStore } from "@/lib/visitor/state";
 import { BackButton, Frame, Label, Title, textBtn } from "@/components/OnboardingParts";
 import { backOr, useBack } from "@/lib/visitor/history";
-import { FindChild } from "./FindChild";
 import { SignInStep } from "./SignInStep";
 import { ScrapbookIntro } from "./ScrapbookIntro";
 import { CURATED_FLOW } from "@/lib/visitor/flow";
 import { JOURNEY_LENGTH } from "@/lib/domain/curation";
-import { EXHIBITIONS, EXHIBITION_BY_ID, type ExhibitionId } from "@/lib/domain/exhibitions";
+import { EXHIBITIONS, EXHIBITION_BY_ID, hasJourneys, openRoute, type ExhibitionId } from "@/lib/domain/exhibitions";
 
 const onBlueBtn =
   "inline-flex min-h-11 items-center justify-center rounded-control border-2 font-condensed text-[17px] uppercase tracking-[0.05em] px-[18px] font-semibold";
@@ -27,7 +26,7 @@ const onBlueBtn =
  */
 const panelColours = { "--blue": "#000000", "--on-blue": "#fbed21", "--muted": "#b3b3b3" } as CSSProperties;
 
-const STEPS = ["welcome", "who", "scrapbook", "child", "signin", "interests"] as const;
+const STEPS = ["welcome", "who", "scrapbook", "signin", "interests"] as const;
 type Step = (typeof STEPS)[number];
 
 /** The two buttons on "Who's visiting?", and the persona each one sets. */
@@ -48,8 +47,8 @@ const TIMES = [
  * The welcome flow, four taps to the map: which of the three shows you came for (the Interpretations
  * 2026 welcome screen), who you are (Guest or Learner), the disciplines you want to see (tap one or
  * more), then "Show my route", which builds a seven-stop route from that show and opens the map. The map
- * asks where you are only if a gate's QR code hasn't told it already. A guest can detour to find a
- * student's project by name; it becomes the first stop.
+ * asks where you are only if a gate's QR code hasn't told it already. Interlude and Intersections have no
+ * journeys to choose, so their visitors skip that screen (see hasJourneys).
  */
 export function Onboarding() {
   const c = useCatalog();
@@ -64,7 +63,7 @@ export function Onboarding() {
   const step: Step =
     asked === "swipe" || asked === "pace"
       ? "interests"
-      : asked === "concept"
+      : asked === "concept" || asked === "child"
         ? "who"
         : STEPS.includes(asked as Step)
           ? (asked as Step)
@@ -77,26 +76,13 @@ export function Onboarding() {
     welcome: "/start",
     who: "/start",
     scrapbook: "/start?step=who",
-    child: "/start?step=who",
-    signin:
-      s.persona === "srishti-student" && hasScrapbook
-        ? "/start?step=scrapbook"
-        : s.persona === "srishti-parent"
-          ? "/start?step=child"
-          : "/start?step=who",
-    interests:
-      s.persona === "srishti-student" && hasScrapbook
-        ? "/start?step=scrapbook"
-        : s.persona === "srishti-parent"
-          ? "/start?step=child"
-          : "/start?step=who",
+    signin: s.persona === "srishti-student" && hasScrapbook ? "/start?step=scrapbook" : "/start?step=who",
+    interests: s.persona === "srishti-student" && hasScrapbook ? "/start?step=scrapbook" : "/start?step=who",
   };
   if (s.signinDone) before.interests = "/start?step=signin";
   const back = () => backOr(router, before[step]);
   // The welcome's own back: to the screen before it in this tab, or to the plan if there is one.
   const leave = useBack(s.onboarded ? "/" : null);
-  // The child's project a Srishti parent found, kept for the route once interests are picked.
-  const [child, setChild] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The test flow asks how long the visitor has; the plan gets that many stops.
   const [minutes, setMinutes] = useState(60);
@@ -188,17 +174,28 @@ export function Onboarding() {
       first,
     });
     // The curated test flow opens on My plan, which says the stops were picked for you and leads to the map.
-    if (CURATED_FLOW) {
+    // So does a show with no curated route: My plan tells its visitors where to walk.
+    if (CURATED_FLOW || openRoute(visitorStore.get().exhibition)) {
       router.push("/");
       return;
     }
     router.push(first ? `/map?to=${first}` : "/map");
   };
 
-  // Interlude has three classes, so there is nothing to choose between: its visitors skip the
-  // journey screen and get a route through all of them.
-  const routeAll = s.exhibition === "interlude";
-  const pickInterests = () => (routeAll ? void go({}, undefined, c.projects.length) : setStep("interests"));
+  // Only Interim has journeys to choose from. Interlude's visitors skip that screen and get a route through
+  // all of its classes; Intersections has no curated route, so My plan says where to walk instead.
+  const noJourneys = !hasJourneys(s.exhibition);
+  const routing = useRef(false);
+  const routeAll = () => {
+    if (routing.current) return;
+    routing.current = true;
+    void go({}, undefined, c.projects.length);
+  };
+  const pickInterests = () => (noJourneys ? routeAll() : setStep("interests"));
+  // A link or the back button can still land on the journey screen: those shows go straight on.
+  useEffect(() => {
+    if (step === "interests" && noJourneys) routeAll();
+  });
   // Sign-in is a step of its own, once: Google, an email link, or skip without giving an email.
   const toInterests = () => (s.signinDone ? pickInterests() : setStep("signin"));
 
@@ -211,7 +208,7 @@ export function Onboarding() {
         aria-modal="true"
         aria-label="Welcome"
       >
-        {busy ? (
+        {busy || (step === "interests" && noJourneys) ? (
           <Frame label="Your route">
             <p className="font-display text-3xl">Planning your route…</p>
           </Frame>
@@ -220,16 +217,6 @@ export function Onboarding() {
             onBack={back}
             onChoose={(on) => {
               visitorStore.set((st) => ({ ...st, badges: on }));
-              toInterests();
-            }}
-          />
-        ) : step === "child" ? (
-          <FindChild
-            onBack={back}
-            onExplore={toInterests}
-            onPick={(projectId) => {
-              setPersona("srishti-parent");
-              setChild(projectId);
               toInterests();
             }}
           />
@@ -245,16 +232,10 @@ export function Onboarding() {
             <div className="mb-8">
               <Title lead="Choose your" word="journey." />
             </div>
-            {child && (
-              <p className="mb-6 rounded-card border border-line bg-panel px-4 py-3 text-sm">
-                <b>{c.byId.get(child)?.title ?? "Your child’s project"}</b> is your first stop. Pick what else
-                you&apos;d like to see.
-              </p>
-            )}
             <InterestPicker
               initial={s.prefs}
               title={persona?.q ?? "What do you want to see?"}
-              onDone={(p) => void go(p, child ?? undefined)}
+              onDone={(p) => void go(p)}
               {...(CURATED_FLOW && {
                 cta: "Show my curated plan",
                 mixCta: "Show my curated plan",
@@ -283,11 +264,6 @@ export function Onboarding() {
                 ),
               })}
             />
-            {persona?.group === "guest" && !child && (
-              <button className={`${textBtn} mt-4`} onClick={() => setStep("child")}>
-                Know someone exhibiting? Find their project by name
-              </button>
-            )}
           </Frame>
         )}
       </div>
