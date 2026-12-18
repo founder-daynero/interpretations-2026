@@ -35,10 +35,9 @@ test("the destination sits beside the steps, which swipe without opening anythin
   await page.goto("/map?to=p10");
   await settled(page);
   await expect(page.getByTestId("step-destination")).toContainText("Ghost of a Garden");
-  const current = page.getByTestId("route-steps").locator('li[aria-current="step"]');
-  await expect(current).toContainText("Step 1 of");
+  await expect(page.getByTestId("step-destination")).toContainText("1 of");
   await page.getByRole("list", { name: /Steps, swipe/ }).press("ArrowRight");
-  await expect(current).toContainText("Step 2 of");
+  await expect(page.getByTestId("step-destination")).toContainText("2 of");
   await expect(page.getByRole("button", { name: "See this step" })).toBeVisible();
 });
 
@@ -94,6 +93,19 @@ test("street view opens in the building and floor you picked", async ({ page }) 
   await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
 });
 
+test("tapping a building on the map goes straight to its ground floor in 360 view", async ({ page }) => {
+  await page.goto("/map");
+  await settled(page);
+  const views = page.getByRole("group", { name: "Map view" });
+  if (await views.isVisible()) await views.getByRole("button", { name: "2D", exact: true }).click();
+  await page.getByRole("group", { name: "Floor" }).getByRole("button", { name: "Ground floor" }).click();
+  // The tap bubbles up to the building; no floor picker comes between.
+  await page.getByTestId("rooms-RAS").dispatchEvent("click");
+  const sv = page.getByRole("dialog", { name: "Street view" });
+  await expect(sv.getByTestId("sv-here")).toContainText("You are here: RAS, ground floor");
+  await expect(page.getByTestId("floor-chips")).toHaveCount(0);
+});
+
 test("the 2D map opens each block into its rooms on the floor you pick", async ({ page }) => {
   await page.goto("/map?to=p10");
   await settled(page);
@@ -125,6 +137,17 @@ test("the map shows where you are, following your last badge", async ({ page }) 
   await expect(page.getByTestId("here-status")).toContainText("Project 12");
   // The pin is a label in the 3D scene, which can take over 5 s to mount on CI's software renderer.
   await expect(page.getByTestId("you-are-here").first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("Show on map stands a sign on the project's own spot", async ({ page }) => {
+  await page.goto("/map?to=p10");
+  await settled(page);
+  // A sign on the 3D campus, or on the flat plan where there is no WebGL.
+  const sign = (await page.getByTestId("map-3d").isVisible())
+    ? page.getByTestId("map-destination")
+    : page.getByTestId("map-pointer").filter({ hasText: "Ghost of a Garden" });
+  // The 3D scene loads lazily and draws slowly on CI's software renderer.
+  await expect(sign.first()).toBeVisible({ timeout: 20_000 });
 });
 
 test("the 3D map says to tap on the courtyard, and the hint opens its 360° walk", async ({ page }) => {

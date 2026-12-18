@@ -79,12 +79,15 @@ export function InterestPicker({
                   // Picked, the card fills with the cluster's colour: the same colour its projects carry on
                   // the project list and the map.
                   style={on ? { background: t.color, color: inkOn(t.color) } : undefined}
-                  className={`grid h-[68px] w-full grid-cols-[28px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-card border px-3.5 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
+                  className={`grid h-[58px] w-full grid-cols-[26px_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-card border px-3 py-2 sm:h-[68px] sm:grid-cols-[28px_minmax(0,1fr)] sm:px-3.5 sm:py-2.5 text-left transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[.97] ${
                     on ? "border-fixed-ink" : "border-line bg-bg text-ink hover:border-ink"
                   }`}
                 >
-                  <ClusterIcon id={t.id} className={`row-span-2 size-7 ${on ? "ring-1 ring-current" : ""}`} />
-                  <span className="text-[16px] leading-tight font-semibold">{t.name}</span>
+                  <ClusterIcon
+                    id={t.id}
+                    className={`row-span-2 size-[26px] sm:size-7 ${on ? "ring-1 ring-current" : ""}`}
+                  />
+                  <span className="text-[15px] leading-tight font-semibold sm:text-[16px]">{t.name}</span>
                   <span className={`truncate text-[12px] ${on ? "opacity-80" : "text-muted"}`}>
                     <span className="tabular-nums">{names.length}</span> · {names.slice(0, 2).join(", ")}
                     {names.length > 2 ? "…" : ""}

@@ -40,6 +40,8 @@ export interface Focus {
   minTilt?: number;
   /** Frame the target this share of the distance above the middle of the view (cards cover the lower half). */
   raise?: number;
+  /** Floor of the spot being looked at (a project upstairs): the view is aimed so that spot, not the ground below it, sits at the target. */
+  floor?: number;
 }
 
 const UPPER_HEIGHT = UPPER_STOREYS * STOREY_HEIGHT;
@@ -268,6 +270,23 @@ function BuildingBlock({
           </lineSegments>
         </>
       )}
+      {/* The walls tap too: an unseen box the height of the block, so a tap on the side of the model
+          (the roof is a thin strip when the camera is low) opens the building like a tap on the roof. */}
+      <mesh
+        position={[0, ((plate ?? full + lift) + 0.05) / 2, 0]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setHover(true);
+        }}
+        onPointerOut={() => setHover(false)}
+      >
+        <boxGeometry args={[b.w, (plate ?? full + lift) + 0.05, b.d]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
+      </mesh>
       {/* Tap target over the whole footprint. */}
       <mesh
         position={[0, (plate ?? full + lift) + 0.05, 0]}
@@ -495,6 +514,14 @@ function CameraRig({ focus }: { focus: Focus | null }) {
       const flat = new THREE.Vector3(dir.x, 0, dir.z).normalize();
       toT.add(flat.multiplyScalar(clampZoom(focus.distance) * focus.raise));
     }
+    if (focus.floor && !focus.eyeLevel) {
+      const lift = floorY(focus.floor) + 0.3;
+      // A point upstairs the ground shows higher on screen than the ground under it: aim past it,
+      // along the view, so the point itself lands where the ground target would have.
+      const flat = new THREE.Vector3(dir.x, 0, dir.z);
+      const hz = flat.length();
+      if (hz > 0.01) toT.add(flat.normalize().multiplyScalar(-(lift * hz) / Math.max(0.3, dir.y)));
+    }
     const toP = focus.eyeLevel
       ? new THREE.Vector3(focus.x + focus.distance, EYE_CAMERA, focus.z)
       : toT.clone().add(dir.multiplyScalar(clampZoom(focus.distance)));
@@ -586,6 +613,8 @@ export interface CampusSceneProps {
   onSelectStop?: (s: Stop) => void;
   /** Tapping the courtyard (or its label) opens street view there. */
   onSelectCourtyard?: () => void;
+  /** A small animated arrow over the courtyard, nudging a first-time visitor to tap it. Nothing in the scene moves. */
+  courtyardHint?: boolean;
   /** Stop drawing while something covers the map (street view): a phone can't run two 3D scenes at once. */
   paused?: boolean;
   focus: Focus | null;
@@ -594,6 +623,8 @@ export interface CampusSceneProps {
   onSelectProject: (id: string) => void;
   /** The stretch of the route for the step being read: drawn bold and moving, the rest of the route faded. */
   activeLeg?: Point[];
+  /** The exact spot a project was opened at ("Show on map"): a sign stands over it. */
+  destination?: { x: number; z: number; floor: number; label: string };
   /** The visitor's exhibition: its buildings get a soft halo in its colour. */
   strand?: { buildings: string[]; color: string };
 }
@@ -735,6 +766,29 @@ export default function CampusScene(props: CampusSceneProps) {
         <circleGeometry args={[1, 64]} />
         <meshStandardMaterial color={pal.court} />
       </mesh>
+      {props.courtyardHint && (
+        <Html position={[COURTYARD.x, 0.25, COURTYARD.z]} zIndexRange={[25, 15]} style={{ pointerEvents: "none" }}>
+          {/* Dressed like the route's "Into RTA" signs: it stands above the lawn on a stalk, and its arrow bobs
+              down towards the courtyard. */}
+          <div
+            data-testid="map-nudge"
+            role="status"
+            className="flex -translate-x-1/2 -translate-y-full flex-col items-center"
+          >
+            <span className="rounded-full border-2 border-white bg-[#0f1238] px-3 py-1 font-display text-[13px] whitespace-nowrap text-white shadow-[0_2px_8px_#0005]">
+              <span
+                aria-hidden
+                className="nudge-bob mr-1 inline-block text-[20px] leading-none font-bold text-[#fbed21]"
+              >
+                ↓
+              </span>
+              Click to start your journey!
+            </span>
+            <span className="h-3 w-0.5 bg-[#0f1238]" />
+            <span className="size-2.5 translate-y-1/2 rounded-full border-2 border-[#0f1238] bg-[#fbed21]" />
+          </div>
+        </Html>
+      )}
       <Scenery pal={pal} trees={trees} />
       {LANDMARKS.map((l) => (
         <group key={l.id}>
@@ -839,6 +893,24 @@ export default function CampusScene(props: CampusSceneProps) {
       ))}
       {floor !== null && props.walkStops && props.onSelectStop && (
         <WalkDots stops={props.walkStops} floor={floor} onSelectStop={props.onSelectStop} />
+      )}
+      {props.destination && (
+        <Html
+          position={[props.destination.x, floorY(props.destination.floor) + 0.3, props.destination.z]}
+          zIndexRange={[32, 22]}
+          style={{ pointerEvents: "none" }}
+        >
+          <div className="flex -translate-x-1/2 -translate-y-full flex-col items-center" data-testid="map-destination">
+            <span className="max-w-[200px] truncate rounded-full border-2 border-white bg-[#0f1238] px-3 py-1 font-display text-[13px] text-white shadow-[0_2px_8px_#0005]">
+              <span aria-hidden className="nudge-bob mr-1 inline-block text-[#fbed21]">
+                ↓
+              </span>
+              {props.destination.label}
+            </span>
+            <span className="h-3 w-0.5 bg-[#0f1238]" />
+            <span className="size-3 translate-y-1/2 rounded-full border-2 border-[#0f1238] bg-[#fbed21]" />
+          </div>
+        </Html>
       )}
       {props.pointers?.map((p, i) => (
         <Html

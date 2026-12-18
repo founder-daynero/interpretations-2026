@@ -17,7 +17,7 @@ insert into public.team_members (email, role) values ('admin@example.com', 'admi
 insert into public.team_members (email, role, project_n) values ('team12@example.com', 'team', 12);
 
 set role anon;
-select pg_temp.check((select count(*) from public.projects) = 38, 'anon reads 38 projects (35 Interim, 3 Interlude)');
+select pg_temp.check((select count(*) from public.projects) = 40, 'anon reads 40 projects (35 Interim, 3 Interlude, 2 Intersections)');
 select pg_temp.check((select count(*) from public.clusters) = 7, 'anon reads 7 clusters');
 select pg_temp.check(not has_table_privilege('badge_tags', 'select'), 'anon cannot read badge tokens');
 select pg_temp.check(not has_table_privilege('team_members', 'select'), 'anon cannot read the team list');
@@ -124,7 +124,7 @@ set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad', 'admin@example.com');
 update public.gates set confirmed = false where id = 'rang';
 select pg_temp.check((select not confirmed from public.gates where id = 'rang'), 'admin edits a gate');
-select pg_temp.check((select count(*) from public.badge_tags) = 38, 'admin reads badge tags');
+select pg_temp.check((select count(*) from public.badge_tags) = 40, 'admin reads badge tags');
 select pg_temp.check((select badges from public.project_report('2000-01-01', '2100-01-01') where n = 1) = 1, 'admin report counts badges');
 update public.settings set data = data || '{"metresPerUnit": 1.2}'::jsonb;
 select pg_temp.check((select (data ->> 'metresPerUnit')::numeric from public.settings) = 1.2, 'admin edits settings');

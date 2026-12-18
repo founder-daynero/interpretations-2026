@@ -7,8 +7,7 @@ import { useAccount } from "@/lib/visitor/account";
 import { VisitorSync } from "./VisitorSync";
 import { NotificationBell, NotificationWatcher } from "./Notifications";
 import { Logo, SmiLogo } from "./Brand";
-import { BackButton } from "./OnboardingParts";
-import { useBack, useRecordTrail } from "@/lib/visitor/history";
+import { useRecordTrail } from "@/lib/visitor/history";
 
 const TABS = [
   {
@@ -50,9 +49,6 @@ const TABS = [
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   useRecordTrail();
-  // Back on every screen, tabs included: the last screen in this tab, or one level up when the guide
-  // was opened fresh from a QR code or link (the plan's level up is the welcome).
-  const { back } = useBack();
   const hydrated = useHydrated();
   const { points } = useProgress();
   // Points only show once a mascot is collected: picks and events alone earn some, which read as a bug.
@@ -68,15 +64,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="sticky top-0 z-20 flex h-[var(--header-h)] items-center gap-3 border-b border-line bg-bg px-[max(4.5vw,16px)] md:gap-4">
-        <BackButton onClick={back} className="size-10 md:size-11" />
-        {/* The logo and title start over: back to the welcome to answer again. Nothing is lost, since the
-            plan only changes once a new one is made, and the welcome's back returns to it as it was. */}
+        {/* The logo is the way back to the opening screen (it replaces Start over and the header's Back).
+            Nothing is lost: the plan only changes once a new one is made. */}
         <Link
           href="/start"
-          data-testid="start-over"
-          className="mr-auto flex items-center gap-3 rounded-control text-ink no-underline"
-          aria-label="Interpretations 2026: start over"
-          title="Start over"
+          data-testid="logo-home"
+          className="mr-auto flex items-center gap-3 text-ink no-underline"
+          aria-label="Interpretations 2026, back to the start"
         >
           <Logo className="w-[112px]" priority />
           <span className="eyebrow hidden whitespace-nowrap text-muted sm:inline lg:hidden xl:inline">
@@ -105,11 +99,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={t.href}
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`relative flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[12px] font-semibold whitespace-nowrap no-underline transition-colors duration-300 lg:min-h-11 lg:flex-row lg:gap-2 lg:px-4 lg:text-[14px] ${on ? "text-fixed-ink lg:bg-yellow" : ""}`}
+                className={`relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] sm:min-h-12 sm:text-[12px] font-semibold whitespace-nowrap no-underline transition-colors duration-300 lg:min-h-11 lg:flex-row lg:gap-2 lg:px-4 lg:text-[14px] ${on ? "text-fixed-ink lg:bg-yellow" : ""}`}
               >
                 <svg
                   viewBox="0 0 24 24"
-                  className="size-5 flex-none"
+                  className="size-[18px] flex-none sm:size-5"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={1.7}

@@ -444,41 +444,77 @@ const SPACES: Record<number, { building: string; floor: number; room: string }> 
   35: { building: "RAQS", floor: 0, room: "001" },
 };
 
-export const PROJECTS: Project[] = (() => {
-  const perBuilding: Record<string, number> = {};
-  return RAW.map(([n, title, fullTitle, oneLiner]) => {
-    const placed = SPACES[n];
-    const buildingId = placed?.building ?? sampleBuilding(n);
-    perBuilding[buildingId] = (perBuilding[buildingId] ?? 0) + 1;
-    const clusters = (Object.keys(CLUSTER_MEMBERS) as ClusterId[]).filter((c) => CLUSTER_MEMBERS[c].includes(n));
-    return {
-      n,
-      id: `p${n}`,
-      title,
-      fullTitle,
-      oneLiner,
-      clusters,
-      buildingId,
-      // Unplaced projects get a sample ground-floor room: 001, 002 and so on.
-      room: placed?.room ?? `0${String(perBuilding[buildingId]).padStart(2, "0")}`,
-      floor: placed?.floor ?? 0,
-      roomConfirmed: !!placed,
-      stepFree: !placed || placed.floor === 0 || !!BUILDINGS.find((b) => b.id === buildingId)?.hasLift,
-      brief: BRIEFS[n] ?? null,
-    };
-  });
-})().concat(
-  // Interlude's classes: no rooms allocated yet, so visitors see the building only.
-  INTERLUDE.map((p) => ({
-    ...p,
-    id: `p${p.n}`,
-    room: "",
-    floor: 0,
-    roomConfirmed: false,
-    stepFree: true,
-    exhibition: "interlude" as const,
-  })),
-);
+/** Where Intersections is shown: the ground floors of RTA and RANG (see supabase/migrations/20261217000001_intersections_spaces.sql). */
+const INTERSECTIONS_SPACES: { n: number; title: string; fullTitle: string; oneLiner: string; buildingId: string }[] = [
+  {
+    n: 39,
+    title: "Intersections at RTA",
+    fullTitle: "Intersections, RTA ground floor",
+    oneLiner: "Intersections is on the ground floor of RTA.",
+    buildingId: "RTA",
+  },
+  {
+    n: 40,
+    title: "Intersections at RANG",
+    fullTitle: "Intersections, RANG ground floor",
+    oneLiner: "Intersections is on the ground floor of RANG.",
+    buildingId: "RANG",
+  },
+];
+
+export const PROJECTS: Project[] = (
+  (() => {
+    const perBuilding: Record<string, number> = {};
+    return RAW.map(([n, title, fullTitle, oneLiner]) => {
+      const placed = SPACES[n];
+      const buildingId = placed?.building ?? sampleBuilding(n);
+      perBuilding[buildingId] = (perBuilding[buildingId] ?? 0) + 1;
+      const clusters = (Object.keys(CLUSTER_MEMBERS) as ClusterId[]).filter((c) => CLUSTER_MEMBERS[c].includes(n));
+      return {
+        n,
+        id: `p${n}`,
+        title,
+        fullTitle,
+        oneLiner,
+        clusters,
+        buildingId,
+        // Unplaced projects get a sample ground-floor room: 001, 002 and so on.
+        room: placed?.room ?? `0${String(perBuilding[buildingId]).padStart(2, "0")}`,
+        floor: placed?.floor ?? 0,
+        roomConfirmed: !!placed,
+        stepFree: !placed || placed.floor === 0 || !!BUILDINGS.find((b) => b.id === buildingId)?.hasLift,
+        brief: BRIEFS[n] ?? null,
+      };
+    });
+  })() as Project[]
+)
+  .concat(
+    // Interlude's classes: no rooms allocated yet, so visitors see the building only.
+    INTERLUDE.map((p) => ({
+      ...p,
+      id: `p${p.n}`,
+      room: "",
+      floor: 0,
+      roomConfirmed: false,
+      stepFree: true,
+      exhibition: "interlude" as const,
+    })),
+  )
+  .concat(
+    // Intersections has no project list in the catalog yet, so its visitors are guided to where the show
+    // is hung: the ground floors of RTA and RANG. Each is a stop on the route, not a student project.
+    INTERSECTIONS_SPACES.map((p) => ({
+      ...p,
+      id: `p${p.n}`,
+      clusters: [],
+      room: "",
+      floor: 0,
+      roomConfirmed: false,
+      stepFree: true,
+      brief: null,
+      exhibition: "intersections" as const,
+    })),
+  );
 
 const buildingOf = (n: number) => PROJECTS[n - 1].buildingId;
 

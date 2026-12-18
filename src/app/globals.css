@@ -706,6 +706,120 @@ a {
 }
 
 /*
+ * The welcome's second screen: each show card rises in, one after another, as the screen scrolls into
+ * view. Short and soft, so it guides the eye down rather than performing.
+ */
+.reveal {
+  opacity: 0;
+  transform: translateY(32px);
+  transition:
+    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--i, 0) * 90ms);
+}
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+/* A short yellow line running down the cue's track, pointing to the shows below. */
+.scroll-cue::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--yellow);
+  animation: scroll-cue 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes scroll-cue {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .scroll-cue::after {
+    animation: none;
+  }
+}
+
+/*
+ * The strand tags on the welcome poster as buttons: each show's colour and texture, its name in the
+ * show's ink, a hard black shadow and an arrow so they read as tappable. They sit where the poster's
+ * black tags are and keep its tilt; the shadow drops on press.
+ */
+.strand-label {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: max(36px, 7.8cqw);
+  padding: 0.15em 0.45em 0.05em;
+  background: var(--show);
+  color: #fff;
+  font-size: max(14px, 3.8cqw);
+  font-weight: 600;
+  line-height: 1.05;
+  text-align: left;
+  white-space: nowrap;
+  rotate: var(--a);
+  box-shadow: 4px 4px 0 #000;
+  transition:
+    box-shadow 0.15s ease-out,
+    translate 0.15s ease-out;
+}
+.strand-label::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tex) center / cover;
+  mix-blend-mode: var(--tex-blend);
+  opacity: 0.85;
+}
+.strand-label > span:first-child {
+  color: var(--name);
+}
+.strand-arrow {
+  margin-left: auto;
+  display: grid;
+  padding-left: 0.4em;
+  filter: drop-shadow(0 1.5px 0 #0006);
+  transition: translate 0.2s ease-out;
+}
+.strand-label:hover .strand-arrow,
+.strand-label:focus-visible .strand-arrow {
+  translate: 0.2em 0;
+}
+.strand-label:active {
+  translate: 3px 3px;
+  box-shadow: 1px 1px 0 #000;
+}
+
+/* The map's nudge arrow: bobs towards the courtyard until the visitor taps. */
+.nudge-bob {
+  animation: nudge-bob 0.9s ease-in-out infinite alternate;
+}
+@keyframes nudge-bob {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nudge-bob {
+    animation: none;
+  }
+}
+
+/*
  * The help tab on every screen (HelpTab.tsx): its question mark bobs, and the help screen's crew member
  * bounces, waves, blinks and sends up hearts.
  */
@@ -810,6 +924,24 @@ a {
   .help-wave,
   .help-blink,
   .help-heart {
+    animation: none;
+  }
+}
+
+/* The swipe cue on the route's step cards nudges sideways, in the direction the cards move. */
+.swipe-cue {
+  animation: swipe-cue 1s ease-in-out infinite alternate;
+}
+@keyframes swipe-cue {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: -6px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-cue {
     animation: none;
   }
 }

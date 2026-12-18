@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface StepView {
   title: string;
   detail: string;
-  /** "G", "2" or "↕" for a lift, shown as the step's badge. */
-  badge: string;
+  /** The way to go, as on the map's own signs: "↑" straight on, "→" in, "←" out, "↓" down, or "pin" for the end. */
+  icon: string;
 }
 
 interface Props {
@@ -15,27 +15,27 @@ interface Props {
   /** "Lonely Hearts Club, IRL", the place the steps lead to. */
   to: string;
   minutes: number;
+  /** The colour of the route on the map, so the card in hand and its drawn stretch read as one. */
+  colour?: string;
   onStreetView?: () => void;
   /** On the last step, Next turns into "I'm here": it ticks the stop off and moves the route on. */
   onArrive?: () => void;
 }
 
-function Progress({ n, index }: { n: number; index: number }) {
-  return (
-    <span className="flex flex-1 gap-1" aria-hidden>
-      {Array.from({ length: n }, (_, i) => (
-        <i key={i} className={`h-1 flex-1 rounded-full ${i <= index ? "bg-fixed-ink" : "bg-fixed-ink/15"}`} />
-      ))}
-    </span>
-  );
-}
-
-function Badge({ children, on }: { children: string; on?: boolean }) {
+/** The direction sign on a card: the same navy disc and yellow arrow as the signs drawn on the map. */
+function Sign({ icon }: { icon: string }) {
   return (
     <span
-      className={`grid size-8 flex-none place-items-center rounded-control font-display text-lg ${on ? "bg-fixed-ink text-yellow" : "border border-line bg-bg text-ink"}`}
+      aria-hidden
+      className="grid size-10 flex-none place-items-center rounded-full border-2 border-white bg-[#0f1238] text-[20px] leading-none font-bold text-[#fbed21] shadow-[0_2px_8px_#0005]"
     >
-      {children}
+      {icon === "pin" ? (
+        <svg viewBox="0 0 24 24" className="size-5" fill="currentColor">
+          <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z" />
+        </svg>
+      ) : (
+        icon
+      )}
     </span>
   );
 }
@@ -44,7 +44,7 @@ function Badge({ children, on }: { children: string; on?: boolean }) {
  * The route to the next stop as one card per step, swiped sideways with native scroll snapping.
  * Swiping to a card, or the arrows, moves the map to that step.
  */
-export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, onArrive }: Props) {
+export function RouteSteps({ steps, index, onIndex, to, minutes, colour = "#fbed21", onStreetView, onArrive }: Props) {
   const track = useRef<HTMLOListElement>(null);
   const settling = useRef(false);
   // Every new step buzzes once, so a glance at the phone isn't needed to notice it moved on.
@@ -133,52 +133,54 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
     },
   };
   const last = index === steps.length - 1;
+  // A cue that the cards swipe: a chip at the card's edge that nudges sideways, until the first swipe.
+  const [initial] = useState(index);
+  const [swiped, setSwiped] = useState(false);
+  if (!swiped && index !== initial) setSwiped(true);
   const step = (k: number) => onIndex(Math.max(0, Math.min(steps.length - 1, k)));
-  // TRIZ 1 (segmentation) and 7 (nesting): where you're going on the left, how to get there on the right,
-  // both always in view, so no tap is spent opening the steps.
+  // Simple and tied to the map: a slim bar says where you are heading and how far along you are, and each card is
+  // one direction sign (the arrow the map shows) with a line of words. The card in hand is edged in the route's own
+  // colour, which is the colour of the stretch lit on the map.
   return (
-    <section aria-label={`Steps to ${to}`} className="pointer-events-auto flex gap-2 px-3" data-testid="route-steps">
+    <section aria-label={`Steps to ${to}`} className="pointer-events-auto px-3" data-testid="route-steps">
       <div
-        className="flex w-[26%] max-w-28 flex-none flex-col rounded-card border border-fixed-ink bg-yellow px-2 py-1.5 text-fixed-ink shadow-[0_6px_20px_#0003]"
+        className="mb-1.5 flex items-center gap-2 rounded-full border-2 border-white bg-[#0f1238] px-3 py-1 text-white shadow-[0_6px_20px_#0003]"
         data-testid="step-destination"
       >
-        <span className="text-[9px] font-semibold tracking-[0.08em] uppercase">To · {minutes} min</span>
-        <b className="mt-0.5 line-clamp-2 font-condensed text-[14px] leading-[1.05]">{to}</b>
-        <span className="mt-auto flex pt-1">
-          <Progress n={steps.length} index={index} />
+        <svg viewBox="0 0 24 24" className="size-4 flex-none text-[#fbed21]" fill="currentColor" aria-hidden>
+          <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z" />
+        </svg>
+        <b className="min-w-0 flex-1 truncate font-display text-[14px] leading-5 tracking-[0.02em] uppercase">{to}</b>
+        <span className="flex-none text-[12px] font-semibold">
+          {minutes} min · {index + 1} of {steps.length}
         </span>
       </div>
-      <ol
-        ref={track}
-        className="relative flex min-w-0 flex-1 cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain select-none [scrollbar-width:none] focus-visible:outline-2 active:cursor-grabbing"
-        tabIndex={0}
-        aria-label="Steps, swipe or use the arrow keys"
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-          // The arrows move one whole card; the browser's own nudge of the scroll would fight that.
-          e.preventDefault();
-          step(index + (e.key === "ArrowRight" ? 1 : -1));
-        }}
-        {...dragHandlers}
-      >
-        {steps.map((s, i) => (
-          <li
-            key={i}
-            data-i={i}
-            aria-current={i === index ? "step" : undefined}
-            className={`flex w-[92%] flex-none snap-start flex-col rounded-card border bg-bg px-2.5 py-1.5 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
-          >
-            {/* One compact row: badge, the step, and its buttons on the right. */}
-            <span className="flex items-center gap-2">
-              <span className="flex min-w-0 flex-1 items-center gap-2">
-                <Badge on={i === index}>{s.badge}</Badge>
-                <span className="min-w-0 flex-1">
-                  <span className="eyebrow block text-[9px] text-muted">
-                    Step {i + 1} of {steps.length}
-                  </span>
-                  <b className="block truncate font-condensed text-[15px] leading-tight font-bold">{s.title}</b>
-                  <span className="block truncate text-[12px] leading-snug text-muted">{s.detail}</span>
-                </span>
+      <div className="relative">
+        <ol
+          ref={track}
+          className="relative flex min-w-0 cursor-grab snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain select-none [scrollbar-width:none] focus-visible:outline-2 active:cursor-grabbing"
+          tabIndex={0}
+          aria-label="Steps, swipe or use the arrow keys"
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            // The arrows move one whole card; the browser's own nudge of the scroll would fight that.
+            e.preventDefault();
+            step(index + (e.key === "ArrowRight" ? 1 : -1));
+          }}
+          {...dragHandlers}
+        >
+          {steps.map((s, i) => (
+            <li
+              key={i}
+              data-i={i}
+              aria-current={i === index ? "step" : undefined}
+              style={i === index ? { borderLeftColor: colour } : undefined}
+              className={`flex w-[92%] flex-none snap-start items-center gap-2.5 rounded-card border-2 border-l-[6px] bg-bg px-2.5 py-2 shadow-[0_6px_20px_#0002] transition-colors duration-200 ${i === index ? "border-fixed-ink" : "border-line"}`}
+            >
+              <Sign icon={s.icon} />
+              <span className="min-w-0 flex-1">
+                <b className="block truncate font-condensed text-[17px] leading-tight font-bold">{s.title}</b>
+                <span className="block truncate text-[12px] leading-snug text-muted">{s.detail}</span>
               </span>
               {i === index && (onStreetView || (last && onArrive)) && (
                 <span className="ml-auto flex flex-none flex-col gap-1">
@@ -201,10 +203,30 @@ export function RouteSteps({ steps, index, onIndex, to, minutes, onStreetView, o
                   )}
                 </span>
               )}
-            </span>
-          </li>
-        ))}
-      </ol>
+            </li>
+          ))}
+        </ol>
+        {!last && !swiped && (
+          <span
+            aria-hidden
+            data-testid="swipe-cue"
+            className="swipe-cue pointer-events-none absolute -top-3 right-3 z-10 flex items-center gap-0.5 rounded-full border-2 border-fixed-ink bg-yellow py-0.5 pr-1 pl-2 text-[11px] font-bold text-fixed-ink shadow-[1px_1px_0_#000]"
+          >
+            Swipe
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={3.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m9 5 7 7-7 7" />
+            </svg>
+          </span>
+        )}
+      </div>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { buildingPoint, door, gatePoint, projectPosition, type Placed } from "@/lib/domain/campus";
+import { buildingPoint, door, gatePoint, projectPosition, walkMinutes, type Placed } from "@/lib/domain/campus";
 import { clusterWeights, interestScore, JOURNEY_LENGTH, pickJourney } from "@/lib/domain/curation";
 import { planRoute, type Plan } from "@/lib/domain/routing";
 import { earnedSpecials, points } from "@/lib/domain/badges";
@@ -143,6 +143,7 @@ export function useActions() {
       const seed = s.gate ?? "visitor";
       const first = opts.first ? c.byId.get(opts.first) : undefined;
       const count = opts.count ?? JOURNEY_LENGTH;
+      const from = whereNow(c, s);
       const picks = pickJourney(projectsFor(c.projects, s.exhibition), prefs, {
         clusters: c.clusters,
         exposure,
@@ -150,6 +151,11 @@ export function useActions() {
         seed: seed + JSON.stringify(prefs) + Date.now(),
         exclude: first ? [...s.collected, first.id] : s.collected,
         count: first ? count - 1 : count,
+        // Stops lean towards what is close to the last one, starting from the project the journey is built
+        // around, or from where the visitor is.
+        start: first ?? null,
+        distance: (p, prev) =>
+          walkMinutes(prev ? projectPosition(prev, c) : from, projectPosition(p, c), c.buildings, c.settings),
       });
       if (first) {
         picks.ids.unshift(first.id);

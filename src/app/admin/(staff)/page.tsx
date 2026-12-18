@@ -3,6 +3,7 @@ import { requireStaff } from "@/lib/admin/auth";
 import { getCatalog } from "@/lib/catalog";
 import { simulateFairness } from "@/lib/domain/fairness";
 import { summarise } from "@/lib/domain/fairness";
+import { projectsFor } from "@/lib/domain/exhibitions";
 import { supabaseServer } from "@/lib/supabase/server";
 import { signOut } from "../actions";
 
@@ -10,8 +11,10 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const { msg } = await searchParams;
   const staff = await requireStaff();
   const c = await getCatalog();
-  const balanced = simulateFairness(c.projects, c.clusters, { visitors: 1000, lambda: c.settings.fairnessLambda });
-  const raw = simulateFairness(c.projects, c.clusters, { visitors: 1000, lambda: 0 });
+  // Each show is its own pool of visitors, so the check runs on Interim's, the one with a project per cluster.
+  const pool = projectsFor(c.projects, "interim");
+  const balanced = simulateFairness(pool, c.clusters, { visitors: 1000, lambda: c.settings.fairnessLambda });
+  const raw = simulateFairness(pool, c.clusters, { visitors: 1000, lambda: 0 });
   const max = Math.max(...Object.values(balanced.counts), ...Object.values(raw.counts));
 
   // Real journeys today, if any.

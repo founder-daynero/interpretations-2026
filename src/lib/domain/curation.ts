@@ -5,6 +5,7 @@
  *   interest  = sum over its clusters of preferenceWeight * clusterBalance, / sqrt(#clusters)
  *   footfall  = - lambda * (journeys already holding this project / busiest project's count)
  *   variety   = - 0.35 * share of its clusters already covered by earlier picks
+ *   distance  = - 0.5 * walk minutes from the previous stop (or where the visitor is) / 10, at most 1
  *   jitter    = tiny deterministic tie-break per visitor
  * The 7th stop is a Discovery pick from a cluster the visitor didn't skip and hasn't been given yet.
  */
@@ -17,6 +18,9 @@ export const PREFERENCE_WEIGHT: Record<Preference, number> = { love: 2, like: 1,
 export const DEFAULT_LAMBDA = 1.5;
 const VARIETY_PENALTY = 0.35;
 const JITTER = 0.05;
+/** How hard a long walk from the last stop counts against a project. Interests still lead: a 10-minute walk costs half a "like". */
+export const PROXIMITY_WEIGHT = 0.5;
+const PROXIMITY_CAP_MIN = 10;
 
 /** Why a stop was picked: the matching clusters, or a discovery pick. */
 export type PickReason = { kind: "match"; clusters: ClusterId[] } | { kind: "discovery" } | { kind: "balance" };
@@ -62,6 +66,13 @@ export interface PickOptions {
   exclude?: string[];
   count?: number;
   clusters: Pick<Cluster, "id">[];
+  /**
+   * Walking minutes from the previous stop to `p`. `prev` is the last project picked, or `start` (the
+   * project the journey is built around) for the first pick; null when the visitor is just at a gate. Without it
+   * the picks ignore distance, and the route is only ordered by walk afterwards.
+   */
+  distance?: (p: Project, prev: Project | null) => number;
+  start?: Project | null;
 }
 
 export function pickJourney(projects: Project[], prefs: Preferences, opts: PickOptions): Picks {
@@ -77,7 +88,13 @@ export function pickJourney(projects: Project[], prefs: Preferences, opts: PickO
   const why: Record<string, PickReason> = {};
   const liked = Object.values(prefs).some((v) => v === "like" || v === "love");
 
+  const near = (p: Project, prev: Project | null) =>
+    opts.distance ? PROXIMITY_WEIGHT * Math.min(1, opts.distance(p, prev) / PROXIMITY_CAP_MIN) : 0;
+
   for (let k = 0; k < count; k++) {
+    const prev = chosen.length
+      ? (projects.find((x) => x.id === chosen[chosen.length - 1]) ?? null)
+      : (opts.start ?? null);
     let best: Project | null = null;
     let bestScore = -Infinity;
     let usedDiscovery = false;
@@ -93,10 +110,10 @@ export function pickJourney(projects: Project[], prefs: Preferences, opts: PickO
           // A cluster the visitor didn't skip and hasn't been given yet, and nothing they skipped.
           if (p.clusters.some((c) => prefs[c] === "skip")) continue;
           if (!p.clusters.some((c) => !covered.has(c))) continue;
-          s = 1 - e + jitter;
+          s = 1 - e + jitter - near(p, prev);
         } else {
           const overlap = p.clusters.length ? p.clusters.filter((c) => covered.has(c)).length / p.clusters.length : 0;
-          s = interestScore(p, prefs, cw) - lambda * e - VARIETY_PENALTY * overlap + jitter;
+          s = interestScore(p, prefs, cw) - lambda * e - VARIETY_PENALTY * overlap + jitter - near(p, prev);
         }
         if (s > bestScore) {
           bestScore = s;

@@ -29,7 +29,7 @@ export function ScrapbookView() {
       </div>
       <QrScanButton
         label="Scan a badge QR code"
-        className="mt-3 inline-flex min-h-12 items-center gap-2 rounded-full bg-yellow px-5 font-semibold text-fixed-ink"
+        className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-yellow px-5 text-[15px] font-semibold sm:min-h-12 sm:text-base text-fixed-ink"
       />
       {collected > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-3" data-testid="scrapbook-postcard">

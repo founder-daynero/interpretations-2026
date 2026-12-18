@@ -57,7 +57,7 @@ export function SignInStep({
     <Frame label="Keep your plan" onBack={onBack}>
       <div data-testid="signin-step">
         <Title lead="Keep it" word="with you." />
-        <p className="mt-4 max-w-[46ch] text-[17px]">
+        <p className="mt-4 max-w-[46ch] text-[15px] sm:text-[17px]">
           {badges
             ? "Sign in to keep your scrapbook and plan on any phone. Your journey postcard is on the site whenever you want it."
             : "Sign in to keep your plan on any phone. Your journey postcard is on the site whenever you want it."}
@@ -83,7 +83,7 @@ export function SignInStep({
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="min-h-12 rounded-control border border-line bg-bg px-3"
+                  className="min-h-11 rounded-control border border-line bg-bg px-3 sm:min-h-12"
                 />
               </label>
               <Button variant="ghost" disabled={busy}>
